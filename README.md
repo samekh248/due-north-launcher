@@ -157,6 +157,8 @@ Notifications are reduced to counts and names in memory and never stored.
 App visibility uses a narrow `<queries>` block for launchable apps, not
 `QUERY_ALL_PACKAGES`. Settings are stored in app-private storage, backup is
 off; *settings › about › backup layout* saves them to a file you pick.
+*settings › look › background image* uses the system photo picker (no
+storage permission) and keeps a screen-sized private copy of the one photo.
 
 ## Fonts
 

@@ -25,8 +25,12 @@ object DueNorthMotion {
     const val ROW_STAGGER_MAX_INDEX = 9
     val RiseDistance = 28.dp
 
-    /** How far the glows slide at full tilt (tilt parallax). The violet glow moves 60% of this. */
-    val TiltShift = 18.dp
+    /**
+     * How far the accent glow slides at full tilt (tilt parallax). The violet
+     * glow slides half as far the OTHER way, so the two visibly part and
+     * cross: that relative motion is what reads as depth through the blur.
+     */
+    val TiltShift = 44.dp
 
     /** Opacity of a pressed row. */
     const val PRESSED_ALPHA = 0.55f

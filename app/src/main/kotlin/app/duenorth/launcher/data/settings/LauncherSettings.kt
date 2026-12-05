@@ -14,6 +14,8 @@ data class LauncherSettings(
     val themeMode: ThemeMode = ThemeMode.Dark,
     val accent: AccentColor = AccentColor.Orange,
     val glowDrift: Boolean = true,
+    /** Your own photo behind the glass: a version stamp, 0 = none (see BackgroundImageRepository). */
+    val backgroundImage: Long = 0L,
     // home
     val showStatusLines: Boolean = true,
     val showGhostWord: Boolean = true,

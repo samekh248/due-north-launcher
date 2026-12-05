@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,7 +56,13 @@ private val ListPadding = PaddingValues(
 private fun settingsViewModel(): SettingsViewModel {
     val container = appContainer()
     return viewModel {
-        SettingsViewModel(container.settingsRepository, container.settingsBackup, container.notificationStatus, container.calendar)
+        SettingsViewModel(
+            container.settingsRepository,
+            container.settingsBackup,
+            container.backgroundImage,
+            container.notificationStatus,
+            container.calendar,
+        )
     }
 }
 
@@ -92,9 +99,10 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val access by viewModel.access.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
-    val items = settingItems(category, current, access, backupStatus, actions)
+    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus)
     val entrance = rememberEntrance()
 
     LazyColumn(modifier, contentPadding = ListPadding) {
@@ -114,13 +122,14 @@ fun SettingsSearchScreen(modifier: Modifier = Modifier) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val access by viewModel.access.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val actions = rememberSettingsActions(viewModel)
     val query = rememberTextFieldState()
     // TextFieldState is snapshot state: reading it here recomposes as you type.
     val text = query.text.toString()
     val current = settings ?: return
 
-    val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions) }
+    val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus) }
     val hits = searchSettings(text, all)
 
     Column(modifier.padding(horizontal = DueNorthLayout.ContentPadding)) {
@@ -228,6 +237,10 @@ private fun rememberSettingsActions(viewModel: SettingsViewModel): SettingsActio
     val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let(viewModel::restoreFrom)
     }
+    // The system photo picker: no storage permission, and we only ever see the one photo picked.
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        uri?.let(viewModel::setBackground)
+    }
 
     return remember(viewModel, activity) {
         object : SettingsActions {
@@ -249,6 +262,11 @@ private fun rememberSettingsActions(viewModel: SettingsViewModel): SettingsActio
             override fun backup() = createBackup.launch("due-north-backup.txt")
 
             override fun restore() = openBackup.launch(arrayOf("text/plain", "application/octet-stream"))
+
+            override fun chooseBackground() =
+                pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+            override fun clearBackground() = viewModel.clearBackground()
         }
     }
 }

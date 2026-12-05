@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.duenorth.launcher.data.apps.AppsRepository
+import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.settings.SettingsBackup
 import app.duenorth.launcher.data.settings.SettingsRepository
 import app.duenorth.launcher.data.settings.settingsDataStore
@@ -45,6 +46,7 @@ class AppContainer(app: Application) {
     val settingsRepository = SettingsRepository(app.settingsDataStore, appScope)
     val settingsBackup = SettingsBackup(app.contentResolver)
     val appsRepository = AppsRepository(app, appScope)
+    val backgroundImage = BackgroundImageRepository(app)
 
     // Home status lines. See data/status/ for what each one reads and why.
     val deviceStatus = DeviceStatusRepository(app, appScope)        // camera, date, alarm, default apps (no permission)

@@ -20,6 +20,7 @@ import app.duenorth.launcher.core.designsystem.NavDirection
 import app.duenorth.launcher.core.designsystem.components.BottomBar
 import app.duenorth.launcher.core.designsystem.components.DueNorthShell
 import app.duenorth.launcher.core.util.rememberDayWord
+import app.duenorth.launcher.data.background.rememberBackgroundImage
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.allapps.AllAppsScreen
 import app.duenorth.launcher.feature.home.HomeScreen
@@ -59,8 +60,12 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
         showGhostWord = settings.showGhostWord,
     )
 
+    // Your own photo behind the glass, if you picked one (settings › look).
+    val backgroundImage = rememberBackgroundImage(appContainer().backgroundImage, settings.backgroundImage)
+
     DueNorthShell(
         chrome = chrome,
+        backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
         // The search button means "search apps" on home and "search settings" in settings.
         onSearchClick = {

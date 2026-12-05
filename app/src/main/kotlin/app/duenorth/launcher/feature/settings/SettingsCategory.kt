@@ -80,6 +80,8 @@ interface SettingsActions {
     fun requestCalendarAccess()
     fun backup()
     fun restore()
+    fun chooseBackground()
+    fun clearBackground()
 }
 
 /** Open-source parts we ship, for settings › about › licences. */
@@ -94,7 +96,8 @@ val Licences = listOf(
 /** The accent status line under each category on the settings list. */
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
     SettingsCategory.Home -> "${PinnedItem.entries.size} pins · status lines ${onOff(s.showStatusLines)}"
-    SettingsCategory.Look -> "${s.themeMode.label} · ${s.accent.label}"
+    SettingsCategory.Look -> listOfNotNull(s.themeMode.label, s.accent.label, "your photo".takeIf { s.backgroundImage != 0L })
+        .joinToString(" · ")
     SettingsCategory.Privacy -> "offline · " + when {
         access.notifications && access.calendar -> "notifications + calendar"
         access.notifications -> "notifications only"
@@ -122,6 +125,7 @@ fun settingItems(
     access: AccessState,
     backupStatus: String?,
     actions: SettingsActions,
+    backgroundStatus: String? = null,
 ): List<SettingItem> {
     val update = actions::update
     fun toggle(key: String, title: String, sub: String, on: Boolean, flip: (LauncherSettings) -> LauncherSettings) =
@@ -139,7 +143,7 @@ fun settingItems(
                 it.copy(showGlow = !it.showGlow)
             },
         )
-        SettingsCategory.Look -> listOf(
+        SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
                 key = "mode",
                 title = "mode",
@@ -155,7 +159,17 @@ fun settingItems(
                     SettingItem.Choice.Option(accent.label, accent == s.accent, accent) { update { it.copy(accent = accent) } }
                 },
             ),
-            toggle("glow_drift", "glow drift", "the glow drifts slowly and follows the tilt of your phone", s.glowDrift) {
+            SettingItem.Action(
+                "background", "background image",
+                backgroundStatus ?: if (s.backgroundImage != 0L) "your photo · tap to change" else "glows only · tap to pick a photo",
+                actions::chooseBackground,
+            ),
+            if (s.backgroundImage != 0L) {
+                SettingItem.Action("background_clear", "use glows only", "remove your photo", actions::clearBackground)
+            } else {
+                null
+            },
+            toggle("glow_drift", "glow drift", "the background drifts slowly and follows the tilt of your phone", s.glowDrift) {
                 it.copy(glowDrift = !it.glowDrift)
             },
         )

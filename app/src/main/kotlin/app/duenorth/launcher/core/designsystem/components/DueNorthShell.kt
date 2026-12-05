@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -98,7 +99,7 @@ data class ShellChrome(
  * The shell is every screen's frame (spec "Layers"):
  *
  *   ┌──────────────────────────────┐  ← raised screen (bevel on edges)
- *   │ ░ well: frosted, edge to edge│  ← real blur of the glows behind it
+ *   │ ░ well: frosted, edge to edge│  ← real blur of the glows (or your photo) behind it
  *   │ title          (ghost word)  │
  *   │ section                 (→)  │  ← circled arrow
  *   │ [ screen content ]           │  ← NavDisplay renders here
@@ -111,6 +112,7 @@ data class ShellChrome(
 @Composable
 fun DueNorthShell(
     chrome: ShellChrome,
+    backgroundImage: ImageBitmap?,
     onArrowClick: () -> Unit,
     onSearchClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -122,7 +124,7 @@ fun DueNorthShell(
     val hazeState = rememberHazeState()
 
     Box(modifier.fillMaxSize().background(colors.background)) {
-        GlowBackdrop(Modifier.fillMaxSize().hazeSource(hazeState))
+        GlowBackdrop(backgroundImage, Modifier.fillMaxSize().hazeSource(hazeState))
 
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {

@@ -15,6 +15,8 @@ class SettingsItemsTest {
         override fun requestCalendarAccess() = Unit
         override fun backup() = Unit
         override fun restore() = Unit
+        override fun chooseBackground() = Unit
+        override fun clearBackground() = Unit
     }
 
     private val actions = FakeActions()
@@ -50,5 +52,13 @@ class SettingsItemsTest {
         assertEquals("dark · orange", SettingsCategory.Look.summary(s, AccessState()))
         assertEquals("7 pins · status lines on", SettingsCategory.Home.summary(s, AccessState()))
         assertEquals("offline · notifications + calendar", SettingsCategory.Privacy.summary(s, AccessState(true, true)))
+        assertEquals("dark · orange · your photo", SettingsCategory.Look.summary(s.copy(backgroundImage = 1L), AccessState()))
+    }
+
+    @Test
+    fun `remove photo only shows when there is one`() {
+        assertTrue(items(SettingsCategory.Look).none { it.key == "background_clear" })
+        actions.settings = actions.settings.copy(backgroundImage = 42L)
+        assertTrue(items(SettingsCategory.Look).any { it.key == "background_clear" })
     }
 }
