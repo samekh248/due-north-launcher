@@ -27,6 +27,7 @@ val Outfit = FontFamily(
     Font(R.font.outfit, FontWeight.Medium),
     Font(R.font.outfit, FontWeight.SemiBold),
     Font(R.font.outfit, FontWeight.Bold),
+    Font(R.font.outfit, FontWeight.ExtraBold),
 )
 
 /** UI face: status lines and small labels. */
@@ -35,6 +36,7 @@ val Inter = FontFamily(
     Font(R.font.inter, FontWeight.Medium),
     Font(R.font.inter, FontWeight.SemiBold),
     Font(R.font.inter, FontWeight.Bold),
+    Font(R.font.inter, FontWeight.ExtraBold),
 )
 
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
@@ -92,8 +94,8 @@ data class DueNorthTypography(
  * The typography for the current settings.
  *
  * - [heavier]: the light theme draws dark text on a bright, busy glass, where
- *   hairline weights wash out. Every style goes one weight step up
- *   (Light → Normal, Normal → Medium, SemiBold → Bold).
+ *   hairline weights wash out. Every style goes two weight steps up
+ *   (Light → Medium, Normal → SemiBold, SemiBold → ExtraBold).
  * - [alignRight]: one-handed, right hand. Multi-line text (setting
  *   descriptions, long song titles) lines up on the right edge too.
  *   (Rows and columns are mirrored separately, in DueNorthShell.)
@@ -102,7 +104,7 @@ fun dueNorthTypography(heavier: Boolean, alignRight: Boolean): DueNorthTypograph
     val base = DueNorthTypography()
     if (!heavier && !alignRight) return base
     fun TextStyle.adjust(): TextStyle = copy(
-        fontWeight = if (heavier) fontWeight?.heavier() else fontWeight,
+        fontWeight = if (heavier) fontWeight?.heavier(LIGHT_THEME_WEIGHT_STEPS) else fontWeight,
         textAlign = if (alignRight) TextAlign.Right else textAlign,
     )
     return DueNorthTypography(
@@ -120,10 +122,12 @@ fun dueNorthTypography(heavier: Boolean, alignRight: Boolean): DueNorthTypograph
     )
 }
 
-/** One step up the weight scale (both bundled fonts are variable, so every step exists). */
-private fun FontWeight.heavier(): FontWeight = when {
-    this <= FontWeight.Light -> FontWeight.Normal
-    this <= FontWeight.Normal -> FontWeight.Medium
-    this <= FontWeight.Medium -> FontWeight.SemiBold
-    else -> FontWeight.Bold
-}
+/** How many 100-unit weight steps the light theme adds. Tuned on a Pixel 11 Pro. */
+private const val LIGHT_THEME_WEIGHT_STEPS = 2
+
+/**
+ * [steps] × 100 heavier, capped at 900 (Black). Both bundled fonts are
+ * variable, so every weight in between really exists.
+ */
+private fun FontWeight.heavier(steps: Int): FontWeight =
+    FontWeight((weight + steps * 100).coerceAtMost(900))
