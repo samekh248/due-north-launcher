@@ -150,7 +150,7 @@ fun DueNorthShell(
                     pointsBack = chrome.arrowPointsBack,
                     contentDescription = chrome.arrowLabel,
                     onClick = onArrowClick,
-                    modifier = Modifier.arrowPosition(hand),
+                    modifier = Modifier.arrowPosition(hand, WindowInsets.navigationBars),
                 )
             }
         }
@@ -168,7 +168,7 @@ fun DueNorthShell(
  *   right → bottom right, under your right thumb
  *   left  → bottom left, under your left thumb
  */
-private fun Modifier.arrowPosition(hand: Hand): Modifier {
+private fun Modifier.arrowPosition(hand: Hand, navigationBars: WindowInsets): Modifier {
     // The 60dp tap target is centred on the 50dp circle.
     val side = DueNorthLayout.ArrowEnd - tapSlack()
     return when (hand) {
@@ -177,19 +177,19 @@ private fun Modifier.arrowPosition(hand: Hand): Modifier {
             .wrapContentSize(AbsoluteAlignment.TopRight)
             .absoluteOffset(x = -side, y = DueNorthLayout.ArrowTop - tapSlack())
         Hand.Right -> this
-            .bottomArrowInsets()
+            .bottomArrowInsets(navigationBars)
             .wrapContentSize(AbsoluteAlignment.BottomRight)
             .absoluteOffset(x = -side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
         Hand.Left -> this
-            .bottomArrowInsets()
+            .bottomArrowInsets(navigationBars)
             .wrapContentSize(AbsoluteAlignment.BottomLeft)
             .absoluteOffset(x = side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
     }
 }
 
 /** Fills the shell and stops above the gesture bar, so the arrow can align to its bottom. */
-private fun Modifier.bottomArrowInsets(): Modifier =
-    fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)
+private fun Modifier.bottomArrowInsets(navigationBars: WindowInsets): Modifier =
+    fillMaxSize().windowInsetsPadding(navigationBars)
 
 /** Half the difference between the tap target and the visible circle. */
 private fun tapSlack(): Dp = (DueNorthLayout.TapTarget - DueNorthLayout.ArrowCircle) / 2
