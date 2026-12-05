@@ -5,7 +5,7 @@ big lowercase type, a frosted glass "well" on a raised screen, and an accent
 colour that only ever marks live data.
 
 Kotlin + Jetpack Compose · Android 15–17 (API 35–37) · tested on Pixel 11 Pro ·
-no permissions, fully offline.
+no internet permission, fully offline. Live data is opt-in.
 
 > Design source of truth: `design/due-north-home-design-spec.md` in the project
 > (Round 7). Tokens from it live in `core/designsystem/`.
@@ -42,13 +42,22 @@ flowchart TD
     ND --> NP[NowPlayingScreen]
     ND --> S[SettingsScreen]
     ND --> SC[SettingsCategoryScreen]
+    ND --> SS[SettingsSearchScreen]
 
+    H --> HVM[HomeViewModel]
     AA --> AVM[AllAppsViewModel]
     S --> SVM[SettingsViewModel]
     SC --> SVM
+    SS --> SVM
     AVM --> AR[(AppsRepository<br/>LauncherApps)]
     SVM --> SR[(SettingsRepository<br/>DataStore)]
     MA --> SR
+    HVM --> DS[(DeviceStatus<br/>camera · alarm · defaults)]
+    HVM --> NS[(NotificationStatus<br/>missed calls · messages)]
+    HVM --> NPR[(NowPlaying<br/>MediaSession)]
+    HVM --> CR[(Calendar<br/>CalendarContract)]
+    NP --> NPR
+    LS[StatusListenerService<br/>notification access] --> NS
 ```
 
 Layers, top to bottom. Each one only talks to the one below it:
@@ -85,6 +94,7 @@ flowchart LR
     home -- "music row" --> np[now playing]
     home -- "⚙" --> settings
     settings --> cat[category:<br/>home · look · privacy ·<br/>music · accessibility · about]
+    settings -- "⌕" --> ssearch[search settings]
 ```
 
 Max depth is home → settings → category: every setting is 2 taps away.
@@ -102,13 +112,51 @@ All versions live in `gradle/libs.versions.toml`.
 | Navigation 3 | 1.2.2 | Back stack you own as a list |
 | Lifecycle | 2.11.1 | ViewModel, lifecycle-aware state |
 | DataStore | 1.3.0 | Settings storage |
+| Haze | 2.2.0 | Real backdrop blur for the glass well |
 | Gradle | 9.9.3 | Build tool (wrapper) |
+
+## Home status lines: where each word comes from
+
+```mermaid
+flowchart LR
+    subgraph free[No permission]
+        cam[CameraManager callbacks] --> camera["camera · ready / in use / torch on"]
+        alarm[AlarmManager next alarm] --> cal
+        def[default apps] --> browser["browser · chrome"]
+        def --> maps
+    end
+    subgraph na[Notification access, opt-in]
+        notif[notifications] --> phone["phone · 1 missed call"]
+        notif --> msgs["messages · 2 new from sam"]
+        notif --> proton[Proton Calendar reminders] --> cal
+        media[MediaSession] --> music["music · northern lights · paused"]
+    end
+    subgraph rc[READ_CALENDAR, opt-in]
+        db[CalendarContract] --> cal["calendar · 2:30 dentist · 3 more today"]
+    end
+```
+
+The calendar row prefers an on-screen Proton reminder, then today's events,
+then the date and next alarm. **Proton Calendar doesn't share events with
+Android's calendar database**, so it's read through its reminder
+notifications, or fully if you bridge it in with a sync app (e.g. Sync
+Provider for Proton, or ICSx⁵ with a share link).
 
 ## Privacy
 
-The manifest requests **no permissions** (not even internet). App visibility
-uses a narrow `<queries>` block for launchable apps, not `QUERY_ALL_PACKAGES`.
-Settings are stored in app-private storage, and backup is off.
+The manifest has **no internet permission**, so nothing can leave the phone.
+Two opt-in sources, both switched on from *settings › privacy* (never asked
+at launch):
+
+| Source | What it gives | How it's granted |
+|---|---|---|
+| Notification access | missed calls, new messages, now playing, Proton reminders | Android's notification-access page |
+| `READ_CALENDAR` | today's events | standard permission prompt |
+
+Notifications are reduced to counts and names in memory and never stored.
+App visibility uses a narrow `<queries>` block for launchable apps, not
+`QUERY_ALL_PACKAGES`. Settings are stored in app-private storage, backup is
+off; *settings › about › backup layout* saves them to a file you pick.
 
 ## Fonts
 

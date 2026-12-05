@@ -1,0 +1,210 @@
+package app.duenorth.launcher.core.designsystem.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.DueNorthMotion
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
+
+/*
+ * The building blocks of a settings category (R7 settings mockup). Settings
+ * are words, not widgets:
+ *
+ *   status lines                              on    ← WordSwitchRow
+ *   one line of live data under each pin
+ *
+ *   MODE                                            ← ChoiceRow
+ *   dark   light
+ *
+ *   0 bytes sent                                    ← DetailRow
+ *   ever. due north has no internet permission
+ */
+
+/** How a setting's value word looks (spec: "switches are words"). */
+enum class WordTone {
+    /** "on", or a chosen value: accent colour. */
+    Active,
+    /** "off": secondary colour. */
+    Inactive,
+    /** "always": a locked guarantee. Accent, because it's a fact about your data. */
+    Locked,
+}
+
+/**
+ * A setting whose control is a word. Tapping runs [onClick] (toggle or ask
+ * the system). A null [onClick] means read-only. The title and the word
+ * share a baseline, like the mockup.
+ */
+@Composable
+fun WordSwitchRow(
+    title: String,
+    sub: String?,
+    word: String,
+    tone: WordTone,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = DueNorthTheme.colors
+    val type = DueNorthTheme.type
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val wordColor = when (tone) {
+        WordTone.Active, WordTone.Locked -> colors.accentText
+        WordTone.Inactive -> colors.textSecondary
+    }
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(onClickLabel = "change $title", role = Role.Switch, onClick = onClick)
+    } else {
+        Modifier
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = DueNorthLayout.TapTarget)
+            .then(clickModifier)
+            .semantics(mergeDescendants = true) { stateDescription = word }
+            .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.SettingRowPaddingVertical),
+        horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
+    ) {
+        Column(Modifier.weight(1f).alignBy(FirstBaseline)) {
+            Text(title, style = type.itemNameSmall, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, style = type.status, color = colors.textSecondary)
+        }
+        AnimatedContent(
+            targetState = word,
+            transitionSpec = {
+                if (fullMotion) {
+                    (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { it / 2 }) togetherWith
+                        (fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) + slideOutVertically(tween(DueNorthMotion.FADE_OUT_MS)) { -it / 2 })
+                } else {
+                    fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
+                }
+            },
+            label = "switchWord",
+            modifier = Modifier.alignBy(FirstBaseline),
+        ) { text ->
+            Text(text = text, style = type.switchWord, color = wordColor)
+        }
+    }
+}
+
+/** One word in a [ChoiceRow]. [color] overrides the usual accent/secondary (accent swatches). */
+data class ChoiceWord(val label: String, val selected: Boolean, val color: Color? = null, val onPick: () -> Unit)
+
+/**
+ * Pick one: a small-caps label over a row of words. The chosen word is in
+ * the accent; the rest are secondary. With [swatches], each word is drawn in
+ * its own colour and the chosen one grows (22 → 32sp), as in the mockup.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChoiceRow(label: String, words: List<ChoiceWord>, swatches: Boolean, modifier: Modifier = Modifier) {
+    val colors = DueNorthTheme.colors
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    Column(modifier.fillMaxWidth()) {
+        SectionLabel(label)
+        FlowRow(
+            modifier = Modifier.padding(horizontal = DueNorthLayout.RowInset),
+            horizontalArrangement = Arrangement.spacedBy(if (swatches) DueNorthLayout.SwatchGap else DueNorthLayout.ChoiceGap),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            words.forEach { word ->
+                val baseStyle = if (swatches) DueNorthTheme.type.itemNameSmall else DueNorthTheme.type.choiceWord
+                val size by animateFloatAsState(
+                    targetValue = if (swatches && word.selected) SWATCH_SELECTED_SP else baseStyle.fontSize.value,
+                    animationSpec = if (fullMotion) tween(DueNorthMotion.CROSSFADE_MS) else snap(),
+                    label = "choiceSize",
+                )
+                val color = word.color ?: if (word.selected) colors.accentText else colors.textSecondary
+                Text(
+                    text = word.label,
+                    style = baseStyle.copy(fontSize = size.sp, lineHeight = (size + 6).sp),
+                    color = color,
+                    modifier = Modifier
+                        .heightIn(min = DueNorthLayout.ChoiceMinHeight)
+                        .selectable(selected = word.selected, role = Role.RadioButton, onClick = word.onPick)
+                        .padding(vertical = DueNorthLayout.RowInset)
+                        .align(Alignment.CenterVertically),
+                )
+            }
+        }
+    }
+}
+
+private const val SWATCH_SELECTED_SP = 32f
+
+/** A title with a line of detail under it. Accent detail = data; tappable if [onClick] is set. */
+@Composable
+fun DetailRow(title: String, detail: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val colors = DueNorthTheme.colors
+    val type = DueNorthTheme.type
+    Column(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = DueNorthLayout.TapTarget)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.SettingRowPaddingVertical),
+    ) {
+        Text(title, style = type.itemNameSmall, color = colors.text)
+        AnimatedContent(
+            targetState = detail,
+            transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) },
+            label = "detail",
+        ) { text -> Text(text, style = type.status, color = colors.accentText) }
+    }
+}
+
+/** A [DetailRow] that opens in place to show [lines] (no extra navigation depth). */
+@Composable
+fun ExpandableRow(title: String, detail: String, lines: List<String>, modifier: Modifier = Modifier) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    Column(modifier) {
+        DetailRow(title, detail, onClick = { expanded = !expanded })
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (fullMotion) fadeIn() + expandVertically() else fadeIn(),
+            exit = if (fullMotion) fadeOut() + shrinkVertically() else fadeOut(),
+        ) {
+            Column(Modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowInset)) {
+                lines.forEach { line ->
+                    Text(line, style = DueNorthTheme.type.status, color = DueNorthTheme.colors.textSecondary)
+                }
+            }
+        }
+    }
+}

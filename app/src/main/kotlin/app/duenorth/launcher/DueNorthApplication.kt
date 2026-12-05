@@ -4,8 +4,13 @@ import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.duenorth.launcher.data.apps.AppsRepository
+import app.duenorth.launcher.data.settings.SettingsBackup
 import app.duenorth.launcher.data.settings.SettingsRepository
 import app.duenorth.launcher.data.settings.settingsDataStore
+import app.duenorth.launcher.data.status.CalendarRepository
+import app.duenorth.launcher.data.status.DeviceStatusRepository
+import app.duenorth.launcher.data.status.NotificationStatusRepository
+import app.duenorth.launcher.data.status.NowPlayingRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,7 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 /**
  * The Application object lives as long as the app process. We use it to hold
  * a tiny hand-written dependency container instead of a DI framework (Hilt,
- * Koin). With two repositories that's simpler to read, and swapping to Hilt
+ * Koin). With a handful of repositories that's simpler to read, and swapping to Hilt
  * later only touches this file and the ViewModel factories.
  *
  * Coming from SaaS: think of [AppContainer] as the app's "service registry".
@@ -38,7 +43,14 @@ class AppContainer(app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val settingsRepository = SettingsRepository(app.settingsDataStore, appScope)
+    val settingsBackup = SettingsBackup(app.contentResolver)
     val appsRepository = AppsRepository(app, appScope)
+
+    // Home status lines. See data/status/ for what each one reads and why.
+    val deviceStatus = DeviceStatusRepository(app, appScope)        // camera, date, alarm, default apps (no permission)
+    val notificationStatus = NotificationStatusRepository(app)      // missed calls, messages (notification access)
+    val nowPlaying = NowPlayingRepository(app, notificationStatus, appScope) // music (notification access)
+    val calendar = CalendarRepository(app)                          // today's events (READ_CALENDAR)
 }
 
 /** Shortcut for composables: `val container = appContainer()`. */

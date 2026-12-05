@@ -2,11 +2,21 @@
 <!--
   The manifest tells Android what this app is and what it may do.
 
-  Due North asks for NO permissions at all: no internet, no contacts, no
-  storage. Everything works offline by construction. Later features
-  (missed calls, now playing) will each add the narrowest permission they need.
+  Due North has NO internet permission: nothing can leave the phone, by
+  construction. Everything else is opt-in, from settings › privacy, and the
+  app works fully without it:
+
+    READ_CALENDAR          today's events on the calendar row (runtime prompt)
+    notification access    missed calls, new messages, now playing, Proton
+                           Calendar reminders (StatusListenerService below;
+                           the user switches it on in Android settings)
+
+  Camera status, torch, next alarm, date, default apps and tilt parallax all
+  use APIs that need no permission.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!--
       Package visibility (Android 11+): apps can't see other installed apps
@@ -65,5 +75,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Reads notifications ONLY while the user has switched on notification
+          access for Due North. BIND_NOTIFICATION_LISTENER_SERVICE means only
+          the system can bind to it; exported is required for that binding.
+        -->
+        <service
+            android:name=".data.status.StatusListenerService"
+            android:exported="true"
+            android:label="@string/notification_access_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <!-- Which kinds of notification we get by default (the user can narrow it). -->
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="conversations|alerting|ongoing" />
+        </service>
     </application>
 </manifest>

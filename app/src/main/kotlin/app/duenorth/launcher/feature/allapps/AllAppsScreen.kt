@@ -1,35 +1,35 @@
 package app.duenorth.launcher.feature.allapps
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.duenorth.launcher.appContainer
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.Entrance
 import app.duenorth.launcher.core.designsystem.components.ListRow
+import app.duenorth.launcher.core.designsystem.components.SearchField
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
+import app.duenorth.launcher.core.designsystem.entrance
+import app.duenorth.launcher.core.designsystem.rememberEntrance
+import app.duenorth.launcher.core.util.LaunchBounds
+import app.duenorth.launcher.core.util.clipRevealOptions
+import app.duenorth.launcher.core.util.toAndroidRect
+import app.duenorth.launcher.core.util.trackLaunchBounds
+import app.duenorth.launcher.data.apps.LaunchableApp
 
 /**
  * All apps, A–Z, with a filter field on top. Opened by the circled arrow, or
@@ -42,17 +42,22 @@ fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
     val viewModel: AllAppsViewModel = viewModel { AllAppsViewModel(container.appsRepository) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
+    val view = LocalView.current
+    val entrance = rememberEntrance()
 
-    Column(modifier) {
+    Column(modifier.padding(horizontal = DueNorthLayout.ContentPadding)) {
         SearchField(
             state = viewModel.query,
+            placeholder = "search apps",
             autoFocus = focusSearch,
-            onGo = {
+            imeAction = ImeAction.Go,
+            onAction = {
                 state.firstApp?.let { app ->
                     keyboard?.hide()
                     viewModel.launch(app)
                 }
             },
+            modifier = Modifier.entrance(entrance, 0),
         )
 
         when {
@@ -61,57 +66,47 @@ fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
                 text = "no apps match “${viewModel.query.text.trim()}”",
                 style = DueNorthTheme.type.status,
                 color = DueNorthTheme.colors.textSecondary,
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.ContentPaddingTop),
             )
-            else -> AppList(state, onLaunch = { viewModel.launch(it) })
+            else -> AppList(state, entrance, onLaunch = { app, bounds ->
+                viewModel.launch(app, bounds.toAndroidRect(), clipRevealOptions(view, bounds))
+            })
         }
     }
 }
 
 @Composable
-private fun AppList(state: AllAppsUiState, onLaunch: (app: app.duenorth.launcher.data.apps.LaunchableApp) -> Unit) {
+private fun AppList(
+    state: AllAppsUiState,
+    entrance: Entrance,
+    onLaunch: (app: LaunchableApp, bounds: LaunchBounds) -> Unit,
+) {
     val listState = rememberLazyListState()
-    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+    // Row index for the entrance stagger: headers and apps both count, top to bottom.
+    var row = 1
+    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = DueNorthLayout.ContentPaddingBottom)) {
         state.sections.forEach { section ->
+            val headerIndex = row++
             item(key = "header-${section.initial}", contentType = "header") {
-                SectionLabel(section.initial)
+                SectionLabel(section.initial, Modifier.entrance(entrance, headerIndex))
             }
-            items(section.apps, key = { it.key }, contentType = { "app" }) { app ->
+            val firstAppIndex = row
+            row += section.apps.size
+            itemsIndexed(section.apps, key = { _, app -> app.key }, contentType = { _, _ -> "app" }) { i, app ->
+                val bounds = remember { LaunchBounds() }
+                val index = firstAppIndex + i
                 ListRow(
                     name = app.label.lowercase(),
-                    onClick = { onLaunch(app) },
+                    compact = true,
+                    onClick = { onLaunch(app, bounds) },
                     onClickLabel = "open",
-                    // Fades/slides rows into place when the filter changes.
-                    modifier = Modifier.animateItem(),
+                    // animateItem: rows fade/slide into place when the filter changes.
+                    modifier = Modifier
+                        .animateItem()
+                        .entrance(entrance, index)
+                        .trackLaunchBounds(bounds),
                 )
             }
         }
     }
-}
-
-@Composable
-private fun SearchField(state: TextFieldState, autoFocus: Boolean, onGo: () -> Unit) {
-    val colors = DueNorthTheme.colors
-    val style = DueNorthTheme.type.switchWord.copy(color = colors.text)
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(autoFocus) { if (autoFocus) focusRequester.requestFocus() }
-
-    BasicTextField(
-        state = state,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        textStyle = style,
-        cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
-        onKeyboardAction = { onGo() },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp, vertical = 8.dp)
-            .focusRequester(focusRequester),
-        decorator = { innerTextField ->
-            Box {
-                if (state.text.isEmpty()) Text("search apps", style = style.copy(color = colors.textSecondary))
-                innerTextField()
-            }
-        },
-    )
 }

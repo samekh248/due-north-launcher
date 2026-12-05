@@ -12,25 +12,37 @@ object DueNorthMotion {
     const val ARROW_ROTATE_MS = 450
     const val ROW_PRESS_MS = 150
     const val PARALLAX_MS = 550
-    const val SCREEN_CHANGE_MS = 450
     const val CROSSFADE_MS = 220
+    const val FADE_OUT_MS = 150
+    const val THEME_CHANGE_MS = 400
     const val GLOW_DRIFT_MS = 20_000
+
+    /** Rows rise in when a screen opens (mockup: `.in` 450 ms, 28px). */
+    const val ROW_RISE_MS = 450
+    /** Delay between one row and the next, so a list "pours" in, Metro style. */
+    const val ROW_STAGGER_MS = 30
+    /** Rows after this index don't wait any longer (keeps long lists snappy). */
+    const val ROW_STAGGER_MAX_INDEX = 9
+    val RiseDistance = 28.dp
+
+    /** How far the glows slide at full tilt (tilt parallax). The violet glow moves 60% of this. */
+    val TiltShift = 18.dp
 
     /** Opacity of a pressed row. */
     const val PRESSED_ALPHA = 0.55f
 
-    /** Title slides left this much per level of depth (home 0, settings 1, category 2). */
+    /** Title slides left this much per section (spec: −60dp per section, 550 ms). */
     val ParallaxStep = 60.dp
 }
 
 /**
- * What motion is allowed right now. Derived from the in-app setting AND the
+ * What motion is allowed right now. Derived from the in-app settings AND the
  * system ("Remove animations" in Android accessibility, and battery saver).
  */
 @Immutable
 data class MotionPolicy(
-    /** Slides, parallax and rotations. Off → cross-fades only. */
+    /** Slides, parallax, rotations and staggered rows. Off → cross-fades only. */
     val fullMotion: Boolean,
-    /** Continuous background drift. Also off in battery saver. */
+    /** Continuous background drift. Also off in battery saver or with glow drift off. */
     val ambientMotion: Boolean,
 )

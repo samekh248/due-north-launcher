@@ -61,7 +61,7 @@ object DueNorthTheme {
 @Composable
 fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     val dark = settings.themeMode == ThemeMode.Dark
-    val target = dueNorthColors(dark, settings.accent, settings.highContrast)
+    val target = dueNorthColors(dark, settings.accent, settings.highContrast, glow = settings.showGlow)
     // Switching mode or accent in settings cross-fades every colour (spec: "applies live").
     val colors = animateColors(target)
 
@@ -69,7 +69,7 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     val powerSave = rememberPowerSaveMode()
     val motion = MotionPolicy(
         fullMotion = !settings.reduceMotion && !systemAnimationsOff,
-        ambientMotion = !settings.reduceMotion && !systemAnimationsOff && !powerSave,
+        ambientMotion = !settings.reduceMotion && !systemAnimationsOff && !powerSave && settings.glowDrift,
     )
 
     SystemBarIcons(dark = dark)
@@ -97,7 +97,7 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
 @Composable
 private fun animateColors(target: DueNorthColors): DueNorthColors {
     @Composable
-    fun animate(color: Color) = animateColorAsState(color, tween(400), label = "theme").value
+    fun animate(color: Color) = animateColorAsState(color, tween(DueNorthMotion.THEME_CHANGE_MS), label = "theme").value
     return target.copy(
         background = animate(target.background),
         text = animate(target.text),
@@ -105,6 +105,8 @@ private fun animateColors(target: DueNorthColors): DueNorthColors {
         accent = animate(target.accent),
         accentText = animate(target.accentText),
         wellFill = animate(target.wellFill),
+        wellFallback = animate(target.wellFallback),
+        wellHighlight = animate(target.wellHighlight),
         wellLip = animate(target.wellLip),
         glowAccent = animate(target.glowAccent),
         glowViolet = animate(target.glowViolet),

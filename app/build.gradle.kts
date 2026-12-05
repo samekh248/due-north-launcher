@@ -19,8 +19,8 @@ android {
         // "Latest Android minus two": Android 17 (37), 16 (36), 15 (35).
         minSdk = 35
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -82,6 +82,10 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.serialization.core)
+
+    // Frosted glass (real backdrop blur, with a translucent fallback)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
 
     // Storage + async
     implementation(libs.androidx.datastore.preferences)

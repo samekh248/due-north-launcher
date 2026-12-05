@@ -13,9 +13,11 @@ data class LauncherSettings(
     // look
     val themeMode: ThemeMode = ThemeMode.Dark,
     val accent: AccentColor = AccentColor.Orange,
+    val glowDrift: Boolean = true,
     // home
     val showStatusLines: Boolean = true,
     val showGhostWord: Boolean = true,
+    val showGlow: Boolean = true,
     // music
     val musicOnHome: Boolean = true,
     // accessibility
@@ -31,10 +33,9 @@ enum class ThemeMode(val label: String) {
 
 /** Multiplier applied to list text (spec: "text size rescales the list"). */
 enum class TextSize(val label: String, val scale: Float) {
-    Small("small", 0.9f),
+    Small("small", 0.88f),
     Default("default", 1f),
-    Large("large", 1.15f),
-    Largest("largest", 1.3f),
+    Large("large", 1.2f),
 }
 
 /** Returns the next value, wrapping around. Used by tap-to-cycle word switches. */

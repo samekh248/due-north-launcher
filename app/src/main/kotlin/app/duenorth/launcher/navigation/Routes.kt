@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  *    │  ──(⌕)──────────▶ all apps, search focused
  *    │  ──(music row)──▶ now playing
  *    └──(⚙)───────────▶ settings ──▶ settings category
+ *                          └──(⌕)──▶ search settings
  *
  * @Serializable lets the back stack survive the process being killed in the
  * background (Android does this to save memory) and be restored exactly.
@@ -31,3 +32,6 @@ data object SettingsRoute : NavKey
 
 @Serializable
 data class SettingsCategoryRoute(val category: SettingsCategory) : NavKey
+
+@Serializable
+data object SettingsSearchRoute : NavKey

@@ -90,6 +90,9 @@ class SettingsRepository(
         }
     }
 
+    /** Replaces every setting at once (restoring a backup). Same optimistic path as [update]. */
+    fun replaceAll(settings: LauncherSettings) = update { settings }
+
     /** Example: `update { it.copy(highContrast = true) }`. Applies immediately; saves in the background. */
     fun update(transform: (LauncherSettings) -> LauncherSettings) {
         val current = state.value ?: return // not loaded yet: nothing sensible to change
@@ -103,6 +106,8 @@ class SettingsRepository(
         this[Keys.accent] = s.accent.name
         this[Keys.showStatusLines] = s.showStatusLines
         this[Keys.showGhostWord] = s.showGhostWord
+        this[Keys.showGlow] = s.showGlow
+        this[Keys.glowDrift] = s.glowDrift
         this[Keys.musicOnHome] = s.musicOnHome
         this[Keys.textSize] = s.textSize.name
         this[Keys.reduceMotion] = s.reduceMotion
@@ -116,6 +121,8 @@ class SettingsRepository(
             accent = enumOrDefault(this[Keys.accent], defaults.accent),
             showStatusLines = this[Keys.showStatusLines] ?: defaults.showStatusLines,
             showGhostWord = this[Keys.showGhostWord] ?: defaults.showGhostWord,
+            showGlow = this[Keys.showGlow] ?: defaults.showGlow,
+            glowDrift = this[Keys.glowDrift] ?: defaults.glowDrift,
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
             textSize = enumOrDefault(this[Keys.textSize], defaults.textSize),
             reduceMotion = this[Keys.reduceMotion] ?: defaults.reduceMotion,
@@ -133,6 +140,8 @@ class SettingsRepository(
         val accent = stringPreferencesKey("accent")
         val showStatusLines = booleanPreferencesKey("show_status_lines")
         val showGhostWord = booleanPreferencesKey("show_ghost_word")
+        val showGlow = booleanPreferencesKey("show_glow")
+        val glowDrift = booleanPreferencesKey("glow_drift")
         val musicOnHome = booleanPreferencesKey("music_on_home")
         val textSize = stringPreferencesKey("text_size")
         val reduceMotion = booleanPreferencesKey("reduce_motion")

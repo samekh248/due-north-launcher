@@ -35,34 +35,50 @@ val Inter = FontFamily(
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
 @Immutable
 data class DueNorthTypography(
-    /** "due north": 88 Light, tight tracking. */
+    /** "due north": 88 Light, tracking −3 (mockup). */
     val title: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 88.sp,
-        letterSpacing = (-0.045).em, lineHeight = 92.sp,
+        letterSpacing = (-3).sp, lineHeight = 88.sp,
     ),
-    /** "settings": same face, 72. */
-    val titleSmall: TextStyle = title.copy(fontSize = 72.sp, lineHeight = 76.sp),
-    /** Faint day word behind the title: 120 SemiBold. */
+    /** "settings": same face, 72, tracking −2.5. */
+    val titleSmall: TextStyle = title.copy(fontSize = 72.sp, lineHeight = 72.sp, letterSpacing = (-2.5).sp),
+    /** Faint day word behind the title: 120 SemiBold, tracking −5. */
     val ghost: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 120.sp,
-        letterSpacing = (-0.04).em, lineHeight = 120.sp,
+        letterSpacing = (-5).sp, lineHeight = 120.sp,
     ),
-    /** List row names: 27 Light. */
+    /** Section under the title ("apps", "look"): 30 Light, secondary colour. */
+    val section: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 34.sp,
+    ),
+    /** List row names on home and the settings list: 27 Light. */
     val itemName: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 27.sp,
-        letterSpacing = (-0.01).em, lineHeight = 32.sp,
+        letterSpacing = (-0.01).em, lineHeight = 31.sp,
     ),
-    /** Accent status lines under names: Inter 13. */
+    /** Denser rows (all apps) and setting titles: 22 Light. */
+    val itemNameSmall: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 22.sp, lineHeight = 26.sp,
+    ),
+    /** Accent status lines under names, and setting descriptions: Inter 13. */
     val status: TextStyle = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp,
     ),
-    /** Small caps labels (e.g. A–Z letters): Inter 11 SemiBold, tracking 2. */
+    /** Small caps labels (A–Z letters, "MODE"): Inter 11 SemiBold, tracking 2. */
     val label: TextStyle = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
         letterSpacing = 2.sp, lineHeight = 16.sp,
     ),
-    /** Word switches ("on", "off", "always") in settings. */
+    /** Word switches ("on", "off", "always") in settings: 20 Regular. */
     val switchWord: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 26.sp,
+    ),
+    /** Pick-one words ("dark  light", "small  default  large"): 28 Light. */
+    val choiceWord: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 34.sp,
+    ),
+    /** Song title on now playing: 30 Light. */
+    val nowPlayingTitle: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 33.sp,
     ),
 )

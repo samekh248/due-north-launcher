@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
@@ -49,21 +49,21 @@ fun CircledArrowButton(
 
     Box(
         modifier = modifier
-            .size(60.dp) // tap target is larger than the 50dp circle
+            .size(DueNorthLayout.TapTarget) // tap target is larger than the 50dp circle
             .clip(CircleShape)
             .clickable(onClickLabel = contentDescription, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(50.dp)
-                .border(2.dp, colors.text, CircleShape),
+                .size(DueNorthLayout.ArrowCircle)
+                .border(DueNorthLayout.ArrowStroke, colors.text, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             LineIcon(
                 icon = DueNorthIcons.ArrowRight,
                 contentDescription = contentDescription,
-                size = 26.dp,
+                size = DueNorthLayout.ArrowGlyph,
                 // graphicsLayer reads `rotation` during drawing only: the
                 // animation runs without recomposing anything. A key Compose
                 // performance habit.
