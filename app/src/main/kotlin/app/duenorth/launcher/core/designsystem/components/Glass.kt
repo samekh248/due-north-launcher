@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
@@ -96,5 +97,15 @@ fun GlassWell(hazeState: HazeState, modifier: Modifier = Modifier) {
  */
 @Composable
 fun GlassBase(hazeState: HazeState, modifier: Modifier = Modifier) {
-    Box(modifier.then(rememberFrost(hazeState)))
+    val colors = DueNorthTheme.colors
+    Box(
+        modifier
+            .then(rememberFrost(hazeState))
+            // Redraw the well's 1px lip on top: this sheet is drawn after the well and would hide it.
+            .drawWithContent {
+                drawContent()
+                val y = 0.5.dp.toPx()
+                drawLine(colors.wellLip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            },
+    )
 }
