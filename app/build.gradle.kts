@@ -23,7 +23,23 @@ android {
         versionName = "0.2.0"
     }
 
+    signingConfigs {
+        // One shared debug key, checked in. Without it every CI run makes a new
+        // random key, and Android refuses to install an update signed by a
+        // different key ("app not installed"). Debug keys are public by design
+        // (the password is literally "android"); release builds use a real key.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             // R8 shrinks, optimises and obfuscates. Launchers must start fast,
             // so release builds are always minified.
