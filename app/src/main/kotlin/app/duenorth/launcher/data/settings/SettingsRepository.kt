@@ -110,6 +110,7 @@ class SettingsRepository(
         this[Keys.showGlow] = s.showGlow
         this[Keys.glowDrift] = s.glowDrift
         this[Keys.backgroundImage] = s.backgroundImage
+        this[Keys.glass] = s.glass.name
         this[Keys.musicOnHome] = s.musicOnHome
         this[Keys.textSize] = s.textSize.name
         this[Keys.reduceMotion] = s.reduceMotion
@@ -126,6 +127,7 @@ class SettingsRepository(
             showGlow = this[Keys.showGlow] ?: defaults.showGlow,
             glowDrift = this[Keys.glowDrift] ?: defaults.glowDrift,
             backgroundImage = this[Keys.backgroundImage] ?: defaults.backgroundImage,
+            glass = enumOrDefault(this[Keys.glass], defaults.glass),
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
             textSize = enumOrDefault(this[Keys.textSize], defaults.textSize),
             reduceMotion = this[Keys.reduceMotion] ?: defaults.reduceMotion,
@@ -146,6 +148,7 @@ class SettingsRepository(
         val showGlow = booleanPreferencesKey("show_glow")
         val glowDrift = booleanPreferencesKey("glow_drift")
         val backgroundImage = longPreferencesKey("background_image")
+        val glass = stringPreferencesKey("glass")
         val musicOnHome = booleanPreferencesKey("music_on_home")
         val textSize = stringPreferencesKey("text_size")
         val reduceMotion = booleanPreferencesKey("reduce_motion")

@@ -13,6 +13,7 @@ class SettingsCodecTest {
             themeMode = ThemeMode.Light,
             accent = AccentColor.Teal,
             glowDrift = false,
+            glass = GlassStrength.Dense,
             showGhostWord = false,
             textSize = TextSize.Large,
             highContrast = true,

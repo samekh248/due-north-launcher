@@ -69,6 +69,7 @@ object SettingsCodec {
             setProperty("theme_mode", s.themeMode.name)
             setProperty("accent", s.accent.name)
             setProperty("glow_drift", s.glowDrift.toString())
+            setProperty("glass", s.glass.name)
             setProperty("show_status_lines", s.showStatusLines.toString())
             setProperty("show_ghost_word", s.showGhostWord.toString())
             setProperty("show_glow", s.showGlow.toString())
@@ -95,6 +96,7 @@ object SettingsCodec {
             themeMode = enumOr(props.getProperty("theme_mode"), d.themeMode),
             accent = enumOr(props.getProperty("accent"), d.accent),
             glowDrift = bool("glow_drift", d.glowDrift),
+            glass = enumOr(props.getProperty("glass"), d.glass),
             showStatusLines = bool("show_status_lines", d.showStatusLines),
             showGhostWord = bool("show_ghost_word", d.showGhostWord),
             showGlow = bool("show_glow", d.showGlow),

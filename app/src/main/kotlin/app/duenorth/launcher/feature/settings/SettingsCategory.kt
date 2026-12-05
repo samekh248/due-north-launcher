@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.duenorth.launcher.BuildConfig
 import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
+import app.duenorth.launcher.data.settings.GlassStrength
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.TextSize
 import app.duenorth.launcher.data.settings.ThemeMode
@@ -157,6 +158,13 @@ fun settingItems(
                 swatches = true,
                 options = AccentColor.entries.map { accent ->
                     SettingItem.Choice.Option(accent.label, accent == s.accent, accent) { update { it.copy(accent = accent) } }
+                },
+            ),
+            SettingItem.Choice(
+                key = "glass",
+                title = "glass",
+                options = GlassStrength.entries.map { strength ->
+                    SettingItem.Choice.Option(strength.label, strength == s.glass) { update { it.copy(glass = strength) } }
                 },
             ),
             SettingItem.Action(

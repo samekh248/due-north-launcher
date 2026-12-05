@@ -14,6 +14,7 @@ data class LauncherSettings(
     val themeMode: ThemeMode = ThemeMode.Dark,
     val accent: AccentColor = AccentColor.Orange,
     val glowDrift: Boolean = true,
+    val glass: GlassStrength = GlassStrength.Frosted,
     /** Your own photo behind the glass: a version stamp, 0 = none (see BackgroundImageRepository). */
     val backgroundImage: Long = 0L,
     // home
@@ -27,6 +28,17 @@ data class LauncherSettings(
     val reduceMotion: Boolean = false,
     val highContrast: Boolean = false,
 )
+
+/**
+ * How see-through the glass well is: the opacity of its tint over the blur.
+ * The spec's 40% is "light"; "frosted" is the default after trying it on a
+ * real phone with a photo behind.
+ */
+enum class GlassStrength(val label: String, val tintAlpha: Float, val fallbackAlpha: Float) {
+    Light("light", 0.40f, 0.72f),
+    Frosted("frosted", 0.62f, 0.82f),
+    Dense("dense", 0.80f, 0.90f),
+}
 
 enum class ThemeMode(val label: String) {
     Dark("dark"),

@@ -61,7 +61,14 @@ object DueNorthTheme {
 @Composable
 fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     val dark = settings.themeMode == ThemeMode.Dark
-    val target = dueNorthColors(dark, settings.accent, settings.highContrast, glow = settings.showGlow)
+    val target = dueNorthColors(
+        dark = dark,
+        accent = settings.accent,
+        highContrast = settings.highContrast,
+        glow = settings.showGlow,
+        glassAlpha = settings.glass.tintAlpha,
+        glassFallbackAlpha = settings.glass.fallbackAlpha,
+    )
     // Switching mode or accent in settings cross-fades every colour (spec: "applies live").
     val colors = animateColors(target)
 

@@ -70,12 +70,16 @@ private val Violet = Color(0xFF7A5CFF)
  * Builds the palette for a mode + accent. Pure function: easy to preview and test.
  *
  * @param glow settings › home › background glow. Off hides both glows.
+ * @param glassAlpha settings › look › glass: tint opacity over the blur.
+ * @param glassFallbackAlpha tint opacity where blur isn't available.
  */
 fun dueNorthColors(
     dark: Boolean,
     accent: AccentColor,
     highContrast: Boolean,
     glow: Boolean = true,
+    glassAlpha: Float = 0.62f,
+    glassFallbackAlpha: Float = 0.82f,
 ): DueNorthColors {
     val showGlow = glow && !highContrast
     return if (dark) {
@@ -89,8 +93,8 @@ fun dueNorthColors(
             textSecondary = if (highContrast) Color(0xFFD5D8DF) else Color(0xFFAEB3BE),
             accent = accent.color,
             accentText = accent.color,
-            wellFill = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = 0.40f),
-            wellFallback = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = 0.72f),
+            wellFill = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = glassAlpha),
+            wellFallback = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = glassFallbackAlpha),
             wellHighlight = if (highContrast) Color.Transparent else Color(0xFF3E414B).copy(alpha = 0.35f),
             wellLip = if (highContrast) Color.White.copy(alpha = 0.5f) else Color(0xFF3E414B).copy(alpha = 0.30f),
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.32f) else Color.Transparent,
@@ -110,8 +114,8 @@ fun dueNorthColors(
             textSecondary = if (highContrast) Color(0xFF2B2F3A) else Color(0xFF4F5563),
             accent = accent.color,
             accentText = accent.onLight,
-            wellFill = if (highContrast) Color(0xFFF7F8FA) else Color(0xFFE4E6EC).copy(alpha = 0.42f),
-            wellFallback = if (highContrast) Color(0xFFF7F8FA) else Color(0xFFE4E6EC).copy(alpha = 0.75f),
+            wellFill = if (highContrast) Color(0xFFF7F8FA) else Color(0xFFE4E6EC).copy(alpha = glassAlpha),
+            wellFallback = if (highContrast) Color(0xFFF7F8FA) else Color(0xFFE4E6EC).copy(alpha = glassFallbackAlpha),
             wellHighlight = if (highContrast) Color.Transparent else Color.White.copy(alpha = 0.80f),
             wellLip = if (highContrast) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.60f),
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.28f) else Color.Transparent,
