@@ -43,8 +43,13 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /** Saturation 140%, like the mockup's `backdrop-filter: saturate(140%)`. */
 private val Saturate140 = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.4f) })
 
+/**
+ * The frosted material itself: blur + saturation + tint, or a solid fill in
+ * high contrast. Shared by the well and the strip under the bottom buttons,
+ * so both always look like the same sheet of glass.
+ */
 @Composable
-fun GlassWell(hazeState: HazeState, modifier: Modifier = Modifier) {
+private fun rememberFrost(hazeState: HazeState): Modifier {
     val colors = DueNorthTheme.colors
 
     // The colours animate when the theme changes. rememberUpdatedState + reading
@@ -61,15 +66,20 @@ fun GlassWell(hazeState: HazeState, modifier: Modifier = Modifier) {
         }
     }
 
-    val surface = if (colors.solidSurfaces) {
+    return if (colors.solidSurfaces) {
         Modifier.background(colors.wellFill)
     } else {
         Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = style)
     }
+}
 
+/** The well: frosted glass with a soft highlight on its bottom edge and a 1px lip. */
+@Composable
+fun GlassWell(hazeState: HazeState, modifier: Modifier = Modifier) {
+    val colors = DueNorthTheme.colors
     Box(
         modifier
-            .then(surface)
+            .then(rememberFrost(hazeState))
             // Light catching the sloped bottom edge (spec: inset 0 -10 16 -12).
             .innerShadow(RectangleShape, Shadow(radius = 16.dp, color = colors.wellHighlight, offset = DpOffset(0.dp, (-10).dp)))
             // The 1px lip just under the well (spec: 0 1px 0).
@@ -78,4 +88,13 @@ fun GlassWell(hazeState: HazeState, modifier: Modifier = Modifier) {
                 drawLine(colors.wellLip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
             },
     )
+}
+
+/**
+ * The same glass under the bottom buttons, so a photo behind never shows
+ * through unfrosted. Plain: the well's highlight and lip mark where they meet.
+ */
+@Composable
+fun GlassBase(hazeState: HazeState, modifier: Modifier = Modifier) {
+    Box(modifier.then(rememberFrost(hazeState)))
 }

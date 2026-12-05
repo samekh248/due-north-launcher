@@ -104,7 +104,7 @@ data class ShellChrome(
  *   │ section                 (→)  │  ← circled arrow
  *   │ [ screen content ]           │  ← NavDisplay renders here
  *   └──────────────────────────────┘  ← soft highlight + 1px lip on the bottom edge
- *        ⌕                  ⚙         ← flat bottom buttons
+ *   ░    ⌕                  ⚙    ░    ← flat bottom buttons, on the same glass
  *
  * It stays put while screens change inside it, so the title, ghost word,
  * section and arrow animate between states instead of being rebuilt.
@@ -155,8 +155,14 @@ fun DueNorthShell(
                     }
                 }
             }
-            Spacer(Modifier.height(DueNorthLayout.WellGap))
-            BottomButtons(chrome.bottomBar, onSearchClick = onSearchClick, onSettingsClick = onSettingsClick)
+            // The strip under the well is glass too (down to the screen's bottom edge).
+            Box(Modifier.fillMaxWidth()) {
+                GlassBase(hazeState, Modifier.matchParentSize())
+                Column {
+                    Spacer(Modifier.height(DueNorthLayout.WellGap))
+                    BottomButtons(chrome.bottomBar, onSearchClick = onSearchClick, onSettingsClick = onSettingsClick)
+                }
+            }
         }
 
         // The "raised screen": highlight on the top-left edges, shadow on the bottom-right.
