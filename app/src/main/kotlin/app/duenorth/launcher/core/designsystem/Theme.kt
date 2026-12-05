@@ -8,6 +8,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -116,7 +117,7 @@ private fun animateColors(target: DueNorthColors): DueNorthColors {
 /** Dark status-bar icons on the light theme, light icons on the dark theme. */
 @Composable
 private fun SystemBarIcons(dark: Boolean) {
-    val activity = LocalContext.current as? ComponentActivity ?: return
+    val activity = LocalActivity.current as? ComponentActivity ?: return
     LaunchedEffect(dark) {
         val style = if (dark) {
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)

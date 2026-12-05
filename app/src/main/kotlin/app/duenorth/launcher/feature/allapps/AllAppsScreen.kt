@@ -9,8 +9,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,8 +45,7 @@ fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
 
     Column(modifier) {
         SearchField(
-            query = viewModel.query,
-            onQueryChange = viewModel::onQueryChange,
+            state = viewModel.query,
             autoFocus = focusSearch,
             onGo = {
                 state.firstApp?.let { app ->
@@ -58,7 +58,7 @@ fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
         when {
             state.loading -> Unit // the list is kept warm, so this is a blink at most
             state.sections.isEmpty() -> Text(
-                text = "no apps match “${viewModel.query.trim()}”",
+                text = "no apps match “${viewModel.query.text.trim()}”",
                 style = DueNorthTheme.type.status,
                 color = DueNorthTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
@@ -90,28 +90,27 @@ private fun AppList(state: AllAppsUiState, onLaunch: (app: app.duenorth.launcher
 }
 
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit, autoFocus: Boolean, onGo: () -> Unit) {
+private fun SearchField(state: TextFieldState, autoFocus: Boolean, onGo: () -> Unit) {
     val colors = DueNorthTheme.colors
     val style = DueNorthTheme.type.switchWord.copy(color = colors.text)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(autoFocus) { if (autoFocus) focusRequester.requestFocus() }
 
     BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
+        state = state,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = style,
         cursorBrush = SolidColor(colors.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
-        keyboardActions = KeyboardActions(onGo = { onGo() }),
+        onKeyboardAction = { onGo() },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 22.dp, vertical = 8.dp)
             .focusRequester(focusRequester),
-        decorationBox = { inner ->
+        decorator = { innerTextField ->
             Box {
-                if (query.isEmpty()) Text("search apps", style = style.copy(color = colors.textSecondary))
-                inner()
+                if (state.text.isEmpty()) Text("search apps", style = style.copy(color = colors.textSecondary))
+                innerTextField()
             }
         },
     )

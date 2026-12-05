@@ -1,8 +1,6 @@
 package app.duenorth.launcher.feature.allapps
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,14 +30,14 @@ data class AllAppsUiState(
 class AllAppsViewModel(private val appsRepository: AppsRepository) : ViewModel() {
 
     /**
-     * The search text. It's Compose state (not a Flow) on purpose: text fields
-     * must update synchronously as you type, or the cursor can jump.
+     * The search field's text. TextFieldState is Compose's state-based text
+     * model: the field edits it directly and synchronously as you type, so
+     * typing never lags or loses the cursor, and we just observe it.
      */
-    var query by mutableStateOf("")
-        private set
+    val query = TextFieldState()
 
     val uiState: StateFlow<AllAppsUiState> =
-        combine(appsRepository.apps, snapshotFlow { query }) { apps, q ->
+        combine(appsRepository.apps, snapshotFlow { query.text.toString() }) { apps, q ->
             if (apps == null) return@combine AllAppsUiState(loading = true)
             val needle = q.trim()
             val matches = if (needle.isEmpty()) apps else apps.filter { it.label.contains(needle, ignoreCase = true) }
@@ -50,10 +48,6 @@ class AllAppsViewModel(private val appsRepository: AppsRepository) : ViewModel()
         }
             .flowOn(Dispatchers.Default) // sorting/grouping off the main thread
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllAppsUiState())
-
-    fun onQueryChange(newQuery: String) {
-        query = newQuery
-    }
 
     fun launch(app: LaunchableApp): Boolean = appsRepository.launch(app)
 }
