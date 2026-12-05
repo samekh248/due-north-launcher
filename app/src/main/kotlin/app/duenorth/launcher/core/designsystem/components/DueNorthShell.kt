@@ -126,8 +126,13 @@ fun DueNorthShell(
         else -> LayoutDirection.Ltr
     }
 
-    // One-handed: keep the bottom strip free for the arrow, so the last row never sits under it.
-    val arrowZone = if (hand.oneHanded) DueNorthLayout.ArrowBottom * 2 + DueNorthLayout.ArrowCircle else 0.dp
+    // One-handed: keep the bottom strip free for the arrow, plus a gap above it,
+    // so the last row never crowds it.
+    val arrowZone = if (hand.oneHanded) {
+        DueNorthLayout.ArrowBottom + DueNorthLayout.ArrowCircle + DueNorthLayout.ArrowGap
+    } else {
+        0.dp
+    }
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         GlowBackdrop(backgroundImage, Modifier.fillMaxSize().hazeSource(hazeState))
