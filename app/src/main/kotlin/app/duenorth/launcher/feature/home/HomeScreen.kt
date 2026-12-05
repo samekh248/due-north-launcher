@@ -23,7 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
-import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
@@ -73,8 +72,9 @@ fun HomeScreen(
     val entrance = rememberEntrance()
     LazyColumn(
         modifier = modifier,
-        // One-handed: the rows gather at the bottom, within thumb reach.
-        verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
+        // Home's rows always sit at the bottom of the screen, within thumb reach.
+        // (If they ever outgrow the screen, the list simply scrolls.)
+        verticalArrangement = Arrangement.Bottom,
         contentPadding = PaddingValues(
             start = DueNorthLayout.ContentPadding,
             end = DueNorthLayout.ContentPadding,
