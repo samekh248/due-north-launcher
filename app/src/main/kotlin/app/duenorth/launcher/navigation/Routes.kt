@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
  * list of these (the "back stack"); the last one is what's on screen.
  *
  *   home ──(→)─────────────▶ all apps (A–Z, search at the top)
- *    │  ──(music row)─────▶ now playing
+ *    │  ──(music row)─────▶ music hub ──▶ album / artist
+ *    │                         └─(mini player)──▶ now playing ──▶ up next
  *    └──(settings row)────▶ settings (search at the top) ──▶ settings category
  *
  * @Serializable lets the back stack survive the process being killed in the
@@ -27,6 +28,24 @@ data class AllAppsRoute(
 
 @Serializable
 data object NowPlayingRoute : NavKey
+
+/** The music hub (recent · artists · albums · songs). */
+@Serializable
+data object MusicRoute : NavKey
+
+/**
+ * One album. The title and artist ride along so the shell can show the
+ * artist as the ghost word before the library has even loaded.
+ */
+@Serializable
+data class AlbumRoute(val albumId: String, val title: String, val artist: String) : NavKey
+
+@Serializable
+data class ArtistRoute(val name: String) : NavKey
+
+/** Up next (the play queue). */
+@Serializable
+data object QueueRoute : NavKey
 
 @Serializable
 data object SettingsRoute : NavKey

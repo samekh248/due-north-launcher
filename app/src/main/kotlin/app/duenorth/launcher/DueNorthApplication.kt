@@ -5,6 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.background.BackgroundImageRepository
+import app.duenorth.launcher.data.music.ArtworkLoader
+import app.duenorth.launcher.data.music.LibraryRepository
+import app.duenorth.launcher.data.music.MusicPlayer
+import app.duenorth.launcher.data.music.MusicPrefs
+import app.duenorth.launcher.data.music.QueueStore
 import app.duenorth.launcher.data.settings.SettingsBackup
 import app.duenorth.launcher.data.settings.SettingsRepository
 import app.duenorth.launcher.data.settings.settingsDataStore
@@ -48,10 +53,15 @@ class AppContainer(app: Application) {
     val appsRepository = AppsRepository(app, appScope)
     val backgroundImage = BackgroundImageRepository(app)
 
+    // Music player (feature/music). See data/music/ for how the pieces fit.
+    val artwork = ArtworkLoader(app)                                // album art, from the files themselves
+    val musicLibrary = LibraryRepository(app, MusicPrefs(app), appScope) // songs, albums, artists
+    val musicPlayer = MusicPlayer(app, appScope, QueueStore(app))   // controls PlaybackService
+
     // Home status lines. See data/status/ for what each one reads and why.
     val deviceStatus = DeviceStatusRepository(app, appScope)        // camera, date, alarm, default apps (no permission)
     val notificationStatus = NotificationStatusRepository(app)      // missed calls, messages (notification access)
-    val nowPlaying = NowPlayingRepository(app, notificationStatus, appScope) // music (notification access)
+    val nowPlaying = NowPlayingRepository(app, notificationStatus, musicPlayer, appScope) // our player, or other apps (notification access)
     val calendar = CalendarRepository(app)                          // today's events (READ_CALENDAR)
 }
 

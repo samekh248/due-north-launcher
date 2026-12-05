@@ -1,0 +1,129 @@
+package app.duenorth.launcher.feature.music
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.duenorth.launcher.appContainer
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.components.ListRow
+import app.duenorth.launcher.core.designsystem.entrance
+import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
+import app.duenorth.launcher.core.designsystem.icons.MusicIcons
+import app.duenorth.launcher.core.designsystem.rememberEntrance
+
+/**
+ * First run (or access lost): where does your music live?
+ *
+ *   allow music files   Android's music index. One permission prompt;
+ *                       fastest, finds everything, updates by itself.
+ *   pick one folder     No permission: you choose a folder in Android's own
+ *                       picker, and we can read only that folder.
+ *   use my music app    Opens your usual music app instead.
+ *
+ * Nothing here ever goes online.
+ */
+@Composable
+fun MusicFirstRun(accessLost: Boolean, modifier: Modifier = Modifier) {
+    val library = appContainer().musicLibrary
+    val context = LocalContext.current
+    val colors = DueNorthTheme.colors
+    val type = DueNorthTheme.type
+    val entrance = rememberEntrance()
+
+    // Set when Android refused the permission without showing a dialog
+    // (the user said "don't ask again"): offer Android settings instead.
+    var denied by rememberSaveable { mutableStateOf(false) }
+
+    // Activity Result APIs: the modern way to ask for a permission or open a
+    // system picker and get the answer back in a callback.
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        library.useMusicFiles()
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) library.useFolder(uri)
+    }
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = DueNorthLayout.ContentPadding, vertical = DueNorthLayout.ContentPaddingTop),
+        // One-handed: the choices sit low, within thumb reach.
+        verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Column(Modifier.padding(horizontal = DueNorthLayout.RowInset).entrance(entrance, 0)) {
+            Text(
+                text = if (accessLost) "due north can't see your music right now" else "your music, on this phone",
+                style = DueNorthTheme.type.section,
+                color = colors.text,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "due north plays the songs saved on your phone. it never goes online for them, and nothing leaves the phone.",
+                style = type.status,
+                color = colors.textSecondary,
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        ListRow(
+            name = "allow music files",
+            icon = DueNorthIcons.Music,
+            status = if (denied) "android said no · tap to open its settings" else "android asks once · fastest, finds everything",
+            onClick = {
+                if (denied) openAppSettings(context) else askPermission.launch(Manifest.permission.READ_MEDIA_AUDIO)
+            },
+            modifier = Modifier.entrance(entrance, 1),
+        )
+        ListRow(
+            name = "pick one folder",
+            icon = MusicIcons.Folder,
+            status = "no permission · slower first scan",
+            onClick = { pickFolder.launch(null) },
+            modifier = Modifier.entrance(entrance, 2),
+        )
+        ListRow(
+            name = "use my music app",
+            icon = MusicIcons.Remote,
+            status = "opens your usual player instead",
+            onClick = { openMusicApp(context) },
+            modifier = Modifier.entrance(entrance, 3),
+        )
+    }
+}
+
+private fun openAppSettings(context: android.content.Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { }
+}
+
+fun openMusicApp(context: android.content.Context) {
+    val intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { }
+}

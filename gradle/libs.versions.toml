@@ -19,7 +19,8 @@ navigation3 = "1.2.2"            # Navigation 3: you own the back stack as a pla
 datastore = "1.3.0"              # Async key/value storage for settings (replaces SharedPreferences)
 kotlinxSerialization = "1.13.0"  # Lets Navigation 3 save the back stack across process death
 kotlinxCoroutines = "1.11.0"
-haze = "2.2.0"                   # Real backdrop blur for the frosted glass well (Maven Central, 2026-12-02)
+haze = "2.2.0"
+media3 = "1.11.1"                # Jetpack Media3: ExoPlayer + MediaSession (stable, 2026-09-10)                   # Real backdrop blur for the frosted glass well (Maven Central, 2026-12-02)
 junit = "4.13.2"
 
 [libraries]
@@ -48,12 +49,21 @@ androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", vers
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerialization" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 
 # Haze: blurs whatever is drawn behind a composable (the glows behind the glass).
 # `haze` is the core plumbing; `haze-blur` is the blur effect itself.
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
+
+# Media3: the music player.
+#   exoplayer  decodes and plays the audio files
+#   session    publishes a MediaSession (lock screen, notification, headphones,
+#              Bluetooth, Android Auto) and lets our UI control the player
+#              running in a background service
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 

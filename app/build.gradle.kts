@@ -98,10 +98,15 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.serialization.core)
+    implementation(libs.kotlinx.serialization.json) // music: folder scan cache + saved queue
 
     // Frosted glass (real backdrop blur, with a translucent fallback)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+
+    // Music player (Media3)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.session)
 
     // Storage + async
     implementation(libs.androidx.datastore.preferences)

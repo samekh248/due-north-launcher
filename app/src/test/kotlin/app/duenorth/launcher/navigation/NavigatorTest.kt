@@ -41,4 +41,22 @@ class NavigatorTest {
         assertFalse(navigator.back())
         assertEquals(listOf<NavKey>(HomeRoute), stack)
     }
+
+    @Test
+    fun `now playing from the notification has the music hub under it`() {
+        navigator.openSettings()
+        navigator.showNowPlayingFromOutside()
+        assertEquals(listOf(HomeRoute, MusicRoute, NowPlayingRoute), stack)
+        navigator.back()
+        assertEquals(listOf(HomeRoute, MusicRoute), stack)
+    }
+
+    @Test
+    fun `now playing is never stacked twice`() {
+        navigator.openMusic()
+        navigator.openNowPlaying()
+        navigator.open(ArtistRoute("vela"))
+        navigator.openNowPlaying()
+        assertEquals(listOf(HomeRoute, MusicRoute, NowPlayingRoute), stack)
+    }
 }

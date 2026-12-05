@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.data.music.PlaybackService
 
 /**
  * The single Activity. On Android an Activity is roughly "a window"; with
@@ -23,6 +24,9 @@ class MainActivity : ComponentActivity() {
      * the foreground launcher. The UI watches it and jumps back to home.
      */
     private var homePresses by mutableIntStateOf(0)
+
+    /** Bumped when the music notification is tapped: the UI opens now playing. */
+    private var nowPlayingRequests by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,7 +50,10 @@ class MainActivity : ComponentActivity() {
             if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
                 homePresses++
             }
+            if (intent.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) nowPlayingRequests++
         }
+        // Started cold by a notification tap (the app wasn't running).
+        if (savedInstanceState == null && intent?.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) nowPlayingRequests++
 
         val settingsFlow = (application as DueNorthApplication).container.settingsRepository.settings
 
@@ -57,7 +64,7 @@ class MainActivity : ComponentActivity() {
             val current = settings ?: return@setContent
 
             DueNorthTheme(settings = current) {
-                DueNorthApp(settings = current, homePresses = homePresses)
+                DueNorthApp(settings = current, homePresses = homePresses, nowPlayingRequests = nowPlayingRequests)
             }
         }
     }
