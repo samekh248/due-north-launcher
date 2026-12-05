@@ -1,6 +1,15 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import app.duenorth.launcher.data.settings.Hand
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -14,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -95,39 +103,55 @@ fun DueNorthShell(
     content: @Composable () -> Unit,
 ) {
     val colors = DueNorthTheme.colors
+    val hand = DueNorthTheme.hand
     // Connects the glows (source) with the glass (effect) that blurs them.
     val hazeState = rememberHazeState()
+
+    // Right-handed mode mirrors the layout by switching to right-to-left
+    // layout direction: every Row, padding(start) and Alignment.Start flips,
+    // so rows hug the right edge without a single screen knowing about it.
+    // (The English text itself still reads left to right.)
+    val ambient = LocalLayoutDirection.current
+    val direction = when {
+        hand != Hand.Right -> ambient
+        ambient == LayoutDirection.Ltr -> LayoutDirection.Rtl
+        else -> LayoutDirection.Ltr
+    }
+
+    // One-handed: keep the bottom strip free for the arrow, so the last row never sits under it.
+    val arrowZone = if (hand.oneHanded) DueNorthLayout.ArrowBottom * 2 + DueNorthLayout.ArrowCircle else 0.dp
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         GlowBackdrop(backgroundImage, Modifier.fillMaxSize().hazeSource(hazeState))
 
         // The frosted well covers the whole screen, edge to edge.
         GlassWell(hazeState, Modifier.matchParentSize())
-        chrome.ghostWord?.let { GhostWord(it, chrome.parallax) }
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            ShellTitle(chrome)
-            SectionWord(chrome.section)
-            CircledArrowButton(
-                pointsBack = chrome.arrowPointsBack,
-                contentDescription = chrome.arrowLabel,
-                onClick = onArrowClick,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    // The 60dp tap target is centred on the 50dp circle.
-                    .offset(
-                        x = -(DueNorthLayout.ArrowEnd - tapSlack()),
-                        y = DueNorthLayout.ArrowTop - tapSlack(),
-                    ),
-            )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = DueNorthLayout.ContentTop)
-                    // Keep the last row clear of the gesture bar / 3-button nav.
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
-            ) {
-                ScaledText(content)
+        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            chrome.ghostWord?.let { GhostWord(it, chrome.parallax) }
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                ShellTitle(chrome)
+                SectionWord(chrome.section)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = DueNorthLayout.ContentTop)
+                        // Bottom padding = the larger of (gesture bar + arrow strip) and the
+                        // keyboard, so a search field at the bottom rides up with the keyboard.
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars
+                                .add(WindowInsets(bottom = arrowZone))
+                                .union(WindowInsets.ime),
+                        )
+                        .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
+                ) {
+                    ScaledText(content)
+                }
+                CircledArrowButton(
+                    pointsBack = chrome.arrowPointsBack,
+                    contentDescription = chrome.arrowLabel,
+                    onClick = onArrowClick,
+                    modifier = Modifier.arrowPosition(hand),
+                )
             }
         }
 
@@ -135,6 +159,37 @@ fun DueNorthShell(
         Box(Modifier.matchParentSize().screenBevel(colors))
     }
 }
+
+/**
+ * Where the circled arrow sits. "Absolute" alignment and offsets ignore the
+ * mirrored layout direction, so "right" always means the screen's right.
+ *
+ *   off   → top right, beside the section word (mockup)
+ *   right → bottom right, under your right thumb
+ *   left  → bottom left, under your left thumb
+ */
+private fun Modifier.arrowPosition(hand: Hand): Modifier {
+    // The 60dp tap target is centred on the 50dp circle.
+    val side = DueNorthLayout.ArrowEnd - tapSlack()
+    return when (hand) {
+        Hand.Both -> this
+            .fillMaxSize()
+            .wrapContentSize(AbsoluteAlignment.TopRight)
+            .absoluteOffset(x = -side, y = DueNorthLayout.ArrowTop - tapSlack())
+        Hand.Right -> this
+            .bottomArrowInsets()
+            .wrapContentSize(AbsoluteAlignment.BottomRight)
+            .absoluteOffset(x = -side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
+        Hand.Left -> this
+            .bottomArrowInsets()
+            .wrapContentSize(AbsoluteAlignment.BottomLeft)
+            .absoluteOffset(x = side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
+    }
+}
+
+/** Fills the shell and stops above the gesture bar, so the arrow can align to its bottom. */
+private fun Modifier.bottomArrowInsets(): Modifier =
+    fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)
 
 /** Half the difference between the tap target and the visible circle. */
 private fun tapSlack(): Dp = (DueNorthLayout.TapTarget - DueNorthLayout.ArrowCircle) / 2

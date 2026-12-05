@@ -1,6 +1,5 @@
 package app.duenorth.launcher.feature.allapps
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +21,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.Entrance
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.SearchField
+import app.duenorth.launcher.core.designsystem.components.SearchWithList
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.rememberEntrance
@@ -45,21 +45,24 @@ fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
     val view = LocalView.current
     val entrance = rememberEntrance()
 
-    Column(modifier.padding(horizontal = DueNorthLayout.ContentPadding)) {
-        SearchField(
-            state = viewModel.query,
-            placeholder = "search apps",
-            autoFocus = focusSearch,
-            imeAction = ImeAction.Go,
-            onAction = {
-                state.firstApp?.let { app ->
-                    keyboard?.hide()
-                    viewModel.launch(app)
-                }
-            },
-            modifier = Modifier.entrance(entrance, 0),
-        )
-
+    SearchWithList(
+        modifier = modifier.padding(horizontal = DueNorthLayout.ContentPadding),
+        search = {
+            SearchField(
+                state = viewModel.query,
+                placeholder = "search apps",
+                autoFocus = focusSearch,
+                imeAction = ImeAction.Go,
+                onAction = {
+                    state.firstApp?.let { app ->
+                        keyboard?.hide()
+                        viewModel.launch(app)
+                    }
+                },
+                modifier = Modifier.entrance(entrance, 0),
+            )
+        },
+    ) {
         when {
             state.loading -> Unit // the list is kept warm, so this is a blink at most
             state.sections.isEmpty() -> Text(

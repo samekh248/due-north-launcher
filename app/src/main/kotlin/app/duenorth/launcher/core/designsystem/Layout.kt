@@ -31,6 +31,8 @@ object DueNorthLayout {
     val SectionStart = 24.dp
     val ArrowTop = 114.dp
     val ArrowEnd = 22.dp
+    /** One-handed: the arrow sits this far above the gesture bar, 22dp in from its side. */
+    val ArrowBottom = 24.dp
     val ContentTop = 176.dp
 
     // The circled arrow.

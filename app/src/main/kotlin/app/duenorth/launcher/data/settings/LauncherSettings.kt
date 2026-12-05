@@ -27,6 +27,8 @@ data class LauncherSettings(
     val textSize: TextSize = TextSize.Default,
     val reduceMotion: Boolean = false,
     val highContrast: Boolean = false,
+    /** One-handed layout: which thumb the controls gather toward. */
+    val hand: Hand = Hand.Both,
 )
 
 /**
@@ -38,6 +40,23 @@ enum class GlassStrength(val label: String, val tintAlpha: Float, val fallbackAl
     Light("light", 0.40f, 0.72f),
     Frosted("frosted", 0.62f, 0.82f),
     Dense("dense", 0.80f, 0.90f),
+}
+
+/**
+ * settings › accessibility › one-handed.
+ *
+ *   Both  — the standard layout: rows from the top, arrow top right.
+ *   Right — rows hug the right edge and sit low; arrow and search at the bottom right.
+ *   Left  — the same, mirrored for the left thumb.
+ */
+enum class Hand(val label: String) {
+    Both("off"),
+    Right("right"),
+    Left("left"),
+    ;
+
+    /** True when rows, the arrow and search fields gather at the bottom. */
+    val oneHanded: Boolean get() = this != Both
 }
 
 enum class ThemeMode(val label: String) {

@@ -1,5 +1,9 @@
 package app.duenorth.launcher.core.designsystem.components
 
+import app.duenorth.launcher.data.settings.Hand
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -137,29 +141,35 @@ fun ChoiceRow(label: String, words: List<ChoiceWord>, swatches: Boolean, modifie
     val fullMotion = DueNorthTheme.motion.fullMotion
     Column(modifier.fillMaxWidth()) {
         SectionLabel(label)
-        FlowRow(
-            modifier = Modifier.padding(horizontal = DueNorthLayout.RowInset),
-            horizontalArrangement = Arrangement.spacedBy(if (swatches) DueNorthLayout.SwatchGap else DueNorthLayout.ChoiceGap),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            words.forEach { word ->
-                val baseStyle = if (swatches) DueNorthTheme.type.itemNameSmall else DueNorthTheme.type.choiceWord
-                val size by animateFloatAsState(
-                    targetValue = if (swatches && word.selected) SWATCH_SELECTED_SP else baseStyle.fontSize.value,
-                    animationSpec = if (fullMotion) tween(DueNorthMotion.CROSSFADE_MS) else snap(),
-                    label = "choiceSize",
-                )
-                val color = word.color ?: if (word.selected) colors.accentText else colors.textSecondary
-                Text(
-                    text = word.label,
-                    style = baseStyle.copy(fontSize = size.sp, lineHeight = (size + 6).sp),
-                    color = color,
-                    modifier = Modifier
-                        .heightIn(min = DueNorthLayout.ChoiceMinHeight)
-                        .selectable(selected = word.selected, role = Role.RadioButton, onClick = word.onPick)
-                        .padding(vertical = DueNorthLayout.RowInset)
-                        .align(Alignment.CenterVertically),
-                )
+        // The words keep their reading order ("small default large") even when the
+        // layout is mirrored for the right hand; they just line up on the right instead.
+        val gap = if (swatches) DueNorthLayout.SwatchGap else DueNorthLayout.ChoiceGap
+        val alignRight = DueNorthTheme.hand == Hand.Right
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = DueNorthLayout.RowInset),
+                horizontalArrangement = Arrangement.spacedBy(gap, if (alignRight) Alignment.End else Alignment.Start),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                words.forEach { word ->
+                    val baseStyle = if (swatches) DueNorthTheme.type.itemNameSmall else DueNorthTheme.type.choiceWord
+                    val size by animateFloatAsState(
+                        targetValue = if (swatches && word.selected) SWATCH_SELECTED_SP else baseStyle.fontSize.value,
+                        animationSpec = if (fullMotion) tween(DueNorthMotion.CROSSFADE_MS) else snap(),
+                        label = "choiceSize",
+                    )
+                    val color = word.color ?: if (word.selected) colors.accentText else colors.textSecondary
+                    Text(
+                        text = word.label,
+                        style = baseStyle.copy(fontSize = size.sp, lineHeight = (size + 6).sp),
+                        color = color,
+                        modifier = Modifier
+                            .heightIn(min = DueNorthLayout.ChoiceMinHeight)
+                            .selectable(selected = word.selected, role = Role.RadioButton, onClick = word.onPick)
+                            .padding(vertical = DueNorthLayout.RowInset)
+                            .align(Alignment.CenterVertically),
+                    )
+                }
             }
         }
     }

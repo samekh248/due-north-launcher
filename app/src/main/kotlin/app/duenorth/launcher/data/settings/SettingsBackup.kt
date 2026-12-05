@@ -76,6 +76,7 @@ object SettingsCodec {
             setProperty("music_on_home", s.musicOnHome.toString())
             setProperty("text_size", s.textSize.name)
             setProperty("reduce_motion", s.reduceMotion.toString())
+            setProperty("hand", s.hand.name)
             setProperty("high_contrast", s.highContrast.toString())
         }
         return StringWriter().also { props.store(it, "due north backup") }.toString()
@@ -103,6 +104,7 @@ object SettingsCodec {
             musicOnHome = bool("music_on_home", d.musicOnHome),
             textSize = enumOr(props.getProperty("text_size"), d.textSize),
             reduceMotion = bool("reduce_motion", d.reduceMotion),
+            hand = enumOr(props.getProperty("hand"), d.hand),
             highContrast = bool("high_contrast", d.highContrast),
         )
     }

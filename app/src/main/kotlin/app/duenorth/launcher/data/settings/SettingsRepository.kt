@@ -114,6 +114,7 @@ class SettingsRepository(
         this[Keys.musicOnHome] = s.musicOnHome
         this[Keys.textSize] = s.textSize.name
         this[Keys.reduceMotion] = s.reduceMotion
+        this[Keys.hand] = s.hand.name
         this[Keys.highContrast] = s.highContrast
     }
 
@@ -131,6 +132,7 @@ class SettingsRepository(
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
             textSize = enumOrDefault(this[Keys.textSize], defaults.textSize),
             reduceMotion = this[Keys.reduceMotion] ?: defaults.reduceMotion,
+            hand = enumOrDefault(this[Keys.hand], defaults.hand),
             highContrast = this[Keys.highContrast] ?: defaults.highContrast,
         )
     }
@@ -152,6 +154,7 @@ class SettingsRepository(
         val musicOnHome = booleanPreferencesKey("music_on_home")
         val textSize = stringPreferencesKey("text_size")
         val reduceMotion = booleanPreferencesKey("reduce_motion")
+        val hand = stringPreferencesKey("hand")
         val highContrast = booleanPreferencesKey("high_contrast")
     }
 }

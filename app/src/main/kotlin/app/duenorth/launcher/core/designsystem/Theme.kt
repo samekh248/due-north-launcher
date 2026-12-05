@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.ThemeMode
 
@@ -45,6 +46,7 @@ private val LocalColors = staticCompositionLocalOf { dueNorthColors(true, Accent
 private val LocalTypography = staticCompositionLocalOf { DueNorthTypography() }
 private val LocalMotion = staticCompositionLocalOf { MotionPolicy(fullMotion = true, ambientMotion = true) }
 private val LocalTextScale = staticCompositionLocalOf { 1f }
+private val LocalHand = staticCompositionLocalOf { Hand.Both }
 
 object DueNorthTheme {
     val colors: DueNorthColors
@@ -56,6 +58,9 @@ object DueNorthTheme {
     /** Multiplier for list text, from settings › accessibility › text size. */
     val textScale: Float
         @Composable @ReadOnlyComposable get() = LocalTextScale.current
+    /** settings › accessibility › one-handed: where rows, the arrow and search sit. */
+    val hand: Hand
+        @Composable @ReadOnlyComposable get() = LocalHand.current
 }
 
 @Composable
@@ -91,7 +96,10 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = materialScheme) {
         CompositionLocalProvider(
             LocalColors provides colors,
-            LocalTypography provides DueNorthTypography(),
+            LocalTypography provides remember(dark, settings.hand) {
+                dueNorthTypography(heavier = !dark, alignRight = settings.hand == Hand.Right)
+            },
+            LocalHand provides settings.hand,
             LocalMotion provides motion,
             LocalTextScale provides settings.textSize.scale,
             LocalIndication provides PressFade, // replaces Material's ripple everywhere

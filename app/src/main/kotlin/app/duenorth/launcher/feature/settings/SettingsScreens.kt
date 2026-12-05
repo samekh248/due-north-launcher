@@ -10,6 +10,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import app.duenorth.launcher.core.designsystem.components.DetailRow
 import app.duenorth.launcher.core.designsystem.components.ExpandableRow
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.SearchField
+import app.duenorth.launcher.core.designsystem.components.SearchWithList
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.components.WordSwitchRow
 import app.duenorth.launcher.core.designsystem.components.WordTone
@@ -67,7 +69,7 @@ private fun settingsViewModel(): SettingsViewModel {
 }
 
 /**
- * settings: a search field, then the six categories, each with an accent
+ * settings: a search field (at the bottom when one-handed), then the six categories, each with an accent
  * summary of its current values. Type a few letters and the categories give
  * way to the matching settings, with their real controls, so you can flip
  * one without going into its category.
@@ -98,35 +100,40 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
         searchSettings(text, all)
     }
 
-    LazyColumn(modifier, contentPadding = ListPadding) {
-        // The field is item 0 with a fixed key, so it keeps focus while the rows below change.
-        item(key = "search") {
+    SearchWithList(
+        modifier = modifier,
+        search = {
             SearchField(
                 state = query,
                 placeholder = "search settings",
                 autoFocus = false,
-                modifier = Modifier.entrance(entrance, 0),
+                modifier = Modifier
+                    .padding(horizontal = DueNorthLayout.ContentPadding)
+                    .entrance(entrance, 0),
             )
-        }
-        when {
-            text.isBlank() -> itemsIndexed(SettingsCategory.entries, key = { _, c -> c.name }) { index, category ->
-                ListRow(
-                    name = category.label,
-                    icon = category.icon,
-                    status = category.summary(current, access),
-                    onClick = { onOpenCategory(category) },
-                    // animateItem: rows slide back into place when the search is cleared.
-                    modifier = Modifier.animateItem().entrance(entrance, index + 1),
-                )
-            }
-            hits.isEmpty() -> item(key = "no-match") {
-                Hint("no settings match “${text.trim()}”", Modifier.animateItem())
-            }
-            else -> itemsIndexed(hits, key = { _, hit -> "${hit.category.name}/${hit.item.key}" }) { index, hit ->
-                Column(Modifier.animateItem()) {
-                    // Label the category where it changes, like the A–Z headers in all apps.
-                    if (index == 0 || hits[index - 1].category != hit.category) SectionLabel(hit.category.label)
-                    SettingItemRow(hit.item)
+        },
+    ) {
+        LazyColumn(contentPadding = ListPadding) {
+            when {
+                text.isBlank() -> itemsIndexed(SettingsCategory.entries, key = { _, c -> c.name }) { index, category ->
+                    ListRow(
+                        name = category.label,
+                        icon = category.icon,
+                        status = category.summary(current, access),
+                        onClick = { onOpenCategory(category) },
+                        // animateItem: rows slide back into place when the search is cleared.
+                        modifier = Modifier.animateItem().entrance(entrance, index + 1),
+                    )
+                }
+                hits.isEmpty() -> item(key = "no-match") {
+                    Hint("no settings match “${text.trim()}”", Modifier.animateItem())
+                }
+                else -> itemsIndexed(hits, key = { _, hit -> "${hit.category.name}/${hit.item.key}" }) { index, hit ->
+                    Column(Modifier.animateItem()) {
+                        // Label the category where it changes, like the A–Z headers in all apps.
+                        if (index == 0 || hits[index - 1].category != hit.category) SectionLabel(hit.category.label)
+                        SettingItemRow(hit.item)
+                    }
                 }
             }
         }
@@ -146,7 +153,12 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus)
     val entrance = rememberEntrance()
 
-    LazyColumn(modifier, contentPadding = ListPadding) {
+    LazyColumn(
+        modifier,
+        // One-handed: short categories gather at the bottom, within thumb reach.
+        verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
+        contentPadding = ListPadding,
+    ) {
         itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
             SettingItemRow(item, Modifier.entrance(entrance, index))
         }

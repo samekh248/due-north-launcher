@@ -110,6 +110,7 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
         add("${s.textSize.label} text")
         add("motion ${if (s.reduceMotion) "reduced" else "full"}")
         if (s.highContrast) add("high contrast")
+        if (s.hand.oneHanded) add("${s.hand.label} hand")
     }.joinToString(" · ")
     SettingsCategory.About -> "version ${BuildConfig.VERSION_NAME} · licences"
 }
@@ -201,6 +202,13 @@ fun settingItems(
             },
         )
         SettingsCategory.Accessibility -> listOf(
+            SettingItem.Choice(
+                key = "hand",
+                title = "one-handed · keeps every tap within thumb reach",
+                options = Hand.entries.map { hand ->
+                    SettingItem.Choice.Option(hand.label, hand == s.hand) { update { it.copy(hand = hand) } }
+                },
+            ),
             SettingItem.Choice(
                 key = "text_size",
                 title = "text size · try it, the list resizes",

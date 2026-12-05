@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.R
@@ -23,13 +24,17 @@ import app.duenorth.launcher.R
 val Outfit = FontFamily(
     Font(R.font.outfit, FontWeight.Light),
     Font(R.font.outfit, FontWeight.Normal),
+    Font(R.font.outfit, FontWeight.Medium),
     Font(R.font.outfit, FontWeight.SemiBold),
+    Font(R.font.outfit, FontWeight.Bold),
 )
 
 /** UI face: status lines and small labels. */
 val Inter = FontFamily(
     Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
     Font(R.font.inter, FontWeight.SemiBold),
+    Font(R.font.inter, FontWeight.Bold),
 )
 
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
@@ -82,3 +87,43 @@ data class DueNorthTypography(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 33.sp,
     ),
 )
+
+/**
+ * The typography for the current settings.
+ *
+ * - [heavier]: the light theme draws dark text on a bright, busy glass, where
+ *   hairline weights wash out. Every style goes one weight step up
+ *   (Light → Normal, Normal → Medium, SemiBold → Bold).
+ * - [alignRight]: one-handed, right hand. Multi-line text (setting
+ *   descriptions, long song titles) lines up on the right edge too.
+ *   (Rows and columns are mirrored separately, in DueNorthShell.)
+ */
+fun dueNorthTypography(heavier: Boolean, alignRight: Boolean): DueNorthTypography {
+    val base = DueNorthTypography()
+    if (!heavier && !alignRight) return base
+    fun TextStyle.adjust(): TextStyle = copy(
+        fontWeight = if (heavier) fontWeight?.heavier() else fontWeight,
+        textAlign = if (alignRight) TextAlign.Right else textAlign,
+    )
+    return DueNorthTypography(
+        title = base.title.adjust(),
+        titleSmall = base.titleSmall.adjust(),
+        ghost = base.ghost.adjust(),
+        section = base.section.adjust(),
+        itemName = base.itemName.adjust(),
+        itemNameSmall = base.itemNameSmall.adjust(),
+        status = base.status.adjust(),
+        label = base.label.adjust(),
+        switchWord = base.switchWord.adjust(),
+        choiceWord = base.choiceWord.adjust(),
+        nowPlayingTitle = base.nowPlayingTitle.adjust(),
+    )
+}
+
+/** One step up the weight scale (both bundled fonts are variable, so every step exists). */
+private fun FontWeight.heavier(): FontWeight = when {
+    this <= FontWeight.Light -> FontWeight.Normal
+    this <= FontWeight.Normal -> FontWeight.Medium
+    this <= FontWeight.Medium -> FontWeight.SemiBold
+    else -> FontWeight.Bold
+}

@@ -1,5 +1,6 @@
 package app.duenorth.launcher.feature.settings
 
+import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +36,16 @@ class SettingsItemsTest {
         val accent = items(SettingsCategory.Look).filterIsInstance<SettingItem.Choice>().first { it.key == "accent" }
         accent.options.first { it.label == "teal" }.onPick()
         assertEquals("teal", actions.settings.accent.label)
+    }
+
+    @Test
+    fun `one-handed is a choice in accessibility and shows in the summary`() {
+        val hand = items(SettingsCategory.Accessibility).filterIsInstance<SettingItem.Choice>().first { it.key == "hand" }
+        assertEquals(listOf("off", "right", "left"), hand.options.map { it.label })
+        hand.options.first { it.label == "right" }.onPick()
+        assertEquals(Hand.Right, actions.settings.hand)
+        assertTrue(SettingsCategory.Accessibility.summary(actions.settings, AccessState()).endsWith("right hand"))
+        assertTrue(searchSettings("thumb", all()).any { it.item.key == "hand" })
     }
 
     @Test

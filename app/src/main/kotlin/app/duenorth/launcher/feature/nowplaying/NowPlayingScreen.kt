@@ -1,5 +1,9 @@
 package app.duenorth.launcher.feature.nowplaying
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.fillMaxSize
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
@@ -57,8 +61,14 @@ fun NowPlayingScreen(modifier: Modifier = Modifier) {
     val entrance = rememberEntrance()
 
     Column(
-        modifier.padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset, vertical = DueNorthLayout.ContentPaddingTop),
-        verticalArrangement = Arrangement.spacedBy(DueNorthLayout.StackGap),
+        modifier
+            .fillMaxSize()
+            .padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset, vertical = DueNorthLayout.ContentPaddingTop),
+        // One-handed: the song and its controls sit at the bottom, within thumb reach.
+        verticalArrangement = Arrangement.spacedBy(
+            DueNorthLayout.StackGap,
+            if (DueNorthTheme.hand.oneHanded) Alignment.Bottom else Alignment.Top,
+        ),
     ) {
         val current = playing
         if (current == null) {
@@ -116,18 +126,21 @@ private fun TrackInfo(track: NowPlaying, modifier: Modifier) {
 @Composable
 private fun Controls(isPlaying: Boolean, onPrevious: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit, modifier: Modifier) {
     val haptics = LocalHapticFeedback.current
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.ControlGap), verticalAlignment = Alignment.CenterVertically) {
-        ControlButton(DueNorthIcons.Previous, "previous", ringed = false, onClick = onPrevious)
-        ControlButton(
-            icon = if (isPlaying) DueNorthIcons.Pause else DueNorthIcons.Play,
-            label = if (isPlaying) "pause" else "play",
-            ringed = true,
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onPlayPause()
-            },
-        )
-        ControlButton(DueNorthIcons.Next, "next", ringed = false, onClick = onNext)
+    // Previous · play · next always read left to right, even when the layout is mirrored.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.ControlGap), verticalAlignment = Alignment.CenterVertically) {
+            ControlButton(DueNorthIcons.Previous, "previous", ringed = false, onClick = onPrevious)
+            ControlButton(
+                icon = if (isPlaying) DueNorthIcons.Pause else DueNorthIcons.Play,
+                label = if (isPlaying) "pause" else "play",
+                ringed = true,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onPlayPause()
+                },
+            )
+            ControlButton(DueNorthIcons.Next, "next", ringed = false, onClick = onNext)
+        }
     }
 }
 

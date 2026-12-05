@@ -7,6 +7,7 @@ import android.provider.CallLog
 import android.provider.MediaStore
 import android.view.View
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -22,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
@@ -71,6 +73,8 @@ fun HomeScreen(
     val entrance = rememberEntrance()
     LazyColumn(
         modifier = modifier,
+        // One-handed: the rows gather at the bottom, within thumb reach.
+        verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
         contentPadding = PaddingValues(
             start = DueNorthLayout.ContentPadding,
             end = DueNorthLayout.ContentPadding,

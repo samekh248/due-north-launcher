@@ -17,6 +17,7 @@ class SettingsCodecTest {
             showGhostWord = false,
             textSize = TextSize.Large,
             highContrast = true,
+            hand = Hand.Right,
         )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
     }
