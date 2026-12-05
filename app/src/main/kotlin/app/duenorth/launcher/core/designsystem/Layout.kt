@@ -77,4 +77,7 @@ object DueNorthLayout {
 
     /** Frosted glass blur radius (spec: blur 26). */
     val GlassBlur = 26.dp
+
+    /** Strength of the frosted grain on the glass, 0–1 (0.04 was barely visible on the phone). */
+    const val GlassNoise = 0.12f
 }

@@ -61,7 +61,8 @@ private fun rememberFrost(hazeState: HazeState): Modifier {
     val style = remember {
         HazeBlurStyle {
             blurRadius(DueNorthLayout.GlassBlur)
-            noiseFactor(0.04f) // a whisper of grain stops gradients from banding
+            // Fine grain on the glass: the "frosted" texture you can see (and it stops gradients banding).
+            noiseFactor(DueNorthLayout.GlassNoise)
             colorEffects(listOf(HazeColorEffect.colorFilter(Saturate140), HazeColorEffect.tint(tint)))
             fallbackColorEffect(HazeColorEffect.tint(fallback))
         }
