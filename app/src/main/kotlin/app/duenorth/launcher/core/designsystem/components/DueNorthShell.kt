@@ -231,7 +231,7 @@ private fun ShellTitle(chrome: ShellChrome) {
     }
 }
 
-/** The 30sp secondary word under the title. Rises in / falls away as it changes. */
+/** The 30sp secondary word under the title. Rises in and sinks away as it changes. */
 @Composable
 private fun SectionWord(section: String?) {
     val fullMotion = DueNorthTheme.motion.fullMotion
@@ -240,7 +240,7 @@ private fun SectionWord(section: String?) {
         transitionSpec = {
             if (fullMotion) {
                 (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { it / 2 }) togetherWith
-                    (fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) + slideOutVertically(tween(DueNorthMotion.FADE_OUT_MS)) { -it / 3 })
+                    (fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) + slideOutVertically(tween(DueNorthMotion.FADE_OUT_MS)) { it / 3 })
             } else {
                 fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
             }

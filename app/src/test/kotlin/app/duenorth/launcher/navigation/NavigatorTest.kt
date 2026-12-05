@@ -4,7 +4,6 @@ import androidx.navigation3.runtime.NavKey
 import app.duenorth.launcher.feature.settings.SettingsCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The information architecture rules, checked without any UI. */
@@ -41,13 +40,5 @@ class NavigatorTest {
     fun `back at home does nothing`() {
         assertFalse(navigator.back())
         assertEquals(listOf<NavKey>(HomeRoute), stack)
-    }
-
-    @Test
-    fun `navigator remembers which way the last move went`() {
-        navigator.openSettings()
-        assertFalse(navigator.lastMoveWasBack)
-        navigator.back()
-        assertTrue(navigator.lastMoveWasBack)
     }
 }

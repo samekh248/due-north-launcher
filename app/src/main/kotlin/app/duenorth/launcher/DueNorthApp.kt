@@ -4,9 +4,10 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -15,8 +16,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
-import app.duenorth.launcher.core.designsystem.LocalNavDirection
-import app.duenorth.launcher.core.designsystem.NavDirection
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.DueNorthShell
 import app.duenorth.launcher.core.util.rememberDayWord
 import app.duenorth.launcher.data.background.rememberBackgroundImage
@@ -65,52 +65,66 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
         backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
     ) {
-        // Read on every recomposition (which every back stack change causes),
-        // so each new screen's rows know which side to rise in from.
-        // (Reading backStack.size subscribes this scope to back stack changes.)
-        val direction = if (backStack.size >= 0 && navigator.lastMoveWasBack) NavDirection.Back else NavDirection.Forward
-        CompositionLocalProvider(LocalNavDirection provides direction) {
-            NavDisplay(
-                backStack = backStack,
-                onBack = { navigator.back() },
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(), // keeps scroll position etc. per screen
-                    rememberViewModelStoreNavEntryDecorator(),      // gives each screen its own ViewModels
-                ),
-                // Screens cross-fade; the motion comes from their rows rising in (see Entrance.kt).
-                transitionSpec = { screenTransition() },
-                popTransitionSpec = { screenTransition() },
-                predictivePopTransitionSpec = { _ -> screenTransition() },
-                entryProvider = entryProvider {
-                    entry<HomeRoute> {
-                        HomeScreen(
-                            settings = settings,
-                            onOpenNowPlaying = { navigator.open(NowPlayingRoute) },
-                            onOpenSettings = navigator::openSettings,
-                        )
-                    }
-                    entry<AllAppsRoute> { route ->
-                        AllAppsScreen(focusSearch = route.focusSearch)
-                    }
-                    entry<NowPlayingRoute> {
-                        NowPlayingScreen()
-                    }
-                    entry<SettingsRoute> {
-                        SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) })
-                    }
-                    entry<SettingsCategoryRoute> { route ->
-                        SettingsCategoryScreen(category = route.category)
-                    }
-                },
-            )
-        }
+        // Reduce motion: screens only cross-fade.
+        val fullMotion = DueNorthTheme.motion.fullMotion
+        NavDisplay(
+            backStack = backStack,
+            onBack = { navigator.back() },
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(), // keeps scroll position etc. per screen
+                rememberViewModelStoreNavEntryDecorator(),      // gives each screen its own ViewModels
+            ),
+            // Screens rise in from the bottom and sink away (see screenTransition below).
+            transitionSpec = { screenTransition(fullMotion) },
+            popTransitionSpec = { screenTransition(fullMotion) },
+            predictivePopTransitionSpec = { _ -> screenTransition(fullMotion) },
+            entryProvider = entryProvider {
+                entry<HomeRoute> {
+                    HomeScreen(
+                        settings = settings,
+                        onOpenNowPlaying = { navigator.open(NowPlayingRoute) },
+                        onOpenSettings = navigator::openSettings,
+                    )
+                }
+                entry<AllAppsRoute> { route ->
+                    AllAppsScreen(focusSearch = route.focusSearch)
+                }
+                entry<NowPlayingRoute> {
+                    NowPlayingScreen()
+                }
+                entry<SettingsRoute> {
+                    SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) })
+                }
+                entry<SettingsCategoryRoute> { route ->
+                    SettingsCategoryScreen(category = route.category)
+                }
+            },
+        )
     }
 }
 
 /**
- * The old screen fades out quickly while the new one fades in; the new
- * screen's rows then rise in from the side (or just fade, with reduce motion).
- * Keeping the container transition a pure fade avoids "double motion".
+ * Every built-in screen comes up from the bottom and goes away downward,
+ * so it appears and disappears where your thumb comes from:
+ *
+ *   opening  ▲  new screen slides up 1/14 of the height and fades in
+ *   closing  ▼  old screen sinks down and fades out, quicker
+ *
+ * Its rows then finish rising in one by one (see Entrance.kt).
+ * The same spec runs for back and for the predictive back gesture, where
+ * your finger drives it. With reduce motion it is a plain cross-fade.
  */
-private fun screenTransition(): ContentTransform =
-    fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+private fun screenTransition(fullMotion: Boolean): ContentTransform {
+    if (!fullMotion) {
+        return fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+    }
+    val enter = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) +
+        slideInVertically(tween(DueNorthMotion.SCREEN_ENTER_MS, easing = DueNorthMotion.EaseOutExpo)) { height ->
+            (height * DueNorthMotion.SCREEN_SLIDE_FRACTION).toInt() // starts below (positive y is down)
+        }
+    val exit = fadeOut(tween(DueNorthMotion.SCREEN_EXIT_MS)) +
+        slideOutVertically(tween(DueNorthMotion.SCREEN_EXIT_MS)) { height ->
+            (height * DueNorthMotion.SCREEN_SLIDE_FRACTION).toInt() // sinks down
+        }
+    return enter togetherWith exit
+}

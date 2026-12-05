@@ -14,31 +14,20 @@ class Navigator(private val backStack: MutableList<NavKey>) {
 
     val current: NavKey get() = backStack.last()
 
-    /**
-     * True if the last move went back (or home). Screens use it to make
-     * their rows rise in from the left instead of the right.
-     * Written before the back stack changes, so it's current when the UI redraws.
-     */
-    var lastMoveWasBack: Boolean = false
-        private set
-
     fun open(route: NavKey) {
         if (current == route) return
-        lastMoveWasBack = false
         backStack.add(route)
     }
 
     /** Returns false at home (nothing to go back to). */
     fun back(): Boolean {
         if (backStack.size <= 1) return false
-        lastMoveWasBack = true
         backStack.removeAt(backStack.lastIndex)
         return true
     }
 
     /** Pressing the Home button, or a fresh start: clear everything above home. */
     fun goHome() {
-        if (backStack.size > 1) lastMoveWasBack = true
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 
@@ -55,7 +44,6 @@ class Navigator(private val backStack: MutableList<NavKey>) {
     }
 
     private fun replaceAboveHome(route: NavKey) {
-        lastMoveWasBack = false
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
         backStack.add(route)
     }
