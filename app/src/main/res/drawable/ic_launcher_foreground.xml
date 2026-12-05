@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A thin circle with a north-pointing arrow, in the default orange accent.
+     108dp canvas; the visible safe zone is the centre 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54,30a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z"
+        android:strokeWidth="2.4"
+        android:strokeColor="#F0640A" />
+    <path
+        android:pathData="M54,66L54,42M45,51L54,42L63,51"
+        android:strokeWidth="2.4"
+        android:strokeColor="#F0640A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

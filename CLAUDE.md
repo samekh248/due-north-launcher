@@ -1,0 +1,13 @@
+# Due North: notes for Claude
+
+- Kotlin + Jetpack Compose launcher. minSdk 35, target/compile 37. Single module `:app`.
+- Owner is a SaaS developer new to Android: keep code readable, explain Android-specific
+  concepts in comments, prefer simple hand-written DI (`AppContainer`) over frameworks.
+- UX, motion and information architecture come first. Design tokens live in
+  `core/designsystem`; never hard-code colours, sizes or durations in screens.
+- The accent colour is only for data (status lines, "on" words). Names and icons stay neutral.
+- Everything user-visible is lowercase, except small-caps labels.
+- Respect `DueNorthTheme.motion` (reduce motion → cross-fades only; no ambient drift).
+- No new permissions without asking. Must work fully offline.
+- Verify library versions with a web search before bumping; versions live in `gradle/libs.versions.toml`.
+- Google Maven is not reachable from Claude's cloud sandbox: CI (GitHub Actions) is the build check.

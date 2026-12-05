@@ -1,0 +1,90 @@
+package app.duenorth.launcher.data.apps
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.pm.LauncherApps
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+/**
+ * Lists and launches installed apps, using [LauncherApps]: the system API made
+ * for launchers. It covers work profiles and needs no permission.
+ */
+class AppsRepository(context: Context, appScope: CoroutineScope) {
+
+    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val ownPackage = context.packageName
+
+    /**
+     * A live list of apps (null until the first load finishes). It updates
+     * whenever an app is installed, removed or updated. No polling.
+     *
+     * It's a StateFlow kept warm in the app-wide scope, so opening all apps is
+     * instant: the list is already in memory, not loaded on demand.
+     *
+     * How it works: `callbackFlow` turns the old-style callback API into a Flow.
+     * The callback only sends a "something changed" signal; the actual
+     * (slow-ish) loading happens in `map`, on a background thread (`flowOn`).
+     * `conflate` drops stale signals if several arrive while we're loading.
+     */
+    val apps: StateFlow<List<LaunchableApp>?> = callbackFlow {
+        val callback = object : LauncherApps.Callback() {
+            override fun onPackageAdded(packageName: String, user: UserHandle) { trySend(Unit) }
+            override fun onPackageRemoved(packageName: String, user: UserHandle) { trySend(Unit) }
+            override fun onPackageChanged(packageName: String, user: UserHandle) { trySend(Unit) }
+            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) { trySend(Unit) }
+            override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) { trySend(Unit) }
+        }
+        trySend(Unit) // initial load
+        launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        awaitClose { launcherApps.unregisterCallback(callback) }
+    }
+        .conflate()
+        .map<Unit, List<LaunchableApp>?> { loadApps() }
+        .flowOn(Dispatchers.IO)
+        .stateIn(appScope, SharingStarted.Eagerly, initialValue = null)
+
+    private fun loadApps(): List<LaunchableApp> =
+        launcherApps.profiles.flatMap { user ->
+            launcherApps.getActivityList(null, user).map { info ->
+                LaunchableApp(
+                    label = info.label.toString(),
+                    componentName = info.componentName,
+                    user = user,
+                )
+            }
+        }.filterNot { it.componentName.packageName == ownPackage } // don't list ourselves
+
+    /**
+     * Opens [app]. [sourceBounds] (on-screen rect of the tapped row) lets the
+     * system animate the app window out of that spot.
+     * Returns false if the app vanished in the meantime.
+     */
+    fun launch(app: LaunchableApp, sourceBounds: Rect? = null): Boolean = try {
+        launcherApps.startMainActivity(app.componentName, app.user, sourceBounds, null)
+        true
+    } catch (e: ActivityNotFoundException) {
+        Log.w(TAG, "App no longer launchable: ${app.componentName}", e)
+        false
+    } catch (e: SecurityException) {
+        Log.w(TAG, "Not allowed to launch: ${app.componentName}", e)
+        false
+    }
+
+    private companion object {
+        const val TAG = "AppsRepository"
+    }
+}
