@@ -7,7 +7,12 @@ plugins {
 
 android {
     namespace = "app.duenorth.launcher"
-    compileSdk = 37 // Android 17
+    // Compile against Android 17 QPR2 (API 37.2). Compose 1.13 needs at least 37.1.
+    // compileSdk only decides which APIs the code may *use*; it doesn't change
+    // which devices can install the app (that's minSdk).
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "app.duenorth.launcher"
