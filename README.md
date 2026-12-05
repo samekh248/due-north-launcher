@@ -35,7 +35,7 @@ flowchart TD
     end
     MA --> TH[DueNorthTheme<br/>colours · type · motion]
     TH --> APP[DueNorthApp]
-    APP --> SH[DueNorthShell<br/>title · ghost word · arrow · bottom bar]
+    APP --> SH[DueNorthShell<br/>title · ghost word · arrow]
     SH --> ND[NavDisplay<br/>Navigation 3]
     ND --> H[HomeScreen]
     ND --> AA[AllAppsScreen]
@@ -90,11 +90,10 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     home((home)) -- "(→)" --> apps[all apps A–Z]
-    home -- "⌕" --> search[all apps, search focused]
     home -- "music row" --> np[now playing]
-    home -- "⚙" --> settings
+    home -- "settings row (last)" --> settings
     settings --> cat[category:<br/>home · look · privacy ·<br/>music · accessibility · about]
-    settings -- "⌕" --> ssearch[search settings]
+    settings -. "type in the search field" .-> hits[matching settings, inline]
 ```
 
 Max depth is home → settings → category: every setting is 2 taps away.

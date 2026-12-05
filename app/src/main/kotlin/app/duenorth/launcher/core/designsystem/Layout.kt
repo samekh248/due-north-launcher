@@ -12,14 +12,14 @@ import androidx.compose.ui.unit.dp
  *
  *   ┌──────────────────────────────────┐
  *   │ status bar (real inset)          │
- *   │  12 ─ title                      │
+ *   │  12 ─ title (not on home)        │
  *   │  88 ─ ghost word (behind)        │
  *   │ 114 ─            (→) arrow       │
  *   │ 120 ─ section label              │
  *   │ 176 ─ content (rows)             │
  *   │ ...                              │
- *   └──────────────────────────────────┘ ← well ends 16dp above the bottom bar
- *        ⌕        ⚙                     ← 100dp bottom bar
+ *   └──────────────────────────────────┘ ← well runs to the screen's bottom edge
+ *                                           (rows stop above the gesture bar)
  */
 object DueNorthLayout {
     // Shell chrome, measured from below the status bar.
@@ -64,13 +64,6 @@ object DueNorthLayout {
     val StackGap = 18.dp
     /** Gap between player controls. */
     val ControlGap = 28.dp
-
-    // Bottom bar.
-    val BottomBarHeight = 100.dp
-    val BottomButtonGap = 40.dp
-    val BottomGlyph = 20.dp
-    /** Space between the bottom of the well and the bottom bar. */
-    val WellGap = 16.dp
 
     /** Content fades out over this distance where it scrolls under the chrome / off the well. */
     val EdgeFade = 20.dp

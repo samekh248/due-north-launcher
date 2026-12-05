@@ -17,7 +17,6 @@ import androidx.navigation3.ui.NavDisplay
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.LocalNavDirection
 import app.duenorth.launcher.core.designsystem.NavDirection
-import app.duenorth.launcher.core.designsystem.components.BottomBar
 import app.duenorth.launcher.core.designsystem.components.DueNorthShell
 import app.duenorth.launcher.core.util.rememberDayWord
 import app.duenorth.launcher.data.background.rememberBackgroundImage
@@ -27,14 +26,12 @@ import app.duenorth.launcher.feature.home.HomeScreen
 import app.duenorth.launcher.feature.nowplaying.NowPlayingScreen
 import app.duenorth.launcher.feature.settings.SettingsCategoryScreen
 import app.duenorth.launcher.feature.settings.SettingsScreen
-import app.duenorth.launcher.feature.settings.SettingsSearchScreen
 import app.duenorth.launcher.navigation.AllAppsRoute
 import app.duenorth.launcher.navigation.HomeRoute
 import app.duenorth.launcher.navigation.Navigator
 import app.duenorth.launcher.navigation.NowPlayingRoute
 import app.duenorth.launcher.navigation.SettingsCategoryRoute
 import app.duenorth.launcher.navigation.SettingsRoute
-import app.duenorth.launcher.navigation.SettingsSearchRoute
 import app.duenorth.launcher.navigation.shellChromeFor
 
 /**
@@ -42,7 +39,7 @@ import app.duenorth.launcher.navigation.shellChromeFor
  * rendered inside it.
  *
  *   DueNorthApp
- *   └─ DueNorthShell (title · ghost word · arrow · bottom bar; never rebuilt)
+ *   └─ DueNorthShell (title · ghost word · arrow; never rebuilt)
  *      └─ NavDisplay (swaps the content: home / all apps / settings …)
  */
 @Composable
@@ -67,11 +64,6 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
         chrome = chrome,
         backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
-        // The search button means "search apps" on home and "search settings" in settings.
-        onSearchClick = {
-            if (chrome.bottomBar == BottomBar.Settings) navigator.openSettingsSearch() else navigator.openAllApps(focusSearch = true)
-        },
-        onSettingsClick = navigator::openSettings,
     ) {
         // Read on every recomposition (which every back stack change causes),
         // so each new screen's rows know which side to rise in from.
@@ -91,7 +83,11 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
                 predictivePopTransitionSpec = { _ -> screenTransition() },
                 entryProvider = entryProvider {
                     entry<HomeRoute> {
-                        HomeScreen(settings = settings, onOpenNowPlaying = { navigator.open(NowPlayingRoute) })
+                        HomeScreen(
+                            settings = settings,
+                            onOpenNowPlaying = { navigator.open(NowPlayingRoute) },
+                            onOpenSettings = navigator::openSettings,
+                        )
                     }
                     entry<AllAppsRoute> { route ->
                         AllAppsScreen(focusSearch = route.focusSearch)
@@ -104,9 +100,6 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
                     }
                     entry<SettingsCategoryRoute> { route ->
                         SettingsCategoryScreen(category = route.category)
-                    }
-                    entry<SettingsSearchRoute> {
-                        SettingsSearchScreen()
                     }
                 },
             )

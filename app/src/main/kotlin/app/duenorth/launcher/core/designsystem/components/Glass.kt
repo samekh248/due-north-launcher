@@ -7,10 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.innerShadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
@@ -75,7 +72,7 @@ private fun rememberFrost(hazeState: HazeState): Modifier {
     }
 }
 
-/** The well: frosted glass with a soft highlight on its bottom edge and a 1px lip. */
+/** The well: frosted glass over the whole screen, with a soft highlight along its bottom edge. */
 @Composable
 fun GlassWell(hazeState: HazeState, modifier: Modifier = Modifier) {
     val colors = DueNorthTheme.colors
@@ -83,30 +80,6 @@ fun GlassWell(hazeState: HazeState, modifier: Modifier = Modifier) {
         modifier
             .then(rememberFrost(hazeState))
             // Light catching the sloped bottom edge (spec: inset 0 -10 16 -12).
-            .innerShadow(RectangleShape, Shadow(radius = 16.dp, color = colors.wellHighlight, offset = DpOffset(0.dp, (-10).dp)))
-            // The 1px lip just under the well (spec: 0 1px 0).
-            .drawBehind {
-                val y = size.height + 0.5.dp.toPx()
-                drawLine(colors.wellLip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            },
-    )
-}
-
-/**
- * The same glass under the bottom buttons, so a photo behind never shows
- * through unfrosted. Plain: the well's highlight and lip mark where they meet.
- */
-@Composable
-fun GlassBase(hazeState: HazeState, modifier: Modifier = Modifier) {
-    val colors = DueNorthTheme.colors
-    Box(
-        modifier
-            .then(rememberFrost(hazeState))
-            // Redraw the well's 1px lip on top: this sheet is drawn after the well and would hide it.
-            .drawWithContent {
-                drawContent()
-                val y = 0.5.dp.toPx()
-                drawLine(colors.wellLip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            },
+            .innerShadow(RectangleShape, Shadow(radius = 16.dp, color = colors.wellHighlight, offset = DpOffset(0.dp, (-10).dp))),
     )
 }

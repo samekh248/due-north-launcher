@@ -44,13 +44,6 @@ class NavigatorTest {
     }
 
     @Test
-    fun `settings search sits above settings and is two deep`() {
-        navigator.openAllApps()
-        navigator.openSettingsSearch()
-        assertEquals(listOf(HomeRoute, SettingsRoute, SettingsSearchRoute), stack)
-    }
-
-    @Test
     fun `navigator remembers which way the last move went`() {
         navigator.openSettings()
         assertFalse(navigator.lastMoveWasBack)

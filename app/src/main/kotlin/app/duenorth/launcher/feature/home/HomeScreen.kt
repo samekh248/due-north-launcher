@@ -50,6 +50,7 @@ enum class PinnedItem(val label: String, val icon: ImageVector) {
 fun HomeScreen(
     settings: LauncherSettings,
     onOpenNowPlaying: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -91,6 +92,15 @@ fun HomeScreen(
                     }
                 },
                 modifier = Modifier.entrance(entrance, index).trackLaunchBounds(bounds),
+            )
+        }
+        // Settings is always the last row (it isn't a pin: it opens our own screen).
+        item(key = "settings") {
+            ListRow(
+                name = "settings",
+                icon = DueNorthIcons.Settings,
+                onClick = onOpenSettings,
+                modifier = Modifier.entrance(entrance, PinnedItem.entries.size),
             )
         }
     }

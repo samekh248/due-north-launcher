@@ -66,28 +66,69 @@ private fun settingsViewModel(): SettingsViewModel {
     }
 }
 
-/** settings: the six categories, each with an accent summary of its current values. */
+/**
+ * settings: a search field, then the six categories, each with an accent
+ * summary of its current values. Type a few letters and the categories give
+ * way to the matching settings, with their real controls, so you can flip
+ * one without going into its category.
+ */
 @Composable
 fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifier = Modifier) {
     val viewModel = settingsViewModel()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val access by viewModel.access.collectAsStateWithLifecycle()
+    val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
+    val actions = rememberSettingsActions(viewModel)
     LifecycleResumeEffect(Unit) {
         viewModel.refreshAccess()
         onPauseOrDispose { }
     }
+    // rememberSaveable-backed: the query survives going into a category and back.
+    val query = rememberTextFieldState()
+    // TextFieldState is snapshot state: reading it here recomposes as you type.
+    val text = query.text.toString()
     val current = settings ?: return
     val entrance = rememberEntrance()
 
+    val hits = if (text.isBlank()) {
+        emptyList()
+    } else {
+        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus) }
+        searchSettings(text, all)
+    }
+
     LazyColumn(modifier, contentPadding = ListPadding) {
-        itemsIndexed(SettingsCategory.entries, key = { _, c -> c.name }) { index, category ->
-            ListRow(
-                name = category.label,
-                icon = category.icon,
-                status = category.summary(current, access),
-                onClick = { onOpenCategory(category) },
-                modifier = Modifier.entrance(entrance, index),
+        // The field is item 0 with a fixed key, so it keeps focus while the rows below change.
+        item(key = "search") {
+            SearchField(
+                state = query,
+                placeholder = "search settings",
+                autoFocus = false,
+                modifier = Modifier.entrance(entrance, 0),
             )
+        }
+        when {
+            text.isBlank() -> itemsIndexed(SettingsCategory.entries, key = { _, c -> c.name }) { index, category ->
+                ListRow(
+                    name = category.label,
+                    icon = category.icon,
+                    status = category.summary(current, access),
+                    onClick = { onOpenCategory(category) },
+                    // animateItem: rows slide back into place when the search is cleared.
+                    modifier = Modifier.animateItem().entrance(entrance, index + 1),
+                )
+            }
+            hits.isEmpty() -> item(key = "no-match") {
+                Hint("no settings match “${text.trim()}”", Modifier.animateItem())
+            }
+            else -> itemsIndexed(hits, key = { _, hit -> "${hit.category.name}/${hit.item.key}" }) { index, hit ->
+                Column(Modifier.animateItem()) {
+                    // Label the category where it changes, like the A–Z headers in all apps.
+                    if (index == 0 || hits[index - 1].category != hit.category) SectionLabel(hit.category.label)
+                    SettingItemRow(hit.item)
+                }
+            }
         }
     }
 }
@@ -112,51 +153,13 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     }
 }
 
-/**
- * settings › search: type a few letters, and matching settings appear with
- * their real controls, so you can flip one without going into its category.
- */
 @Composable
-fun SettingsSearchScreen(modifier: Modifier = Modifier) {
-    val viewModel = settingsViewModel()
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val access by viewModel.access.collectAsStateWithLifecycle()
-    val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
-    val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
-    val actions = rememberSettingsActions(viewModel)
-    val query = rememberTextFieldState()
-    // TextFieldState is snapshot state: reading it here recomposes as you type.
-    val text = query.text.toString()
-    val current = settings ?: return
-
-    val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus) }
-    val hits = searchSettings(text, all)
-
-    Column(modifier.padding(horizontal = DueNorthLayout.ContentPadding)) {
-        SearchField(state = query, placeholder = "search settings", autoFocus = true)
-        when {
-            text.isBlank() -> Hint("try “motion”, “accent” or “calendar”")
-            hits.isEmpty() -> Hint("no settings match “${text.trim()}”")
-            else -> LazyColumn(contentPadding = PaddingValues(bottom = DueNorthLayout.ContentPaddingBottom)) {
-                itemsIndexed(hits, key = { _, hit -> "${hit.category.name}/${hit.item.key}" }) { index, hit ->
-                    Column(Modifier.animateItem()) {
-                        // Label the category where it changes, like the A–Z headers in all apps.
-                        if (index == 0 || hits[index - 1].category != hit.category) SectionLabel(hit.category.label)
-                        SettingItemRow(hit.item)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Hint(text: String) {
+private fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = DueNorthTheme.type.status,
         color = DueNorthTheme.colors.textSecondary,
-        modifier = Modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.ContentPaddingTop),
+        modifier = modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.ContentPaddingTop),
     )
 }
 

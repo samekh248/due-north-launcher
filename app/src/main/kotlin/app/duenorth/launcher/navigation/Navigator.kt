@@ -49,21 +49,14 @@ class Navigator(private val backStack: MutableList<NavKey>) {
         replaceAboveHome(SettingsRoute)
     }
 
-    /** The search button on settings screens: home → settings → search (still 2 deep). */
-    fun openSettingsSearch() {
-        if (current is SettingsSearchRoute) return
-        replaceAboveHome(SettingsRoute, SettingsSearchRoute)
-    }
-
     /** The circled arrow: forward to all apps from home, otherwise back. */
     fun onArrow() {
         if (current is HomeRoute) openAllApps() else back()
     }
 
-    private fun replaceAboveHome(vararg routes: NavKey) {
+    private fun replaceAboveHome(route: NavKey) {
         lastMoveWasBack = false
-        // Edit the list in one go where possible, so the UI sees one change.
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-        backStack.addAll(routes)
+        backStack.add(route)
     }
 }

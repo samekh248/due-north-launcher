@@ -39,16 +39,16 @@ object DueNorthIcons {
         lineIcon("maps", "M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z", "M14.5 9a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0")
     }
 
-    // ── Bottom bar and controls: drawn smaller (20dp) with a heavier 2.0 stroke (mockup). ──
-    val SearchBold by lazy { lineIcon("search", "M17 11a6 6 0 1 1-12 0a6 6 0 1 1 12 0", "M20 20l-4.5-4.5", stroke = BOLD) }
-    val SettingsBold by lazy {
+    /** A gear (the settings row on home). */
+    val Settings by lazy {
         lineIcon(
             "settings",
             "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
-            "M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1",
-            stroke = BOLD,
+            "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
         )
     }
+
+    // ── Controls: a heavier 2.0 stroke (mockup). ──
     /** Drawn inside the 50dp circle of the all-apps button. Rotated 180° it means "back". */
     val ArrowRight by lazy { lineIcon("arrow", "M5 12h14", "M13 6l6 6-6 6", stroke = BOLD) }
     val Play by lazy { lineIcon("play", "M7 4l13 8-13 8V4z", stroke = BOLD) }
