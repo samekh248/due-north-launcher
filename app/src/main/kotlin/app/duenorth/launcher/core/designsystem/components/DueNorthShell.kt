@@ -1,6 +1,13 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.runtime.remember
@@ -86,6 +93,8 @@ data class ShellChrome(
     val compactTitle: Boolean = false,
     /** The faint giant word behind the title. null hides it. */
     val ghostWord: String? = null,
+    /** Your own words gliding across the top, above the ghost word (home only). null hides it. */
+    val marquee: String? = null,
     /** The ghost word drifts slowly sideways and back (now playing). Ambient motion only. */
     val ghostDrift: Boolean = false,
     /** The 30sp secondary word under the title ("apps", "look"). null hides it. */
@@ -102,6 +111,7 @@ data class ShellChrome(
  *
  *   ┌──────────────────────────────┐  ← raised screen (bevel on edges)
  *   │ ░ well: frosted, edge to edge│  ← real blur of the glows (or your photo) behind it
+ *   │ ‹‹ your scrolling text ‹‹‹‹‹ │  ← home only, if you set some (Marquee)
  *   │ title          (ghost word)  │
  *   │ section                 (→)  │  ← circled arrow
  *   │ [ screen content ]           │  ← NavDisplay renders here, down to
@@ -158,6 +168,7 @@ fun DueNorthShell(
         // The frosted well covers the whole screen, edge to edge.
         GlassWell(hazeState, Modifier.matchParentSize())
         CompositionLocalProvider(LocalLayoutDirection provides direction, LocalReveal provides reveal) {
+            Marquee(chrome.marquee)
             chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
             // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
@@ -382,6 +393,95 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
             overflow = TextOverflow.Visible,
             modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
         )
+    }
+}
+
+/**
+ * Your scrolling text (settings › look › scrolling text), in the ghost word's
+ * face, a little more opaque, on the line just above it:
+ *
+ *   ┌──────────────────────────────┐
+ *   │      good morning, dust‹‹‹‹‹‹│ ← glides left at a steady, slow speed
+ *   │ saturday                     │ ← ghost word
+ *
+ * The first pass starts where the text would rest (so it's readable the
+ * moment home appears); after that it enters from the right edge and leaves
+ * by the left, again and again. With reduce motion it simply rests there.
+ *
+ * It fades in and out when it appears, changes, or you leave home.
+ */
+@Composable
+private fun Marquee(text: String?) {
+    AnimatedContent(
+        targetState = text,
+        transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) },
+        label = "marquee",
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(top = DueNorthLayout.MarqueeTop),
+    ) { words ->
+        if (words != null) MarqueeLine(words)
+    }
+}
+
+@Composable
+private fun MarqueeLine(text: String) {
+    val scrolling = DueNorthTheme.motion.fullMotion
+    val density = LocalDensity.current
+    val restPx = with(density) { DueNorthLayout.GhostStart.roundToPx() }
+
+    // Widths in pixels, learned once things are measured. (0 = not yet.)
+    var lanePx by remember { mutableIntStateOf(0) }
+    var textPx by remember { mutableIntStateOf(0) }
+
+    // The text's x position, in pixels from the screen's left edge.
+    // Animatable is a value you can animate from a coroutine, step by step.
+    val x = remember { Animatable(restPx.toFloat()) }
+    LaunchedEffect(scrolling, lanePx, textPx) {
+        if (!scrolling || lanePx == 0 || textPx == 0) {
+            x.snapTo(restPx.toFloat())
+            return@LaunchedEffect
+        }
+        val pxPerSecond = DueNorthMotion.MARQUEE_DP_PER_SECOND * density.density
+        // Glide from wherever it is now until it has left by the left edge, then
+        // jump to just past the right edge and go round again. Constant speed,
+        // so the time each pass takes depends on how far it has to travel.
+        while (true) {
+            val end = -textPx.toFloat()
+            val millis = ((x.value - end) / pxPerSecond * 1_000).toInt().coerceAtLeast(0)
+            x.animateTo(end, tween(millis, easing = LinearEasing))
+            x.snapTo(lanePx.toFloat())
+        }
+    }
+
+    // A tiny custom layout: the lane is the full screen width, and the text
+    // inside is measured as wide as it likes (one long line, never wrapped).
+    Layout(
+        content = {
+            Text(
+                text = text,
+                style = DueNorthTheme.type.marquee,
+                color = DueNorthTheme.colors.marquee,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.onSizeChanged { textPx = it.width },
+            )
+        },
+        modifier = Modifier.fillMaxWidth().onSizeChanged { lanePx = it.width },
+    ) { measurables, constraints ->
+        val line = measurables.single().measure(Constraints(maxHeight = constraints.maxHeight))
+        layout(constraints.maxWidth, line.height) {
+            if (scrolling) {
+                // place() ignores the mirrored right-hand layout: English always scrolls right to left.
+                // The x value is read inside the layer block, so each frame only moves pixels:
+                // no recomposition, no re-measuring.
+                line.placeWithLayer(0, 0) { translationX = x.value }
+            } else {
+                // At rest it hangs off the same edge as the ghost word (the right, in right-handed mode).
+                line.placeRelative(restPx, 0)
+            }
+        }
     }
 }
 

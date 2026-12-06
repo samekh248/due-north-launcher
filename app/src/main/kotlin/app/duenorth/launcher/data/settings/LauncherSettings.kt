@@ -21,6 +21,11 @@ data class LauncherSettings(
     val albumArtBackground: Boolean = true,
     /** The faint day name behind the title (settings › look). */
     val showGhostWord: Boolean = true,
+    /**
+     * Your own words, drifting slowly across the top of home just above the
+     * day name (settings › look › scrolling text). Empty = none.
+     */
+    val marqueeText: String = "",
     /** Soft accent light behind the glass (settings › look). */
     val showGlow: Boolean = true,
     // home

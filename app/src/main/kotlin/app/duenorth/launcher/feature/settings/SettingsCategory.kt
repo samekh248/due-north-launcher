@@ -75,6 +75,7 @@ data class AccessState(
  *   ├─ Choice      MODE   system  dark  light        (pick one word)
  *   ├─ Info        0 bytes sent                      (just a fact)
  *   ├─ Action      backup layout                     (does something)
+ *   ├─ TextEntry   scrolling text  good morning|     (you type it, saved as you go)
  *   ├─ Expandable  open source licences ▸ list       (opens in place: no extra depth)
  *   ├─ Label       MESSAGING APPS · 2                (a small-caps heading)
  *   ├─ PickedApp   1 [icon] signal       ↑  remove   (one of your messengers or pinned apps)
@@ -137,6 +138,20 @@ sealed interface SettingItem {
 
     data class Expandable(override val key: String, override val title: String, val sub: String, val lines: List<String>) : SettingItem {
         override val searchText get() = sub + " " + lines.joinToString(" ")
+    }
+
+    /** Something you type, saved as you go (see TextEntryRow). */
+    data class TextEntry(
+        override val key: String,
+        override val title: String,
+        val sub: String,
+        val value: String,
+        val placeholder: String,
+        val maxLength: Int,
+        val onChange: (String) -> Unit,
+        val extraSearch: String = "",
+    ) : SettingItem {
+        override val searchText get() = "$sub $extraSearch"
     }
 
     /** A small-caps heading inside a category. Search skips these. */
@@ -226,6 +241,9 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
     SettingsCategory.About -> "version ${BuildConfig.VERSION_NAME} · licences"
 }
 
+/** Long enough for a sentence or two; any longer and a single pass takes minutes. */
+const val MARQUEE_MAX_LENGTH = 120
+
 internal fun onOff(value: Boolean) = if (value) "on" else "off"
 
 /**
@@ -304,6 +322,16 @@ fun settingItems(
             toggle("ghost_word", "ghost word", "faint day name behind the title", s.showGhostWord) {
                 it.copy(showGhostWord = !it.showGhostWord)
             },
+            SettingItem.TextEntry(
+                key = "marquee_text",
+                title = "scrolling text",
+                sub = "your words glide slowly across the top of home, just above the day",
+                value = s.marqueeText,
+                placeholder = "type something",
+                maxLength = MARQUEE_MAX_LENGTH,
+                onChange = { text -> update { it.copy(marqueeText = text) } },
+                extraSearch = "marquee ticker message custom words",
+            ),
         )
         SettingsCategory.Privacy -> listOf(
             SettingItem.Access(

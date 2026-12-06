@@ -73,6 +73,7 @@ object SettingsCodec {
             setProperty("glass", s.glass.name)
             setProperty("show_status_lines", s.showStatusLines.toString())
             setProperty("show_ghost_word", s.showGhostWord.toString())
+            setProperty("marquee_text", s.marqueeText)
             setProperty("show_glow", s.showGlow.toString())
             setProperty("messaging_apps", SavedList.encode(s.messagingApps))
             setProperty("hidden_home_rows", SavedList.encode(s.hiddenHomeRows.sorted()))
@@ -105,6 +106,7 @@ object SettingsCodec {
             glass = enumOr(props.getProperty("glass"), d.glass),
             showStatusLines = bool("show_status_lines", d.showStatusLines),
             showGhostWord = bool("show_ghost_word", d.showGhostWord),
+            marqueeText = props.getProperty("marquee_text") ?: d.marqueeText,
             showGlow = bool("show_glow", d.showGlow),
             messagingApps = SavedList.decode(props.getProperty("messaging_apps")),
             hiddenHomeRows = SavedList.decode(props.getProperty("hidden_home_rows")).toSet(),

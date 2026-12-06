@@ -16,6 +16,7 @@ class SettingsCodecTest {
             glass = GlassStrength.Dense,
             albumArtBackground = false,
             showGhostWord = false,
+            marqueeText = "good morning · don't forget = keys: café ☕",
             textSize = TextSize.Large,
             highContrast = true,
             hand = Hand.Right,

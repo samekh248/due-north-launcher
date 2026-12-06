@@ -78,6 +78,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         route = backStack.last(),
         dayWord = rememberDayWord(),
         showGhostWord = settings.showGhostWord,
+        marqueeText = settings.marqueeText,
         music = MusicChrome(pivot = musicPivot, artist = player.current?.artist),
     )
 

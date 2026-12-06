@@ -18,6 +18,7 @@ fun shellChromeFor(
     route: NavKey,
     dayWord: String,
     showGhostWord: Boolean,
+    marqueeText: String = "",
     music: MusicChrome = MusicChrome(),
 ): ShellChrome {
     fun ghost(word: String?) = word?.lowercase()?.takeIf { showGhostWord }
@@ -57,7 +58,12 @@ fun shellChromeFor(
             section = route.category.label, arrowPointsBack = true, arrowLabel = "back to settings",
         )
         else -> ShellChrome( // HomeRoute
-            title = null, ghostWord = ghost(dayWord), arrowPointsBack = false, arrowLabel = "all apps",
+            title = null, ghostWord = ghost(dayWord), marquee = homeMarquee(marqueeText),
+            arrowPointsBack = false, arrowLabel = "all apps",
         )
     }
 }
+
+/** Your scrolling text as home shows it: on one line, lowercase like everything else. Blank = none. */
+fun homeMarquee(text: String): String? =
+    text.replace(Regex("\\s+"), " ").trim().lowercase().takeIf { it.isNotEmpty() }

@@ -5,6 +5,21 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -216,5 +231,72 @@ fun ExpandableRow(title: String, detail: String, lines: List<String>, modifier: 
                 }
             }
         }
+    }
+}
+
+/**
+ * A setting you type: a title and hint, then a bare field (no box, accent
+ * cursor), like the search fields.
+ *
+ *   scrolling text
+ *   glides slowly across the top of home, above the day
+ *   good morning, dustin|
+ *
+ * Every keystroke is saved as you type (optimistically, like the switches),
+ * so there's no save button and nothing to lose. [maxLength] caps it.
+ *
+ * TextFieldState is Compose's text model: the field edits it directly, and
+ * snapshotFlow turns its changes into a stream we pass on to [onValueChange].
+ */
+@Composable
+fun TextEntryRow(
+    title: String,
+    sub: String,
+    value: String,
+    placeholder: String,
+    maxLength: Int,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = DueNorthTheme.colors
+    val type = DueNorthTheme.type
+    val focus = LocalFocusManager.current
+    // Seeded once from the saved value; after that the field owns the text.
+    val state = rememberTextFieldState(initialText = value)
+    // The newest callback, even though the collector below is started only once.
+    val latestOnChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }
+            .drop(1) // the first value is what was already saved
+            .collect { latestOnChange(it) }
+    }
+    val fieldStyle = type.switchWord.copy(color = colors.text)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = DueNorthLayout.TapTarget)
+            .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.SettingRowPaddingVertical),
+    ) {
+        Text(title, style = type.itemNameSmall, color = colors.text)
+        Text(sub, style = type.status, color = colors.textSecondary)
+        BasicTextField(
+            state = state,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation = InputTransformation.maxLength(maxLength),
+            textStyle = fieldStyle,
+            cursorBrush = SolidColor(colors.accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            onKeyboardAction = { focus.clearFocus() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = DueNorthLayout.RowPaddingVertical)
+                .semantics { contentDescription = title },
+            decorator = { innerTextField ->
+                Box {
+                    if (state.text.isEmpty()) Text(placeholder, style = fieldStyle.copy(color = colors.textSecondary))
+                    innerTextField()
+                }
+            },
+        )
     }
 }
