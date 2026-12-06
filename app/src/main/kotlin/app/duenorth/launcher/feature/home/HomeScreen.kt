@@ -230,7 +230,7 @@ fun HomeScreen(
             val bounds = remember { LaunchBounds() }
             ListRow(
                 name = app.label.lowercase(),
-                status = HomeStatusText.appNotifications(appNotifications[app.componentName.packageName] ?: 0)
+                status = HomeStatusText.pinnedApp(appNotifications[app.componentName.packageName])
                     .takeIf { settings.showStatusLines },
                 onClick = {
                     if (messagesOpen) messagesOpen = false else launchApp(context, container.appsRepository, view, bounds, app)
