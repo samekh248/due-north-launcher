@@ -1,6 +1,8 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -338,9 +340,22 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
         animationSpec = if (fullMotion) tween(DueNorthMotion.PARALLAX_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
         label = "ghostParallax",
     )
+    // The word hangs off the "start" edge: left, or right when mirrored for the right hand.
+    // It slides in from that edge (negative x is left), so it arrives from the side it's nearest.
+    val fromStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
+    val slidePx = with(LocalDensity.current) { DueNorthMotion.GhostSlide.roundToPx() } * fromStart
     AnimatedContent(
         targetState = word,
-        transitionSpec = { fadeIn(tween(DueNorthMotion.PARALLAX_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) },
+        transitionSpec = {
+            if (fullMotion) {
+                (fadeIn(tween(DueNorthMotion.GHOST_ENTER_MS)) +
+                    slideInHorizontally(tween(DueNorthMotion.GHOST_ENTER_MS, easing = DueNorthMotion.EaseOutExpo)) { slidePx }) togetherWith
+                    (fadeOut(tween(DueNorthMotion.GHOST_EXIT_MS)) +
+                        slideOutHorizontally(tween(DueNorthMotion.GHOST_EXIT_MS)) { slidePx })
+            } else {
+                fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
+            }
+        },
         label = "ghostWord",
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.statusBars)

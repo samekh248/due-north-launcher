@@ -103,10 +103,10 @@ data class DueNorthTypography(
 /**
  * The typography for the current settings.
  *
- * - Weights: on a phone, over frosted glass, the mockup's hairline weights
- *   read too thin, so every style is drawn [BASE_WEIGHT_STEPS] steps heavier
- *   (Light → Medium, Normal → SemiBold). The [lightTheme] adds one more step:
- *   dark text on a bright, busy glass washes out soonest.
+ * - Weights: the dark theme uses the design's own weights
+ *   ([BASE_WEIGHT_STEPS] = 0). The [lightTheme] goes one step heavier
+ *   (Light → Normal, Normal → Medium): dark text on a bright, busy glass
+ *   washes out soonest.
  * - [alignRight]: one-handed, right hand. Multi-line text (setting
  *   descriptions, long song titles) lines up on the right edge too.
  *   (Rows and columns are mirrored separately, in DueNorthShell.)
@@ -133,8 +133,8 @@ fun dueNorthTypography(lightTheme: Boolean, alignRight: Boolean): DueNorthTypogr
     )
 }
 
-/** 100-unit weight steps added to every style, in both themes. Tuned on a Pixel 11 Pro. */
-private const val BASE_WEIGHT_STEPS = 2
+/** 100-unit weight steps added to every style, in both themes. 0 = the design's weights. */
+private const val BASE_WEIGHT_STEPS = 0
 
 /** Extra steps for the light theme. */
 private const val LIGHT_THEME_EXTRA_STEPS = 1

@@ -38,6 +38,15 @@ object DueNorthMotion {
     const val SCREEN_SLIDE_FRACTION = 1f / 14f
 
     /**
+     * The faint watermark word slides in quickly from the screen edge it
+     * hangs off (the left, or the right in right-handed mode), and slips
+     * back out that way as it changes.
+     */
+    const val GHOST_ENTER_MS = 220
+    const val GHOST_EXIT_MS = 120
+    val GhostSlide = 96.dp
+
+    /**
      * How far the accent glow slides at full tilt (tilt parallax). The violet
      * glow slides half as far the OTHER way, so the two visibly part and
      * cross: that relative motion is what reads as depth through the blur.
