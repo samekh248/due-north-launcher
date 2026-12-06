@@ -14,7 +14,6 @@ import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.apps.LaunchableApp
-import app.duenorth.launcher.feature.allapps.AppIconView
 
 /*
  * Home's messages row with several messengers (design option A, "unfold in place"):
@@ -22,17 +21,18 @@ import app.duenorth.launcher.feature.allapps.AppIconView
  *   ☐ messages                         ⌄      tap
  *     7 new from 2 people                    ───▶   ☐ messages                ⌃
  *                                                     7 new from 2 people
- *                                                     ▢ signal
+ *                                                       signal
  *                                                       2 new from ana
- *                                                     ▢ whatsapp
+ *                                                       whatsapp
  *                                                       5 new from family
- *                                                     ▢ messages
+ *                                                       messages
  *
- * Each messenger is indented so its icon lines up under the word "messages".
+ * Sub-items on home are words only, no icons (icons stay in all apps). Each
+ * messenger is indented so its name lines up under the word "messages".
  * Tapping one opens it; tapping messages again, another row, or going back folds them away.
  */
 
-/** One unfolded messenger: its neutral app icon, name, and its own unread line (accent). */
+/** One unfolded messenger: its name and its own unread line (accent). No icon, by design. */
 @Composable
 fun MessengerRow(app: LaunchableApp, status: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ListRow(
@@ -41,7 +41,6 @@ fun MessengerRow(app: LaunchableApp, status: String?, onClick: () -> Unit, modif
         onClick = onClick,
         onClickLabel = "open ${app.label.lowercase()}",
         compact = true,
-        leading = { AppIconView(app) },
         modifier = modifier.padding(start = DueNorthLayout.IconSize + DueNorthLayout.IconGap),
     )
 }
