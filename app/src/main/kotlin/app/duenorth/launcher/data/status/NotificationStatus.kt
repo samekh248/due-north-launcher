@@ -45,6 +45,23 @@ class NotificationStatusRepository(private val context: Context) {
     fun isAccessGranted(): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
+    /**
+     * Access is on but our listener isn't running: ask the system to start it again.
+     *
+     * This happens after installing a new version of the app (or after the
+     * system kills it to save memory): Android doesn't always reconnect a
+     * notification listener on its own, so home would show no notifications
+     * until you switched access off and on. Cheap; called each time home comes back.
+     */
+    fun ensureConnected() {
+        if (_connected.value || !isAccessGranted()) return
+        try {
+            NotificationListenerService.requestRebind(listenerComponent)
+        } catch (_: RuntimeException) {
+            // The system refused (e.g. access was just switched off). Nothing to do.
+        }
+    }
+
     /** Opens the system page where the user turns our access on or off. */
     fun accessSettingsIntent(): Intent =
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)

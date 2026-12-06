@@ -87,11 +87,14 @@ data class NotificationDigest(
 
         /**
          * Each app's waiting notifications (package name → summary), for the
-         * status lines under pinned apps. Group summaries are skipped, so a
-         * bundle of 3 counts as 3, not 4. The newest notification supplies the words.
+         * status lines under pinned apps. Group summaries are skipped when the
+         * app also shows the notifications inside them, so a bundle of 3 counts
+         * as 3, not 4. An app that only shows a summary still counts as 1.
+         * The newest notification supplies the words.
          */
         fun byApp(facts: List<NotificationFacts>): Map<String, AppSummary> =
-            facts.filterNot { it.isGroupSummary }.groupBy { it.packageName }.mapValues { (_, list) ->
+            facts.groupBy { it.packageName }.mapValues { (_, all) ->
+                val list = all.filterNot { it.isGroupSummary }.ifEmpty { all }
                 val newest = list.maxBy { it.postTime }
                 AppSummary(
                     count = list.size,

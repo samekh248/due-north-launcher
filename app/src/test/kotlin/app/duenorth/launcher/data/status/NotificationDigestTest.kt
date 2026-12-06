@@ -103,4 +103,10 @@ class NotificationDigestTest {
         assertEquals(NotificationDigest.AppSummary(1, "a", null), byApp["spotify"])
         assertEquals(NotificationDigest.AppSummary(2, "c", "newest"), byApp["notion"])
     }
+
+    @Test
+    fun `an app that only shows a group summary still counts`() {
+        val byApp = NotificationDigest.byApp(listOf(n("gmail", null, "3 new emails", summary = true, text = "from ana")))
+        assertEquals(NotificationDigest.AppSummary(1, "3 new emails", "from ana"), byApp["gmail"])
+    }
 }
