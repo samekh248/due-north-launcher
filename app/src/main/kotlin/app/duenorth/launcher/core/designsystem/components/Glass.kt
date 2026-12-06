@@ -11,11 +11,14 @@ import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.luminosityMatrix
+import app.duenorth.launcher.core.designsystem.then
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -26,8 +29,16 @@ import dev.chrisbanes.haze.blur.hazeBlur
  * The frosted glass well: real backdrop blur, with graceful fallbacks.
  *
  *   GlowBackdrop  ──hazeSource(state)──▶  captured into a layer
- *                                            │ blur 26dp, saturation 140%, tint
+ *                                            │ 1 blur 26dp
+ *                                            │ 2 saturation 140%
+ *                                            │ 3 luminosity (Acrylic: evens out brightness)
+ *                                            │ 4 tint + a whisper of accent
+ *                                            │ 5 noise (grain)
  *   GlassWell     ──hazeBlur(state)───────▶  drawn here, under the text
+ *
+ * That's Microsoft's Acrylic recipe (backdrop → blur → luminosity → tint →
+ * noise). Steps 2–4 are colour matrices and tints folded into the same GPU
+ * pass as the blur, so the full recipe costs no more than a plain blur.
  *
  * Haze (dev.chrisbanes.haze) does the work with Android's RenderEffect, on
  * the GPU. What happens where:
@@ -39,7 +50,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
  */
 
 /** Saturation 140%, like the mockup's `backdrop-filter: saturate(140%)`. */
-private val Saturate140 = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.4f) })
+private val Saturate140Matrix = ColorMatrix().apply { setToSaturation(1.4f) }
 
 /**
  * The frosted material itself: blur + saturation + tint, or a solid fill in
@@ -53,14 +64,20 @@ private fun rememberFrost(hazeState: HazeState): Modifier {
     // The colours animate when the theme changes. rememberUpdatedState + reading
     // `.value` inside the style block lets Haze pick up each new colour on the
     // next frame WITHOUT rebuilding the style or recomposing.
-    val tint by rememberUpdatedState(colors.wellFill)
+    // The well's tint with a whisper of accent mixed in (drawn as one layer).
+    val tint by rememberUpdatedState(colors.glassTint.compositeOver(colors.wellFill))
     val fallback by rememberUpdatedState(colors.wellFallback)
-    val style = remember {
+    // The luminosity target differs between dark and light, so the style is rebuilt when the mode flips.
+    val style = remember(colors.glassLuminance) {
+        // Saturate first, then even out brightness: two matrices merged into one filter.
+        val saturateThenLuminosity = ColorFilter.colorMatrix(
+            Saturate140Matrix.then(luminosityMatrix(DueNorthLayout.GlassLuminosity, colors.glassLuminance)),
+        )
         HazeBlurStyle {
             blurRadius(DueNorthLayout.GlassBlur)
             // Fine grain on the glass: the "frosted" texture you can see (and it stops gradients banding).
             noiseFactor(DueNorthLayout.GlassNoise)
-            colorEffects(listOf(HazeColorEffect.colorFilter(Saturate140), HazeColorEffect.tint(tint)))
+            colorEffects(listOf(HazeColorEffect.colorFilter(saturateThenLuminosity), HazeColorEffect.tint(tint)))
             fallbackColorEffect(HazeColorEffect.tint(fallback))
         }
     }

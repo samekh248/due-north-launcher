@@ -68,6 +68,9 @@ import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicMotion
+import app.duenorth.launcher.core.designsystem.LocalReveal
+import app.duenorth.launcher.core.designsystem.RevealState
+import app.duenorth.launcher.core.designsystem.revealSource
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -120,6 +123,11 @@ fun DueNorthShell(
     val hand = DueNorthTheme.hand
     // Connects the glows (source) with the glass (effect) that blurs them.
     val hazeState = rememberHazeState()
+    // The reveal light under your finger: neutral text colour, still with reduce motion, off in high contrast.
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val reveal = remember(colors.text, fullMotion, colors.solidSurfaces) {
+        RevealState(color = colors.text, followFinger = fullMotion, enabled = !colors.solidSurfaces)
+    }
 
     // Right-handed mode mirrors the layout by switching to right-to-left
     // layout direction: every Row, padding(start) and Alignment.Start flips,
@@ -149,9 +157,10 @@ fun DueNorthShell(
 
         // The frosted well covers the whole screen, edge to edge.
         GlassWell(hazeState, Modifier.matchParentSize())
-        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        CompositionLocalProvider(LocalLayoutDirection provides direction, LocalReveal provides reveal) {
             chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
                 ShellTitle(chrome)
                 SectionWord(chrome.section)
                 Box(

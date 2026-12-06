@@ -56,6 +56,13 @@ object DueNorthMotion {
     /** Opacity of home's other rows while the messages row is unfolded. */
     const val STEPPED_BACK_ALPHA = 0.35f
 
+    /**
+     * Reveal light (concept B): it comes up almost at once under your finger,
+     * then lingers and fades slowly after you let go, like Fluent's Reveal.
+     */
+    const val REVEAL_IN_MS = 90
+    const val REVEAL_OUT_MS = 600
+
     /** Opacity of a pressed row. */
     const val PRESSED_ALPHA = 0.55f
 
