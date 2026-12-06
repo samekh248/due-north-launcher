@@ -7,18 +7,24 @@ import android.provider.CallLog
 import android.provider.MediaStore
 import android.view.View
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -28,13 +34,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.DueNorthMotion
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.core.util.LaunchBounds
 import app.duenorth.launcher.core.util.clipRevealOptions
+import app.duenorth.launcher.core.util.toAndroidRect
 import app.duenorth.launcher.core.util.trackLaunchBounds
+import app.duenorth.launcher.data.apps.AppsRepository
+import app.duenorth.launcher.data.apps.LaunchableApp
+import app.duenorth.launcher.data.apps.MessagingApps
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 
@@ -64,11 +76,29 @@ fun HomeScreen(
     val view = LocalView.current
     val container = appContainer()
     val viewModel: HomeViewModel = viewModel {
-        HomeViewModel(container.deviceStatus, container.calendar, container.notificationStatus, container.nowPlaying)
+        HomeViewModel(
+            container.deviceStatus,
+            container.calendar,
+            container.notificationStatus,
+            container.nowPlaying,
+            container.settingsRepository.settings,
+        )
     }
     val statuses by viewModel.statuses.collectAsStateWithLifecycle()
     val hasMissedCalls by viewModel.hasMissedCalls.collectAsStateWithLifecycle()
     val playing by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val messengerStatuses by viewModel.messengerStatuses.collectAsStateWithLifecycle()
+
+    // Your messengers from settings › home › messaging apps, in order, that are still installed.
+    val installed by container.appsRepository.apps.collectAsStateWithLifecycle()
+    val messengers = remember(settings.messagingApps, installed) {
+        MessagingApps.resolve(settings.messagingApps, installed.orEmpty()) { it.settingsKey }
+    }
+    // Option A ("unfold in place"): with 2+ messengers, tapping messages unfolds them under it.
+    // rememberSaveable keeps it open across a rotation; it folds away when you leave home.
+    var messagesOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(messengers.size) { if (messengers.size < 2) messagesOpen = false }
+    val listState = rememberLazyListState()
 
     // The music row grows art and controls while something plays. If you pause
     // from the row itself, they stay, so the play button is still under your thumb.
@@ -83,11 +113,30 @@ fun HomeScreen(
     // Each time home comes to the front, re-check default apps and permissions.
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
-        onPauseOrDispose { }
+        // Coming back from a messenger, home should look like home again.
+        onPauseOrDispose { messagesOpen = false }
     }
+    // The back gesture folds the messengers away first.
+    BackHandler(enabled = messagesOpen) { messagesOpen = false }
+
+    // A long list of messengers can push the row off screen: scroll so messages sits at the top.
+    // (When everything fits, there's nothing to scroll and this does nothing.)
+    val messagesIndex = PinnedItem.entries.indexOf(PinnedItem.Messages)
+    LaunchedEffect(messagesOpen) {
+        if (messagesOpen) listState.animateScrollToItem(messagesIndex)
+    }
+
+    // While the messengers are unfolded, the other rows step back so the choice stands out.
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val othersAlpha by animateFloatAsState(
+        targetValue = if (messagesOpen) DueNorthMotion.STEPPED_BACK_ALPHA else 1f,
+        animationSpec = tween(if (fullMotion) DueNorthMotion.ARROW_ROTATE_MS else DueNorthMotion.CROSSFADE_MS),
+        label = "othersAlpha",
+    )
 
     val entrance = rememberEntrance()
     LazyColumn(
+        state = listState,
         // fillMaxSize matters: a LazyColumn otherwise shrinks to fit its rows,
         // and Arrangement.Bottom has no empty space to push them down into.
         modifier = modifier.fillMaxSize(),
@@ -101,50 +150,95 @@ fun HomeScreen(
             bottom = DueNorthLayout.ContentPaddingBottom,
         ),
     ) {
-        itemsIndexed(PinnedItem.entries, key = { _, item -> item.name }) { index, item ->
-            val bounds = remember { LaunchBounds() }
-            ListRow(
-                name = item.label,
-                icon = item.icon,
-                status = visibleStatus(item, statuses[item], settings),
-                onClick = {
-                    if (item == PinnedItem.Music) {
-                        onOpenMusic()
+        PinnedItem.entries.forEachIndexed { index, pin ->
+            item(key = pin.name) {
+                val bounds = remember { LaunchBounds() }
+                val unfolds = pin == PinnedItem.Messages && messengers.size >= 2
+                ListRow(
+                    name = pin.label,
+                    icon = pin.icon,
+                    status = visibleStatus(pin, statuses[pin], settings),
+                    onClick = {
+                        when {
+                            // A tap on another row while messengers are open just folds them away.
+                            messagesOpen && pin != PinnedItem.Messages -> messagesOpen = false
+                            pin == PinnedItem.Music -> onOpenMusic()
+                            unfolds -> messagesOpen = !messagesOpen
+                            // Exactly one messenger picked: open it, no questions asked.
+                            pin == PinnedItem.Messages && messengers.size == 1 ->
+                                launchApp(context, container.appsRepository, view, bounds, messengers.first())
+                            else -> openDefaultApp(context, view, bounds, pin, hasMissedCalls)
+                        }
+                    },
+                    onClickLabel = when {
+                        !unfolds -> null
+                        messagesOpen -> "fold messaging apps"
+                        else -> "show messaging apps"
+                    },
+                    modifier = Modifier
+                        .entrance(entrance, index)
+                        .graphicsLayer { alpha = if (pin == PinnedItem.Messages) 1f else othersAlpha }
+                        .trackLaunchBounds(bounds),
+                    leading = if (pin == PinnedItem.Music) {
+                        { MusicRowLeading(showPlayer, art) }
                     } else {
-                        openDefaultApp(context, view, bounds, item, hasMissedCalls)
-                    }
-                },
-                modifier = Modifier.entrance(entrance, index).trackLaunchBounds(bounds),
-                leading = if (item == PinnedItem.Music) {
-                    { MusicRowLeading(showPlayer, art) }
-                } else {
-                    null
-                },
-                trailing = if (item == PinnedItem.Music) {
-                    {
-                        MusicRowControls(
-                            showPlayer = showPlayer,
-                            isPlaying = playing?.isPlaying == true,
-                            onPrevious = viewModel::skipPrevious,
-                            onPlayPause = {
-                                keepPlayerAfterPause = true
-                                viewModel.togglePlayPause()
-                            },
-                            onNext = viewModel::skipNext,
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
+                        null
+                    },
+                    trailing = when {
+                        unfolds -> {
+                            { UnfoldChevron(open = messagesOpen) }
+                        }
+                        pin == PinnedItem.Music -> {
+                            {
+                                MusicRowControls(
+                                    showPlayer = showPlayer,
+                                    isPlaying = playing?.isPlaying == true,
+                                    onPrevious = viewModel::skipPrevious,
+                                    onPlayPause = {
+                                        keepPlayerAfterPause = true
+                                        viewModel.togglePlayPause()
+                                    },
+                                    onNext = viewModel::skipNext,
+                                )
+                            }
+                        }
+                        else -> null
+                    },
+                )
+            }
+            // Option A: the messengers unfold right under messages, one list item each,
+            // so a long list scrolls like the rest of home. animateItem fades them in
+            // and slides the rows above out of the way (fade only, with reduce motion).
+            if (pin == PinnedItem.Messages && messagesOpen) {
+                itemsIndexed(messengers, key = { _, app -> "messenger/${app.key}" }) { i, app ->
+                    val bounds = remember { LaunchBounds() }
+                    MessengerRow(
+                        app = app,
+                        status = messengerStatuses[app.componentName.packageName].takeIf { settings.showStatusLines },
+                        onClick = { launchApp(context, container.appsRepository, view, bounds, app) },
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = tween(
+                                    DueNorthMotion.ROW_RISE_MS,
+                                    delayMillis = if (fullMotion) minOf(i, DueNorthMotion.ROW_STAGGER_MAX_INDEX) * DueNorthMotion.ROW_STAGGER_MS else 0,
+                                ),
+                                placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null,
+                                fadeOutSpec = tween(DueNorthMotion.FADE_OUT_MS),
+                            )
+                            .trackLaunchBounds(bounds),
+                    )
+                }
+            }
         }
         // Settings is always the last row (it isn't a pin: it opens our own screen).
         item(key = "settings") {
             ListRow(
                 name = "settings",
                 icon = DueNorthIcons.Settings,
-                onClick = onOpenSettings,
-                modifier = Modifier.entrance(entrance, PinnedItem.entries.size),
+                onClick = { if (messagesOpen) messagesOpen = false else onOpenSettings() },
+                modifier = Modifier
+                    .entrance(entrance, PinnedItem.entries.size)
+                    .graphicsLayer { alpha = othersAlpha },
             )
         }
     }
@@ -172,6 +266,13 @@ private fun intentFor(item: PinnedItem, hasMissedCalls: Boolean): Intent = when 
     PinnedItem.Maps -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS)
     PinnedItem.Music -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
 }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** Opens one of your messengers, growing its window out of the tapped row. */
+private fun launchApp(context: Context, apps: AppsRepository, view: View, bounds: LaunchBounds, app: LaunchableApp) {
+    if (!apps.launch(app, bounds.toAndroidRect(), clipRevealOptions(view, bounds))) {
+        Toast.makeText(context, "${app.label.lowercase()} isn't installed any more", Toast.LENGTH_SHORT).show()
+    }
+}
 
 /** Opens the app, growing its window out of the tapped row. */
 private fun openDefaultApp(context: Context, view: View, bounds: LaunchBounds, item: PinnedItem, hasMissedCalls: Boolean) {

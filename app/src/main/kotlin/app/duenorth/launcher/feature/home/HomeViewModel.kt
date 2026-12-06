@@ -2,6 +2,7 @@ package app.duenorth.launcher.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.status.CalendarRepository
 import app.duenorth.launcher.data.status.DefaultApps
 import app.duenorth.launcher.data.status.DeviceStatusRepository
@@ -42,6 +43,7 @@ class HomeViewModel(
     calendar: CalendarRepository,
     notifications: NotificationStatusRepository,
     private val nowPlayingRepository: NowPlayingRepository,
+    settings: StateFlow<LauncherSettings?>,
 ) : ViewModel() {
 
     /** What's playing (any app), for the music row's art and controls. */
@@ -66,9 +68,25 @@ class HomeViewModel(
     // flatMapLatest: when permission is granted later, the next resume starts a fresh query.
     private val events = resumes.flatMapLatest { calendar.todayEvents() }
 
-    private val digest = combine(notifications.facts, defaults) { facts, apps ->
-        NotificationDigest.from(facts, apps.messagingPackage)
+    /**
+     * Whose notifications count as "messages": your messengers from settings ›
+     * home › messaging apps, or the default texting app if you haven't picked any.
+     * (A saved messenger looks like "org.thoughtcrime.securesms/.RoutingActivity":
+     * the package is the part before the slash.)
+     */
+    private val messagingPackages = combine(settings, defaults) { s, apps ->
+        val picked = s?.messagingApps.orEmpty().map { it.substringBefore('/') }.toSet()
+        picked.ifEmpty { setOfNotNull(apps.messagingPackage) }
     }
+
+    private val digest = combine(notifications.facts, messagingPackages) { facts, packages ->
+        NotificationDigest.from(facts, packages)
+    }
+
+    /** Package name → status line, for each messenger when the messages row unfolds. */
+    val messengerStatuses: StateFlow<Map<String, String?>> =
+        digest.mapLatest { d -> d.messagesByApp.mapValues { (_, summary) -> HomeStatusText.messages(summary) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val deviceFacts = combine(device.camera, device.clock, events) { camera, clock, todays ->
         Triple(camera, clock, todays)

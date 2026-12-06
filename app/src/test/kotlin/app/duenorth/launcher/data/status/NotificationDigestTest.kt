@@ -52,6 +52,23 @@ class NotificationDigestTest {
     }
 
     @Test
+    fun `several messengers add up, and each keeps its own count`() {
+        val digest = NotificationDigest.from(
+            listOf(
+                n("signal", "msg", "Ana", messages = 2, time = 30),
+                n("whatsapp", "msg", "Family", messages = 5, time = 10),
+                n("other.chat", "msg", "Nope", messages = 9),
+            ),
+            messagingPackages = setOf("signal", "whatsapp"),
+        )
+        assertEquals(7, digest.messages?.count)
+        assertEquals(listOf("Ana", "Family"), digest.messages?.senders)
+        assertEquals(2, digest.messagesByApp["signal"]?.count)
+        assertEquals(5, digest.messagesByApp["whatsapp"]?.count)
+        assertNull(digest.messagesByApp["other.chat"])
+    }
+
+    @Test
     fun `no messages gives no summary`() {
         assertNull(NotificationDigest.from(emptyList(), "sms").messages)
     }

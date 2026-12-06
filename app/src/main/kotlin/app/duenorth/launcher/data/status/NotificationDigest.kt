@@ -27,8 +27,11 @@ data class NotificationFacts(
 /** What home's status lines need from notifications, already counted. */
 data class NotificationDigest(
     val missedCalls: Int = 0,
+    /** All your messengers together: the messages row's status line. */
     val messages: MessageSummary? = null,
     val calendarReminder: CalendarReminder? = null,
+    /** The same, per messenger (package name → summary): the lines under each unfolded app. */
+    val messagesByApp: Map<String, MessageSummary> = emptyMap(),
 ) {
     data class MessageSummary(val count: Int, val senders: List<String>)
     data class CalendarReminder(val title: String, val detail: String?)
@@ -49,11 +52,15 @@ data class NotificationDigest(
         fun isPrivateCalendarApp(packageName: String): Boolean =
             packageName.startsWith("me.proton.") && "calendar" in packageName
 
+        /** Shortcut for a single messaging app (or none). */
+        fun from(facts: List<NotificationFacts>, messagingPackage: String?): NotificationDigest =
+            from(facts, setOfNotNull(messagingPackage))
+
         /**
-         * @param messagingPackage the default SMS/RCS app: only its messages count
-         *   under "messages" (that's the app the row opens).
+         * @param messagingPackages the apps the messages row opens (your picks in
+         *   settings, or else the default SMS/RCS app): only their messages count.
          */
-        fun from(facts: List<NotificationFacts>, messagingPackage: String?): NotificationDigest {
+        fun from(facts: List<NotificationFacts>, messagingPackages: Set<String>): NotificationDigest {
             val items = facts.filterNot { it.isGroupSummary }
 
             val missedCalls = items
@@ -61,19 +68,10 @@ data class NotificationDigest(
                 .sumOf { it.number.coerceAtLeast(1) }
 
             val messageItems = items.filter {
-                it.packageName == messagingPackage && it.category == CATEGORY_MESSAGE
+                it.packageName in messagingPackages && it.category == CATEGORY_MESSAGE
             }
-            val messages = if (messageItems.isEmpty()) {
-                null
-            } else {
-                MessageSummary(
-                    count = messageItems.sumOf { maxOf(it.messageCount, it.number, 1) },
-                    senders = messageItems
-                        .sortedByDescending { it.postTime }
-                        .mapNotNull { (it.conversationTitle ?: it.title)?.trim()?.takeIf(String::isNotEmpty) }
-                        .distinct(),
-                )
-            }
+            val messages = summarize(messageItems)
+            val messagesByApp = messageItems.groupBy { it.packageName }.mapValues { (_, list) -> summarize(list)!! }
 
             val reminder = items
                 .filter { isPrivateCalendarApp(it.packageName) && it.category != CATEGORY_MESSAGE }
@@ -81,7 +79,19 @@ data class NotificationDigest(
                 .maxByOrNull { it.postTime }
                 ?.let { n -> n.title?.trim()?.takeIf(String::isNotEmpty)?.let { CalendarReminder(it, n.text?.trim()) } }
 
-            return NotificationDigest(missedCalls, messages, reminder)
+            return NotificationDigest(missedCalls, messages, reminder, messagesByApp)
+        }
+
+        /** Counts messages and lists who they're from, newest first. Null for none. */
+        private fun summarize(messageItems: List<NotificationFacts>): MessageSummary? {
+            if (messageItems.isEmpty()) return null
+            return MessageSummary(
+                count = messageItems.sumOf { maxOf(it.messageCount, it.number, 1) },
+                senders = messageItems
+                    .sortedByDescending { it.postTime }
+                    .mapNotNull { (it.conversationTitle ?: it.title)?.trim()?.takeIf(String::isNotEmpty) }
+                    .distinct(),
+            )
         }
     }
 }
