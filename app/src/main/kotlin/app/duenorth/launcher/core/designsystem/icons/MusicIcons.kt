@@ -18,7 +18,6 @@ object MusicIcons {
         icon("shuffle", "M3 7h3c5 0 7 10 12 10h3", "M3 17h3c2 0 3.5-1.6 4.8-3.6", "M13.2 9.6C14.5 8.2 16 7 18 7h3", "M18 4l3 3-3 3", "M18 14l3 3-3 3")
     }
     val Plus by lazy { icon("plus", "M12 5v14", "M5 12h14") }
-    val Folder by lazy { icon("folder", "M3 6h6l2 2h10v11H3z") }
     /** A phone-shaped remote: "use my music app". */
     val Remote by lazy { icon("remote", "M8 3h8v18H8z", "M12 7v2", "M10 13h4", "M10 16h4") }
     /** Two bars: the drag handle on queue rows. */

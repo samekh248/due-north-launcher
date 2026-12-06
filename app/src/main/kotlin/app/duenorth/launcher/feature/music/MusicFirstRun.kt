@@ -38,9 +38,7 @@ import app.duenorth.launcher.core.designsystem.rememberEntrance
  * First run (or access lost): where does your music live?
  *
  *   allow music files   Android's music index. One permission prompt;
- *                       fastest, finds everything, updates by itself.
- *   pick one folder     No permission: you choose a folder in Android's own
- *                       picker, and we can read only that folder.
+ *                       finds everything, updates by itself.
  *   use my music app    Opens your usual music app instead.
  *
  * Nothing here ever goes online.
@@ -57,14 +55,11 @@ fun MusicFirstRun(accessLost: Boolean, modifier: Modifier = Modifier) {
     // (the user said "don't ask again"): offer Android settings instead.
     var denied by rememberSaveable { mutableStateOf(false) }
 
-    // Activity Result APIs: the modern way to ask for a permission or open a
-    // system picker and get the answer back in a callback.
+    // Activity Result API: the modern way to ask for a permission and get
+    // the answer back in a callback.
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
         library.useMusicFiles()
-    }
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) library.useFolder(uri)
     }
 
     Column(
@@ -93,25 +88,18 @@ fun MusicFirstRun(accessLost: Boolean, modifier: Modifier = Modifier) {
         ListRow(
             name = "allow music files",
             icon = DueNorthIcons.Music,
-            status = if (denied) "android said no · tap to open its settings" else "android asks once · fastest, finds everything",
+            status = if (denied) "android said no · tap to open its settings" else "android asks once · finds every song",
             onClick = {
                 if (denied) openAppSettings(context) else askPermission.launch(Manifest.permission.READ_MEDIA_AUDIO)
             },
             modifier = Modifier.entrance(entrance, 1),
         )
         ListRow(
-            name = "pick one folder",
-            icon = MusicIcons.Folder,
-            status = "no permission · slower first scan",
-            onClick = { pickFolder.launch(null) },
-            modifier = Modifier.entrance(entrance, 2),
-        )
-        ListRow(
             name = "use my music app",
             icon = MusicIcons.Remote,
             status = "opens your usual player instead",
             onClick = { openMusicApp(context) },
-            modifier = Modifier.entrance(entrance, 3),
+            modifier = Modifier.entrance(entrance, 2),
         )
     }
 }

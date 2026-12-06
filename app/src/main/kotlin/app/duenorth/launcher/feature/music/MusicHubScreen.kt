@@ -118,7 +118,7 @@ fun MusicHubScreen(
         LibraryState.Loading -> MusicMessage("reading your music…", modifier)
         is LibraryState.Ready ->
             if (state.library.isEmpty) {
-                MusicMessage("no songs found yet. add some to the phone, or pick another folder in settings › music.", modifier)
+                MusicMessage("no songs found yet. copy some music onto the phone and it shows up here by itself.", modifier)
             } else {
                 Column(modifier.fillMaxSize()) {
                     Hub(state.library, player, pivot, onPivotChange, onOpenAlbum, onOpenArtist, Modifier.weight(1f))

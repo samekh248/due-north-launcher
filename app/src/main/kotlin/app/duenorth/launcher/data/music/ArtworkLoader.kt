@@ -3,8 +3,6 @@ package app.duenorth.launcher.data.music
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.LruCache
@@ -16,12 +14,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Loads album art, fully offline, from the files themselves. No image
- * library needed: Android can already do both cases.
- *
- *   "album:<id>"     MediaStore albums: ContentResolver.loadThumbnail asks
- *                    Android for a ready-made, cached thumbnail.
- *   "embedded:<uri>" Folder songs: the picture embedded in the file's tags
- *                    (MediaMetadataRetriever.embeddedPicture).
+ * library needed: for a key "album:<id>", ContentResolver.loadThumbnail asks
+ * Android for a ready-made, cached thumbnail of that album's cover.
  *
  * Results are kept in a memory cache (an LRU: least-recently-used pictures
  * are dropped first), so scrolling back up never reloads.
@@ -66,38 +60,18 @@ class ArtworkLoader(private val context: Context) {
                 val uri = ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, albumId)
                 context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null)
             }
-            key.startsWith(EMBEDDED) -> {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, Uri.parse(key.removePrefix(EMBEDDED)))
-                    retriever.embeddedPicture?.let { bytes -> decodeScaled(bytes, sizePx) }
-                } finally {
-                    retriever.release()
-                }
-            }
             else -> null
         }
     }.getOrNull()
-
-    /** Decodes a big embedded JPEG at roughly the size we need, not full resolution. */
-    private fun decodeScaled(bytes: ByteArray, sizePx: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= sizePx && bounds.outHeight / (sample * 2) >= sizePx) sample *= 2
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-    }
 
     /** Small and large requests are cached separately: a 52dp thumb shouldn't be stretched to 360dp. */
     private fun cacheKey(key: String, sizePx: Int) = "$key@${if (sizePx > SMALL_PX) "l" else "s"}"
 
     companion object {
         private const val ALBUM = "album:"
-        private const val EMBEDDED = "embedded:"
         private const val SMALL_PX = 256
 
         fun albumKey(albumId: Long) = "$ALBUM$albumId"
-        fun embeddedKey(songUri: String) = "$EMBEDDED$songUri"
 
         /**
          * Artwork travels to the player service inside the song's metadata as
