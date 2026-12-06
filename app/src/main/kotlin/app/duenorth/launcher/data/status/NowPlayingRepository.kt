@@ -7,6 +7,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import app.duenorth.launcher.data.music.MusicPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +27,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What's playing in whichever music app is active. */
+/** What's playing: in Due North's own player, or in whichever music app is active. */
 data class NowPlaying(
     val title: String,
     val artist: String?,
@@ -40,21 +41,25 @@ data class NowPlaying(
  * playing" API that every music app publishes to (it's what drives the
  * lock-screen player). Works with any app, fully offline.
  *
- * Reading other apps' sessions needs notification access, so this only
- * produces data while [NotificationStatusRepository.connected] is true.
+ * Due North's own player ([MusicPlayer]) is shown first whenever it has a
+ * song loaded, unless another app is actually playing and ours isn't.
+ * Reading OTHER apps' sessions needs notification access, so those only
+ * show while [NotificationStatusRepository.connected] is true.
  *
  * Play/pause is optimistic: the button flips at once, and the real state
  * from the app replaces it a moment later (or the guess is dropped after 2 s
  * if the app never answers).
  *
- * The music player proper is step 4; this is the minimum home needs.
+ * Commands go to whichever player is shown.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingRepository(
     context: Context,
     notificationStatus: NotificationStatusRepository,
+    private val ownPlayer: MusicPlayer,
     private val appScope: CoroutineScope,
 ) {
+    private val ownPackage = context.packageName
     private val sessionManager = context.getSystemService(MediaSessionManager::class.java)
     private val listener = notificationStatus.listenerComponent
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -71,12 +76,23 @@ class NowPlayingRepository(
         .onEach { real -> if (real?.isPlaying == pendingPlaying.value) pendingPlaying.value = null }
         .flowOn(Dispatchers.Main.immediate)
 
-    val nowPlaying: StateFlow<NowPlaying?> =
+    private val otherApps: Flow<NowPlaying?> =
         combine(actual, pendingPlaying) { real, guess -> real?.copy(isPlaying = guess ?: real.isPlaying) }
-            .stateIn(appScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val nowPlaying: StateFlow<NowPlaying?> =
+        combine(ownPlayer.nowPlaying, otherApps) { own, other ->
+            when {
+                own != null && (own.isPlaying || other?.isPlaying != true) -> own
+                else -> other?.takeIf { it.packageName != ownPackage } ?: own
+            }
+        }.stateIn(appScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** True when [nowPlaying] is Due North's own player (so the full player can show). */
+    fun isOwn(playing: NowPlaying?): Boolean = playing?.packageName == ownPackage
 
     fun togglePlayPause() {
         val current = nowPlaying.value ?: return
+        if (isOwn(current)) return ownPlayer.togglePlayPause()
         val controls = controller?.transportControls ?: return
         val target = !current.isPlaying
         pendingPlaying.value = target // optimistic: the UI flips this frame
@@ -89,10 +105,12 @@ class NowPlayingRepository(
     }
 
     fun skipNext() {
+        if (isOwn(nowPlaying.value)) return ownPlayer.next()
         controller?.transportControls?.skipToNext()
     }
 
     fun skipPrevious() {
+        if (isOwn(nowPlaying.value)) return ownPlayer.previous()
         controller?.transportControls?.skipToPrevious()
     }
 

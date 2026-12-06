@@ -10,7 +10,12 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import app.duenorth.launcher.data.settings.Hand
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -56,6 +61,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthColors
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.MusicMotion
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -71,6 +77,8 @@ data class ShellChrome(
     val compactTitle: Boolean = false,
     /** The faint giant word behind the title. null hides it. */
     val ghostWord: String? = null,
+    /** The ghost word drifts slowly sideways and back (now playing). Ambient motion only. */
+    val ghostDrift: Boolean = false,
     /** The 30sp secondary word under the title ("apps", "look"). null hides it. */
     val section: String? = null,
     /** How many 60dp steps the title has slid left (panorama parallax). */
@@ -132,7 +140,7 @@ fun DueNorthShell(
         // The frosted well covers the whole screen, edge to edge.
         GlassWell(hazeState, Modifier.matchParentSize())
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-            chrome.ghostWord?.let { GhostWord(it, chrome.parallax) }
+            chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                 ShellTitle(chrome)
                 SectionWord(chrome.section)
@@ -261,8 +269,21 @@ private fun SectionWord(section: String?) {
 
 /** The faint giant word (day of week, or settings section) behind the title. */
 @Composable
-private fun GhostWord(word: String, parallax: Int) {
+private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
     val fullMotion = DueNorthTheme.motion.fullMotion
+    // Now playing: the word glides left and back over ~40 s, like a slow
+    // camera pan. Off with reduce motion or battery saver (ambient motion).
+    val drifting = drift && DueNorthTheme.motion.ambientMotion
+    val driftProgress = if (drifting) {
+        rememberInfiniteTransition(label = "ghostDrift").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(MusicMotion.GHOST_DRIFT_MS, easing = LinearEasing), RepeatMode.Reverse),
+            label = "ghostDriftProgress",
+        )
+    } else {
+        null
+    }
     // Moves at half the title's speed: the difference reads as depth.
     val offsetX by animateDpAsState(
         targetValue = -(DueNorthMotion.ParallaxStep / 2) * parallax,
@@ -276,7 +297,9 @@ private fun GhostWord(word: String, parallax: Int) {
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(start = DueNorthLayout.GhostStart, top = DueNorthLayout.GhostTop)
-            .graphicsLayer { translationX = offsetX.toPx() },
+            .graphicsLayer {
+                translationX = offsetX.toPx() - (driftProgress?.value ?: 0f) * MusicMotion.GhostDriftDistance.toPx()
+            },
     ) { text ->
         Text(
             text = text,

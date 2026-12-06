@@ -9,7 +9,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -23,13 +28,22 @@ import app.duenorth.launcher.data.background.rememberBackgroundImage
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.allapps.AllAppsScreen
 import app.duenorth.launcher.feature.home.HomeScreen
+import app.duenorth.launcher.feature.music.AlbumScreen
+import app.duenorth.launcher.feature.music.ArtistScreen
+import app.duenorth.launcher.feature.music.MusicHubScreen
+import app.duenorth.launcher.feature.music.QueueScreen
 import app.duenorth.launcher.feature.nowplaying.NowPlayingScreen
 import app.duenorth.launcher.feature.settings.SettingsCategoryScreen
 import app.duenorth.launcher.feature.settings.SettingsScreen
+import app.duenorth.launcher.navigation.AlbumRoute
 import app.duenorth.launcher.navigation.AllAppsRoute
+import app.duenorth.launcher.navigation.ArtistRoute
+import app.duenorth.launcher.navigation.MusicChrome
+import app.duenorth.launcher.navigation.MusicRoute
 import app.duenorth.launcher.navigation.HomeRoute
 import app.duenorth.launcher.navigation.Navigator
 import app.duenorth.launcher.navigation.NowPlayingRoute
+import app.duenorth.launcher.navigation.QueueRoute
 import app.duenorth.launcher.navigation.SettingsCategoryRoute
 import app.duenorth.launcher.navigation.SettingsRoute
 import app.duenorth.launcher.navigation.shellChromeFor
@@ -43,7 +57,7 @@ import app.duenorth.launcher.navigation.shellChromeFor
  *      └─ NavDisplay (swaps the content: home / all apps / settings …)
  */
 @Composable
-fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
+fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests: Int) {
     // The back stack is a list we own. It survives rotation and process death.
     val backStack = rememberNavBackStack(HomeRoute)
     val navigator = remember(backStack) { Navigator(backStack) }
@@ -51,10 +65,19 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
     // Home button pressed while we're already in front → back to home.
     LaunchedEffect(homePresses) { if (homePresses > 0) navigator.goHome() }
 
+    // The media notification was tapped → now playing.
+    LaunchedEffect(nowPlayingRequests) { if (nowPlayingRequests > 0) navigator.showNowPlayingFromOutside() }
+
+    // Which music hub pivot is showing. Lives here (not in the hub) because
+    // the shell's ghost word and title parallax follow it too.
+    var musicPivot by rememberSaveable { mutableIntStateOf(0) }
+    val player by appContainer().musicPlayer.state.collectAsStateWithLifecycle()
+
     val chrome = shellChromeFor(
         route = backStack.last(),
         dayWord = rememberDayWord(),
         showGhostWord = settings.showGhostWord,
+        music = MusicChrome(pivot = musicPivot, artist = player.current?.artist),
     )
 
     // Your own photo behind the glass, if you picked one (settings › look).
@@ -82,15 +105,46 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
                 entry<HomeRoute> {
                     HomeScreen(
                         settings = settings,
-                        onOpenNowPlaying = { navigator.open(NowPlayingRoute) },
+                        onOpenMusic = navigator::openMusic,
                         onOpenSettings = navigator::openSettings,
                     )
                 }
                 entry<AllAppsRoute> { route ->
                     AllAppsScreen(focusSearch = route.focusSearch)
                 }
+                entry<MusicRoute> {
+                    MusicHubScreen(
+                        pivot = musicPivot,
+                        onPivotChange = { musicPivot = it },
+                        onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
+                        onOpenArtist = { navigator.open(ArtistRoute(it)) },
+                        onOpenNowPlaying = navigator::openNowPlaying,
+                    )
+                }
+                entry<AlbumRoute> { route ->
+                    AlbumScreen(
+                        albumId = route.albumId,
+                        onOpenArtist = { navigator.open(ArtistRoute(it)) },
+                        onOpenNowPlaying = navigator::openNowPlaying,
+                    )
+                }
+                entry<ArtistRoute> { route ->
+                    ArtistScreen(
+                        name = route.name,
+                        onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
+                        onOpenNowPlaying = navigator::openNowPlaying,
+                    )
+                }
                 entry<NowPlayingRoute> {
-                    NowPlayingScreen()
+                    NowPlayingScreen(
+                        onOpenQueue = { navigator.open(QueueRoute) },
+                        onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
+                        onOpenArtist = { navigator.open(ArtistRoute(it)) },
+                        onOpenLibrary = navigator::openMusic,
+                    )
+                }
+                entry<QueueRoute> {
+                    QueueScreen(onOpenNowPlaying = navigator::back)
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) })

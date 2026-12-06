@@ -1,0 +1,456 @@
+package app.duenorth.launcher.feature.music
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.duenorth.launcher.appContainer
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.MusicLayout
+import app.duenorth.launcher.core.designsystem.components.ListRow
+import app.duenorth.launcher.core.designsystem.components.SectionLabel
+import app.duenorth.launcher.core.designsystem.entrance
+import app.duenorth.launcher.core.designsystem.icons.MusicIcons
+import app.duenorth.launcher.core.designsystem.jumpLetter
+import app.duenorth.launcher.core.designsystem.pivot
+import app.duenorth.launcher.core.designsystem.rememberEntrance
+import app.duenorth.launcher.core.designsystem.tileName
+import app.duenorth.launcher.data.music.Album
+import app.duenorth.launcher.data.music.LetterSection
+import app.duenorth.launcher.data.music.LibraryState
+import app.duenorth.launcher.data.music.MusicLibrary
+import app.duenorth.launcher.data.music.PlayerState
+import app.duenorth.launcher.data.music.formatLongDuration
+import app.duenorth.launcher.data.music.songCount
+import kotlinx.coroutines.launch
+
+/** The hub's sections, in swipe order. Their labels are the pivot words and the ghost word. */
+enum class MusicPivot(val label: String) { Recent("recent"), Artists("artists"), Albums("albums"), Songs("songs") }
+
+/**
+ * The music hub: big pivot words you swipe between, the library underneath,
+ * and the mini player at the bottom.
+ *
+ *   music                      ← shell title; slides left a step per pivot
+ *   recent  artists  albums …  ← pivot words: the current one bright, the row
+ *   ─────────────────────────     follows your finger as you swipe
+ *   [ list for the pivot ]
+ *   ──── mini player ────
+ *
+ * [pivot] is owned by DueNorthApp so the shell's ghost word and title
+ * parallax can follow it.
+ */
+@Composable
+fun MusicHubScreen(
+    pivot: Int,
+    onPivotChange: (Int) -> Unit,
+    onOpenAlbum: (Album) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenNowPlaying: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = appContainer()
+    val libraryState by container.musicLibrary.state.collectAsStateWithLifecycle()
+    val player by container.musicPlayer.state.collectAsStateWithLifecycle()
+
+    // Coming back from Android settings (or the permission dialog): look again.
+    LifecycleResumeEffect(Unit) {
+        container.musicLibrary.recheckAccess()
+        onPauseOrDispose { }
+    }
+
+    when (val state = libraryState) {
+        is LibraryState.NeedsSource -> MusicFirstRun(accessLost = state.accessLost, modifier = modifier)
+        LibraryState.Loading -> MusicMessage("reading your music…", modifier)
+        is LibraryState.Ready ->
+            if (state.library.isEmpty) {
+                MusicMessage("no songs found yet. copy some music onto the phone and it shows up here by itself.", modifier)
+            } else {
+                Column(modifier.fillMaxSize()) {
+                    Hub(state.library, player, pivot, onPivotChange, onOpenAlbum, onOpenArtist, Modifier.weight(1f))
+                    MiniPlayer(
+                        state = player,
+                        onOpen = onOpenNowPlaying,
+                        onToggle = container.musicPlayer::togglePlayPause,
+                        modifier = Modifier.padding(horizontal = DueNorthLayout.ContentPadding),
+                    )
+                }
+            }
+    }
+}
+
+@Composable
+private fun Hub(
+    library: MusicLibrary,
+    player: PlayerState,
+    pivot: Int,
+    onPivotChange: (Int) -> Unit,
+    onOpenAlbum: (Album) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val musicPlayer = appContainer().musicPlayer
+    val pivots = MusicPivot.entries
+    val pager = rememberPagerState(initialPage = pivot) { pivots.size }
+    val scope = rememberCoroutineScope()
+    val fullMotion = DueNorthTheme.motion.fullMotion
+
+    // Tell the shell which pivot we're on, once a swipe settles on a page.
+    val reportPivot by rememberUpdatedState(onPivotChange)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.collect { reportPivot(it) }
+    }
+
+    // The jump grid (A–Z) is open for this list, or null.
+    var jumpFor by rememberSaveable { mutableStateOf<MusicPivot?>(null) }
+    val artistList = rememberLazyListState()
+    val songList = rememberLazyListState()
+
+    Box(modifier) {
+        Column(Modifier.fillMaxSize()) {
+            PivotHeaders(pager, pivots) { page ->
+                scope.launch { if (fullMotion) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
+            }
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.weight(1f),
+                // Pages next door are composed ahead of time, so a swipe never waits.
+                beyondViewportPageCount = 1,
+            ) { page ->
+                when (pivots[page]) {
+                    MusicPivot.Recent -> RecentPage(library, onOpenAlbum)
+                    MusicPivot.Artists -> ArtistsPage(library, artistList, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
+                    MusicPivot.Albums -> AlbumsPage(library.albums, onOpenAlbum)
+                    MusicPivot.Songs -> SongsPage(library, player, songList, onJump = { jumpFor = MusicPivot.Songs }) { index ->
+                        musicPlayer.play(library.songs, index)
+                    }
+                }
+            }
+        }
+
+        val sections: List<LetterSection<*>> = when (jumpFor) {
+            MusicPivot.Artists -> library.artistSections
+            MusicPivot.Songs -> library.songSections
+            else -> emptyList()
+        }
+        JumpGrid(
+            visible = jumpFor != null,
+            available = sections.map { it.letter }.toSet(),
+            onPick = { letter ->
+                val list = if (jumpFor == MusicPivot.Artists) artistList else songList
+                val index = headerIndex(sections, letter)
+                jumpFor = null
+                scope.launch { list.scrollToItem(index) }
+            },
+            onDismiss = { jumpFor = null },
+        )
+    }
+}
+
+/**
+ * The pivot words. The row slides so the current word sits at the left
+ * edge, and it follows the pager continuously while your finger drags.
+ * (Only graphicsLayer reads the scroll position: dragging redraws, never
+ * re-composes.)
+ */
+@Composable
+private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (Int) -> Unit) {
+    val colors = DueNorthTheme.colors
+    // Where each word starts inside the row, measured after layout.
+    val starts = remember { mutableStateListOf<Float>().apply { repeat(pivots.size) { add(0f) } } }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(MusicLayout.PivotRowHeight)
+            .padding(start = DueNorthLayout.ContentPadding),
+    ) {
+        Row(
+            Modifier.graphicsLayer {
+                val page = pager.currentPage
+                val fraction = pager.currentPageOffsetFraction
+                val from = starts.getOrElse(page) { 0f }
+                val toPage = (page + if (fraction >= 0) 1 else -1).coerceIn(0, pivots.lastIndex)
+                val to = starts.getOrElse(toPage) { from }
+                translationX = -(from + (to - from) * kotlin.math.abs(fraction))
+            },
+            horizontalArrangement = Arrangement.spacedBy(MusicLayout.PivotGap),
+        ) {
+            pivots.forEachIndexed { index, p ->
+                val selected = pager.currentPage == index
+                Text(
+                    text = p.label,
+                    style = DueNorthTheme.type.pivot,
+                    color = if (selected) colors.text else colors.textSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .onGloballyPositioned { starts[index] = it.positionInParent().x }
+                        .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
+                )
+            }
+        }
+    }
+}
+
+// ── Pages ───────────────────────────────────────────────────────────────────
+
+@Composable
+private fun RecentPage(library: MusicLibrary, onOpenAlbum: (Album) -> Unit) {
+    val musicPlayer = appContainer().musicPlayer
+    val entrance = rememberEntrance()
+    val newest = remember(library) { library.songs.sortedByDescending { it.addedAtSec }.take(NEWEST_SONGS) }
+    LazyColumn(contentPadding = listPadding()) {
+        item(key = "shuffle") {
+            ListRow(
+                name = "shuffle everything",
+                icon = MusicIcons.Shuffle,
+                status = "${songCount(library.songs.size)} · ${formatLongDuration(library.totalDurationMs)} of music",
+                onClick = { musicPlayer.play(library.songs, shuffle = true) },
+                modifier = Modifier.entrance(entrance, 0),
+            )
+        }
+        item(key = "added-label") { SectionLabel("recently added", Modifier.entrance(entrance, 1)) }
+        item(key = "added") {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = 6.dp),
+                modifier = Modifier.entrance(entrance, 2),
+            ) {
+                items(library.recentlyAdded, key = { it.id }) { album ->
+                    AlbumTile(album, MusicLayout.ArtSmall, onClick = { onOpenAlbum(album) })
+                }
+            }
+        }
+        item(key = "newest-label") { SectionLabel("newest songs", Modifier.entrance(entrance, 3)) }
+        items(newest.size, key = { "new-${newest[it].id}" }) { i ->
+            SongRow(
+                song = newest[i],
+                isCurrent = false,
+                showArt = true,
+                onClick = { musicPlayer.play(newest, i) },
+                modifier = Modifier.entrance(entrance, 4 + i),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistsPage(library: MusicLibrary, state: LazyListState, onOpenArtist: (String) -> Unit, onJump: () -> Unit) {
+    val entrance = rememberEntrance()
+    LazyColumn(state = state, contentPadding = listPadding()) {
+        var row = 0
+        library.artistSections.forEach { section ->
+            val headerRow = row++
+            item(key = "h-${section.letter}", contentType = "letter") {
+                LetterTile(section.letter, onJump, Modifier.entrance(entrance, headerRow))
+            }
+            section.items.forEach { artist ->
+                val index = row++
+                item(key = "a-${artist.name}", contentType = "artist") {
+                    ListRow(
+                        name = artist.name.lowercase(),
+                        status = artistStatus(artist.albums.size, artist.songs.size),
+                        onClick = { onOpenArtist(artist.name) },
+                        modifier = Modifier.entrance(entrance, index),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumsPage(albums: List<Album>, onOpenAlbum: (Album) -> Unit) {
+    val entrance = rememberEntrance()
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = listPadding(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        itemsIndexed(albums, key = { _, album -> album.id }) { index, album ->
+            AlbumTile(
+                album = album,
+                artSize = null,
+                onClick = { onOpenAlbum(album) },
+                modifier = Modifier.entrance(entrance, index),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SongsPage(library: MusicLibrary, player: PlayerState, state: LazyListState, onJump: () -> Unit, onPlay: (Int) -> Unit) {
+    val entrance = rememberEntrance()
+    // Song index in library.songs, for "play from here".
+    val indexOf = remember(library) { library.songs.withIndex().associate { (i, s) -> s.id to i } }
+    LazyColumn(state = state, contentPadding = listPadding()) {
+        var row = 0
+        library.songSections.forEach { section ->
+            val headerRow = row++
+            item(key = "h-${section.letter}", contentType = "letter") {
+                LetterTile(section.letter, onJump, Modifier.entrance(entrance, headerRow))
+            }
+            section.items.forEach { song ->
+                val index = row++
+                item(key = "s-${song.id}", contentType = "song") {
+                    SongRow(
+                        song = song,
+                        isCurrent = player.current?.id == song.id,
+                        onClick = { onPlay(indexOf.getValue(song.id)) },
+                        modifier = Modifier.entrance(entrance, index),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Art with the album name and artist under it. [artSize] null = fill the grid cell. */
+@Composable
+fun AlbumTile(album: Album, artSize: androidx.compose.ui.unit.Dp?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = DueNorthTheme.colors
+    Column(
+        modifier
+            .then(if (artSize != null) Modifier.width(artSize) else Modifier.fillMaxWidth())
+            .clickable(onClickLabel = "open album", role = Role.Button, onClick = onClick),
+    ) {
+        AlbumArt(
+            album.artworkKey,
+            album.title,
+            if (artSize != null) Modifier.size(artSize) else Modifier.fillMaxWidth().aspectRatio(1f),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(album.title.lowercase(), style = DueNorthTheme.type.tileName, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(album.artist.lowercase(), style = DueNorthTheme.type.status, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// ── Jump grid ───────────────────────────────────────────────────────────────
+
+/**
+ * Tap a letter tile and the list gives way to every letter, a–z. Letters
+ * with nothing under them are dim and can't be tapped. Back closes it.
+ */
+@Composable
+private fun JumpGrid(visible: Boolean, available: Set<Char>, onPick: (Char) -> Unit, onDismiss: () -> Unit) {
+    BackHandler(enabled = visible, onBack = onDismiss)
+    val colors = DueNorthTheme.colors
+    AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(110))) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(MusicLayout.JumpColumns),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background.copy(alpha = MusicLayout.ScrimAlpha))
+                .clickable(onClickLabel = "close", onClick = onDismiss),
+            contentPadding = listPadding(),
+            horizontalArrangement = Arrangement.spacedBy(MusicLayout.JumpGap),
+            verticalArrangement = Arrangement.spacedBy(MusicLayout.JumpGap),
+        ) {
+            items(JUMP_LETTERS, key = { it }) { letter ->
+                val enabled = letter in available
+                val tint = if (enabled) colors.text else colors.text.copy(alpha = MusicLayout.FaintAlpha)
+                Box(
+                    Modifier
+                        .height(MusicLayout.JumpCell)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(MusicLayout.LetterTileStroke, tint, RoundedCornerShape(14.dp))
+                        .clickable(enabled = enabled, onClickLabel = "jump to $letter", role = Role.Button) { onPick(letter) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(letter.toString(), style = DueNorthTheme.type.jumpLetter, color = tint)
+                }
+            }
+        }
+    }
+}
+
+private val JUMP_LETTERS: List<Char> = listOf('#') + ('a'..'z')
+
+/** The list row index of a letter's header: every header and item before it counts. */
+private fun headerIndex(sections: List<LetterSection<*>>, letter: Char): Int {
+    var index = 0
+    for (section in sections) {
+        if (section.letter == letter) return index
+        index += 1 + section.items.size
+    }
+    return 0
+}
+
+// ── Bits ────────────────────────────────────────────────────────────────────
+
+@Composable
+fun MusicMessage(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = DueNorthTheme.type.itemNameSmall,
+        color = DueNorthTheme.colors.textSecondary,
+        modifier = modifier.padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset, vertical = DueNorthLayout.ContentPaddingTop),
+    )
+}
+
+fun listPadding() = PaddingValues(
+    start = DueNorthLayout.ContentPadding,
+    end = DueNorthLayout.ContentPadding,
+    top = DueNorthLayout.ContentPaddingTop,
+    bottom = DueNorthLayout.ContentPaddingBottom,
+)
+
+fun artistStatus(albums: Int, songs: Int): String =
+    "${if (albums == 1) "1 album" else "$albums albums"} · ${songCount(songs)}"
+
+private const val NEWEST_SONGS = 20

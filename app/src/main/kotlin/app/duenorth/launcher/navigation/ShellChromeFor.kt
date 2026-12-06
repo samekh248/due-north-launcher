@@ -2,6 +2,10 @@ package app.duenorth.launcher.navigation
 
 import androidx.navigation3.runtime.NavKey
 import app.duenorth.launcher.core.designsystem.components.ShellChrome
+import app.duenorth.launcher.feature.music.MusicPivot
+
+/** The music state the shell needs: which hub pivot is showing, and who's playing. */
+data class MusicChrome(val pivot: Int = 0, val artist: String? = null)
 
 /**
  * Describes the shell (title, ghost word, section, arrow) for each
@@ -10,14 +14,39 @@ import app.duenorth.launcher.core.designsystem.components.ShellChrome
  * Home has no title: the faint day word behind the rows is enough.
  * Every other screen names itself with the big lowercase title.
  */
-fun shellChromeFor(route: NavKey, dayWord: String, showGhostWord: Boolean): ShellChrome {
-    fun ghost(word: String) = word.takeIf { showGhostWord }
+fun shellChromeFor(
+    route: NavKey,
+    dayWord: String,
+    showGhostWord: Boolean,
+    music: MusicChrome = MusicChrome(),
+): ShellChrome {
+    fun ghost(word: String?) = word?.lowercase()?.takeIf { showGhostWord }
     return when (route) {
         is AllAppsRoute -> ShellChrome(
             title = "apps", arrowPointsBack = true, arrowLabel = "back to home",
         )
+        // Music: the hub's ghost word is the pivot you're on, and the title
+        // slides a step left per pivot (panorama parallax).
+        is MusicRoute -> ShellChrome(
+            title = "music", compactTitle = true, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Recent }.label),
+            parallax = music.pivot, arrowPointsBack = true, arrowLabel = "back to home",
+        )
+        is AlbumRoute -> ShellChrome(
+            title = "music", compactTitle = true, ghostWord = ghost(route.artist),
+            arrowPointsBack = true, arrowLabel = "back",
+        )
+        is ArtistRoute -> ShellChrome(
+            title = "music", compactTitle = true, ghostWord = ghost(route.name),
+            arrowPointsBack = true, arrowLabel = "back",
+        )
+        // Now playing: no title; the artist's name drifts across behind it all.
         is NowPlayingRoute -> ShellChrome(
-            title = "music", section = "now playing", arrowPointsBack = true, arrowLabel = "back to home",
+            title = null, section = "now playing", ghostWord = ghost(music.artist), ghostDrift = true,
+            arrowPointsBack = true, arrowLabel = "back",
+        )
+        is QueueRoute -> ShellChrome(
+            title = "up next", compactTitle = true, ghostWord = ghost("queue"),
+            arrowPointsBack = true, arrowLabel = "back to now playing",
         )
         is SettingsRoute -> ShellChrome(
             title = "settings", compactTitle = true, ghostWord = ghost("due north"),

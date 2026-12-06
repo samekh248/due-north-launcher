@@ -50,7 +50,7 @@ enum class PinnedItem(val label: String, val icon: ImageVector) {
 @Composable
 fun HomeScreen(
     settings: LauncherSettings,
-    onOpenNowPlaying: () -> Unit,
+    onOpenMusic: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -90,7 +90,7 @@ fun HomeScreen(
                 status = visibleStatus(item, statuses[item], settings),
                 onClick = {
                     if (item == PinnedItem.Music) {
-                        onOpenNowPlaying()
+                        onOpenMusic()
                     } else {
                         openDefaultApp(context, view, bounds, item, hasMissedCalls)
                     }

@@ -8,7 +8,9 @@ import androidx.navigation3.runtime.NavKey
  * information architecture lives here, not scattered across screens.
  *
  * Rule from the spec: max depth is home → settings → category, so every
- * destination is at most 2 taps from home, and home is always at the bottom.
+ * setting is at most 2 taps from home, and home is always at the bottom.
+ * Music goes deeper (home → music → album → now playing → up next), but
+ * every music screen has the mini player, so now playing is always one tap.
  */
 class Navigator(private val backStack: MutableList<NavKey>) {
 
@@ -36,6 +38,29 @@ class Navigator(private val backStack: MutableList<NavKey>) {
     fun openSettings() {
         if (current is SettingsRoute) return
         replaceAboveHome(SettingsRoute)
+    }
+
+    fun openMusic() = replaceAboveHome(MusicRoute)
+
+    /** Now playing, from inside the app. Doesn't stack a second copy. */
+    fun openNowPlaying() {
+        if (current is NowPlayingRoute) return
+        val existing = backStack.indexOf(NowPlayingRoute)
+        if (existing >= 0) {
+            // Already open further down (e.g. now playing → artist → album): go back to it.
+            while (backStack.lastIndex > existing) backStack.removeAt(backStack.lastIndex)
+        } else {
+            open(NowPlayingRoute)
+        }
+    }
+
+    /**
+     * Now playing, from outside (the media notification): music hub
+     * underneath, so Back lands somewhere sensible.
+     */
+    fun showNowPlayingFromOutside() {
+        replaceAboveHome(MusicRoute)
+        backStack.add(NowPlayingRoute)
     }
 
     /** The circled arrow: forward to all apps from home, otherwise back. */

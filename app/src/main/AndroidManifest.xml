@@ -7,9 +7,17 @@
   app works fully without it:
 
     READ_CALENDAR          today's events on the calendar row (runtime prompt)
+    READ_MEDIA_AUDIO       the music player's library: songs saved on the
+                           phone, from Android's music index (runtime prompt)
     notification access    missed calls, new messages, now playing, Proton
                            Calendar reminders (StatusListenerService below;
                            the user switches it on in Android settings)
+
+  The music player also needs two permissions Android grants at install,
+  with no prompt (they expose none of your data):
+
+    FOREGROUND_SERVICE + FOREGROUND_SERVICE_MEDIA_PLAYBACK
+                           keep playing with the screen off or in another app
 
   Camera status, torch, next alarm, date, default apps and tilt parallax all
   use APIs that need no permission.
@@ -17,6 +25,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <!--
       Package visibility (Android 11+): apps can't see other installed apps
@@ -93,6 +104,21 @@
             <meta-data
                 android:name="android.service.notification.default_filter_types"
                 android:value="conversations|alerting|ongoing" />
+        </service>
+
+        <!--
+          The music player (data/music/PlaybackService.kt). Media3 runs it as a
+          "mediaPlayback" foreground service while music plays. exported="true"
+          lets the system (lock screen, Bluetooth, watch) connect to control
+          it; only Due North itself can add songs (see SessionCallback).
+        -->
+        <service
+            android:name=".data.music.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
         </service>
     </application>
 </manifest>
