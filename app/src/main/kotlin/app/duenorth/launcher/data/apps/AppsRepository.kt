@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
@@ -70,11 +71,12 @@ class AppsRepository(context: Context, appScope: CoroutineScope) {
 
     /**
      * Opens [app]. [sourceBounds] (on-screen rect of the tapped row) lets the
-     * system animate the app window out of that spot.
+     * system animate the app window out of that spot; [options] carries the
+     * clip-reveal animation (see core/util/LaunchAnimation.kt).
      * Returns false if the app vanished in the meantime.
      */
-    fun launch(app: LaunchableApp, sourceBounds: Rect? = null): Boolean = try {
-        launcherApps.startMainActivity(app.componentName, app.user, sourceBounds, null)
+    fun launch(app: LaunchableApp, sourceBounds: Rect? = null, options: Bundle? = null): Boolean = try {
+        launcherApps.startMainActivity(app.componentName, app.user, sourceBounds, options)
         true
     } catch (e: ActivityNotFoundException) {
         Log.w(TAG, "App no longer launchable: ${app.componentName}", e)

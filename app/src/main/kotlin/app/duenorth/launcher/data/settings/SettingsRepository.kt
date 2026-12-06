@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.duenorth.launcher.core.designsystem.AccentColor
@@ -90,6 +91,9 @@ class SettingsRepository(
         }
     }
 
+    /** Replaces every setting at once (restoring a backup). Same optimistic path as [update]. */
+    fun replaceAll(settings: LauncherSettings) = update { settings }
+
     /** Example: `update { it.copy(highContrast = true) }`. Applies immediately; saves in the background. */
     fun update(transform: (LauncherSettings) -> LauncherSettings) {
         val current = state.value ?: return // not loaded yet: nothing sensible to change
@@ -103,9 +107,14 @@ class SettingsRepository(
         this[Keys.accent] = s.accent.name
         this[Keys.showStatusLines] = s.showStatusLines
         this[Keys.showGhostWord] = s.showGhostWord
+        this[Keys.showGlow] = s.showGlow
+        this[Keys.glowDrift] = s.glowDrift
+        this[Keys.backgroundImage] = s.backgroundImage
+        this[Keys.glass] = s.glass.name
         this[Keys.musicOnHome] = s.musicOnHome
         this[Keys.textSize] = s.textSize.name
         this[Keys.reduceMotion] = s.reduceMotion
+        this[Keys.hand] = s.hand.name
         this[Keys.highContrast] = s.highContrast
     }
 
@@ -116,9 +125,14 @@ class SettingsRepository(
             accent = enumOrDefault(this[Keys.accent], defaults.accent),
             showStatusLines = this[Keys.showStatusLines] ?: defaults.showStatusLines,
             showGhostWord = this[Keys.showGhostWord] ?: defaults.showGhostWord,
+            showGlow = this[Keys.showGlow] ?: defaults.showGlow,
+            glowDrift = this[Keys.glowDrift] ?: defaults.glowDrift,
+            backgroundImage = this[Keys.backgroundImage] ?: defaults.backgroundImage,
+            glass = enumOrDefault(this[Keys.glass], defaults.glass),
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
             textSize = enumOrDefault(this[Keys.textSize], defaults.textSize),
             reduceMotion = this[Keys.reduceMotion] ?: defaults.reduceMotion,
+            hand = enumOrDefault(this[Keys.hand], defaults.hand),
             highContrast = this[Keys.highContrast] ?: defaults.highContrast,
         )
     }
@@ -133,9 +147,14 @@ class SettingsRepository(
         val accent = stringPreferencesKey("accent")
         val showStatusLines = booleanPreferencesKey("show_status_lines")
         val showGhostWord = booleanPreferencesKey("show_ghost_word")
+        val showGlow = booleanPreferencesKey("show_glow")
+        val glowDrift = booleanPreferencesKey("glow_drift")
+        val backgroundImage = longPreferencesKey("background_image")
+        val glass = stringPreferencesKey("glass")
         val musicOnHome = booleanPreferencesKey("music_on_home")
         val textSize = stringPreferencesKey("text_size")
         val reduceMotion = booleanPreferencesKey("reduce_motion")
+        val hand = stringPreferencesKey("hand")
         val highContrast = booleanPreferencesKey("high_contrast")
     }
 }

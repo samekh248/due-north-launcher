@@ -1,124 +1,301 @@
 package app.duenorth.launcher.feature.settings
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.duenorth.launcher.BuildConfig
 import app.duenorth.launcher.appContainer
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.components.ChoiceRow
+import app.duenorth.launcher.core.designsystem.components.ChoiceWord
+import app.duenorth.launcher.core.designsystem.components.DetailRow
+import app.duenorth.launcher.core.designsystem.components.ExpandableRow
 import app.duenorth.launcher.core.designsystem.components.ListRow
+import app.duenorth.launcher.core.designsystem.components.SearchField
+import app.duenorth.launcher.core.designsystem.components.SearchWithList
+import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.components.WordSwitchRow
 import app.duenorth.launcher.core.designsystem.components.WordTone
+import app.duenorth.launcher.core.designsystem.entrance
+import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.settings.LauncherSettings
-import app.duenorth.launcher.data.settings.ThemeMode
-import app.duenorth.launcher.data.settings.next
+
+/** Padding every settings list uses: 24dp sides (rows add 4dp), like home. */
+private val ListPadding = PaddingValues(
+    start = DueNorthLayout.ContentPadding,
+    end = DueNorthLayout.ContentPadding,
+    top = DueNorthLayout.ContentPaddingTop,
+    bottom = DueNorthLayout.ContentPaddingBottom,
+)
 
 @Composable
 private fun settingsViewModel(): SettingsViewModel {
     val container = appContainer()
-    return viewModel { SettingsViewModel(container.settingsRepository) }
+    return viewModel {
+        SettingsViewModel(
+            container.settingsRepository,
+            container.settingsBackup,
+            container.backgroundImage,
+            container.notificationStatus,
+            container.calendar,
+        )
+    }
 }
 
-/** settings: the six categories, each with an accent summary of its values. */
+/**
+ * settings: a search field (at the bottom when one-handed), then the six categories, each with an accent
+ * summary of its current values. Type a few letters and the categories give
+ * way to the matching settings, with their real controls, so you can flip
+ * one without going into its category.
+ */
 @Composable
 fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifier = Modifier) {
     val viewModel = settingsViewModel()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val access by viewModel.access.collectAsStateWithLifecycle()
+    val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
+    val actions = rememberSettingsActions(viewModel)
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshAccess()
+        onPauseOrDispose { }
+    }
+    // rememberSaveable-backed: the query survives going into a category and back.
+    val query = rememberTextFieldState()
+    // TextFieldState is snapshot state: reading it here recomposes as you type.
+    val text = query.text.toString()
     val current = settings ?: return
+    val entrance = rememberEntrance()
 
-    LazyColumn(modifier, contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-        items(SettingsCategory.entries, key = { it.name }) { category ->
-            ListRow(
-                name = category.label,
-                icon = category.icon,
-                status = category.summary(current),
-                onClick = { onOpenCategory(category) },
+    val hits = if (text.isBlank()) {
+        emptyList()
+    } else {
+        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus) }
+        searchSettings(text, all)
+    }
+
+    SearchWithList(
+        modifier = modifier,
+        search = {
+            SearchField(
+                state = query,
+                placeholder = "search settings",
+                autoFocus = false,
+                modifier = Modifier
+                    .padding(horizontal = DueNorthLayout.ContentPadding)
+                    .entrance(entrance, 0),
             )
+        },
+    ) {
+        LazyColumn(contentPadding = ListPadding) {
+            when {
+                text.isBlank() -> itemsIndexed(SettingsCategory.entries, key = { _, c -> c.name }) { index, category ->
+                    ListRow(
+                        name = category.label,
+                        icon = category.icon,
+                        status = category.summary(current, access),
+                        onClick = { onOpenCategory(category) },
+                        // animateItem: rows slide back into place when the search is cleared.
+                        modifier = Modifier.animateItem().entrance(entrance, index + 1),
+                    )
+                }
+                hits.isEmpty() -> item(key = "no-match") {
+                    Hint("no settings match “${text.trim()}”", Modifier.animateItem())
+                }
+                else -> itemsIndexed(hits, key = { _, hit -> "${hit.category.name}/${hit.item.key}" }) { index, hit ->
+                    Column(Modifier.animateItem()) {
+                        // Label the category where it changes, like the A–Z headers in all apps.
+                        if (index == 0 || hits[index - 1].category != hit.category) SectionLabel(hit.category.label)
+                        SettingItemRow(hit.item)
+                    }
+                }
+            }
         }
     }
 }
 
-/** settings › category: the actual switches, as words. */
+/** settings › category: the settings themselves, as words. */
 @Composable
 fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modifier) {
     val viewModel = settingsViewModel()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val access by viewModel.access.collectAsStateWithLifecycle()
+    val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
+    val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
-    val rows = rowsFor(category, current, viewModel::update)
+    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus)
+    val entrance = rememberEntrance()
 
-    LazyColumn(modifier, contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-        items(rows, key = { it.label }) { row ->
-            WordSwitchRow(
-                label = row.label,
-                word = row.word,
-                tone = row.tone,
-                onClick = row.onClick,
-                wordColor = row.wordColor,
-            )
+    LazyColumn(
+        modifier,
+        // One-handed: short categories gather at the bottom, within thumb reach.
+        verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
+        contentPadding = ListPadding,
+    ) {
+        itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
+            SettingItemRow(item, Modifier.entrance(entrance, index))
         }
     }
 }
 
-/** One row on a category screen. Plain data; [WordSwitchRow] draws it. */
-private data class SettingRow(
-    val label: String,
-    val word: String,
-    val tone: WordTone,
-    val onClick: (() -> Unit)? = null,
-    val wordColor: Color? = null,
-)
-
-private typealias Update = ((LauncherSettings) -> LauncherSettings) -> Unit
-
-private fun toggle(label: String, value: Boolean, update: Update, flip: (LauncherSettings) -> LauncherSettings) =
-    SettingRow(label, onOff(value), if (value) WordTone.Active else WordTone.Inactive, onClick = { update(flip) })
-
-private fun always(label: String) = SettingRow(label, "always", WordTone.Locked)
-
-private fun info(label: String, value: String) = SettingRow(label, value, WordTone.Inactive)
-
-/** What each category contains. Adding a setting = one line here + one field in LauncherSettings. */
 @Composable
-private fun rowsFor(category: SettingsCategory, s: LauncherSettings, update: Update): List<SettingRow> =
-    when (category) {
-        SettingsCategory.Home -> listOf(
-            toggle("status lines", s.showStatusLines, update) { it.copy(showStatusLines = !it.showStatusLines) },
-            toggle("ghost word", s.showGhostWord, update) { it.copy(showGhostWord = !it.showGhostWord) },
+private fun Hint(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = DueNorthTheme.type.status,
+        color = DueNorthTheme.colors.textSecondary,
+        modifier = modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.ContentPaddingTop),
+    )
+}
+
+/** Draws one [SettingItem] with the matching design-system row. */
+@Composable
+private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val dark = DueNorthTheme.colors.isDark
+    when (item) {
+        is SettingItem.Toggle -> WordSwitchRow(
+            title = item.title,
+            sub = item.sub,
+            word = onOff(item.on),
+            tone = if (item.on) WordTone.Active else WordTone.Inactive,
+            onClick = {
+                haptics.tick(turningOn = !item.on)
+                item.onFlip()
+            },
+            modifier = modifier,
         )
-        SettingsCategory.Look -> listOf(
-            SettingRow("mode", s.themeMode.label, WordTone.Active, onClick = {
-                update { it.copy(themeMode = if (it.themeMode == ThemeMode.Dark) ThemeMode.Light else ThemeMode.Dark) }
-            }),
-            // The word is drawn in the accent it names, so you preview it as you cycle.
-            SettingRow("accent", s.accent.label, WordTone.Active, onClick = {
-                update { it.copy(accent = it.accent.next()) }
-            }, wordColor = DueNorthTheme.colors.accentText),
+        is SettingItem.Access -> WordSwitchRow(
+            title = item.title,
+            sub = item.sub,
+            word = onOff(item.on),
+            tone = if (item.on) WordTone.Active else WordTone.Inactive,
+            onClick = item.onTap,
+            modifier = modifier,
         )
-        SettingsCategory.Privacy -> listOf(
-            always("works offline"),
-            always("no internet permission"),
-            always("no tracking or analytics"),
+        is SettingItem.Locked -> WordSwitchRow(item.title, item.sub, "always", WordTone.Locked, onClick = null, modifier = modifier)
+        is SettingItem.Choice -> ChoiceRow(
+            label = item.title,
+            swatches = item.swatches,
+            words = item.options.map { option ->
+                ChoiceWord(option.label, option.selected, option.accent?.forText(dark)) {
+                    if (!option.selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    option.onPick()
+                }
+            },
+            modifier = modifier,
         )
-        SettingsCategory.Music -> listOf(
-            toggle("now playing on home", s.musicOnHome, update) { it.copy(musicOnHome = !it.musicOnHome) },
-        )
-        SettingsCategory.Accessibility -> listOf(
-            SettingRow("text size", s.textSize.label, WordTone.Active, onClick = {
-                update { it.copy(textSize = it.textSize.next()) }
-            }),
-            toggle("reduce motion", s.reduceMotion, update) { it.copy(reduceMotion = !it.reduceMotion) },
-            toggle("high contrast", s.highContrast, update) { it.copy(highContrast = !it.highContrast) },
-        )
-        SettingsCategory.About -> listOf(
-            info("version", BuildConfig.VERSION_NAME),
-            info("fonts", "outfit · inter"),
-            info("licence", "ofl 1.1"),
-        )
+        is SettingItem.Info -> DetailRow(item.title, item.sub, modifier)
+        is SettingItem.Action -> DetailRow(item.title, item.sub, modifier, onClick = item.onClick)
+        is SettingItem.Expandable -> ExpandableRow(item.title, item.sub, item.lines, modifier)
     }
+}
+
+private fun HapticFeedback.tick(turningOn: Boolean) =
+    performHapticFeedback(if (turningOn) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+
+/**
+ * Wires the [SettingsActions] rows can trigger to Android: system permission
+ * prompts, the notification-access page, and the file picker for backups.
+ *
+ * `rememberLauncherForActivityResult` is how Compose asks another screen (a
+ * permission dialog, the file picker) for an answer and gets a callback.
+ */
+@Composable
+private fun rememberSettingsActions(viewModel: SettingsViewModel): SettingsActions {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+
+    // Re-read access whenever we come back (e.g. from the system's notification-access page).
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshAccess()
+        onPauseOrDispose { }
+    }
+
+    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.refreshAccess()
+        // Denied twice, Android stops showing the dialog: send them to the app's settings page instead.
+        if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR) == false) {
+            openAppDetails(context)
+        }
+    }
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        uri?.let(viewModel::backupTo)
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let(viewModel::restoreFrom)
+    }
+    // The system photo picker: no storage permission, and we only ever see the one photo picked.
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        uri?.let(viewModel::setBackground)
+    }
+
+    return remember(viewModel, activity) {
+        object : SettingsActions {
+            override fun update(transform: (LauncherSettings) -> LauncherSettings) = viewModel.update(transform)
+
+            override fun requestNotificationAccess() {
+                // Only the user can switch this on or off, on the system's own page.
+                startSafely(context, viewModel.notificationAccessIntent())
+            }
+
+            override fun requestCalendarAccess() {
+                if (viewModel.access.value.calendar) {
+                    openAppDetails(context) // turning it off happens in Android settings
+                } else {
+                    calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                }
+            }
+
+            override fun backup() = createBackup.launch("due-north-backup.txt")
+
+            override fun restore() = openBackup.launch(arrayOf("text/plain", "application/octet-stream"))
+
+            override fun chooseBackground() =
+                pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+            override fun clearBackground() = viewModel.clearBackground()
+        }
+    }
+}
+
+private fun openAppDetails(context: Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    startSafely(context, intent)
+}
+
+private fun startSafely(context: Context, intent: Intent) {
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // Some phones lack a settings page; nothing sensible to do.
+    }
+}

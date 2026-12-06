@@ -19,11 +19,27 @@ android {
         // "Latest Android minus two": Android 17 (37), 16 (36), 15 (35).
         minSdk = 35
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 7
+        versionName = "0.4.3"
+    }
+
+    signingConfigs {
+        // One shared debug key, checked in. Without it every CI run makes a new
+        // random key, and Android refuses to install an update signed by a
+        // different key ("app not installed"). Debug keys are public by design
+        // (the password is literally "android"); release builds use a real key.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             // R8 shrinks, optimises and obfuscates. Launchers must start fast,
             // so release builds are always minified.
@@ -82,6 +98,10 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.serialization.core)
+
+    // Frosted glass (real backdrop blur, with a translucent fallback)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
 
     // Storage + async
     implementation(libs.androidx.datastore.preferences)

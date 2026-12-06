@@ -12,3 +12,6 @@ build/
 *.aab
 *.jks
 *.keystore
+# …except the shared debug key, so every debug build (CI or Android Studio)
+# can install over the last one. It only signs debug builds; it's not a secret.
+!app/debug.keystore

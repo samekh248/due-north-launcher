@@ -4,28 +4,31 @@ import androidx.navigation3.runtime.NavKey
 import app.duenorth.launcher.core.designsystem.components.ShellChrome
 
 /**
- * Describes the shell (title, ghost word, arrow) for each destination.
- * A pure function of the route, so the shell can animate between any two.
+ * Describes the shell (title, ghost word, section, arrow) for each
+ * destination. A pure function of the route, so the shell can animate between any two.
+ *
+ * Home has no title: the faint day word behind the rows is enough.
+ * Every other screen names itself with the big lowercase title.
  */
 fun shellChromeFor(route: NavKey, dayWord: String, showGhostWord: Boolean): ShellChrome {
     fun ghost(word: String) = word.takeIf { showGhostWord }
     return when (route) {
         is AllAppsRoute -> ShellChrome(
-            title = "apps", ghostWord = ghost("a–z"), depth = 1, arrowPointsBack = true, arrowLabel = "back to home",
+            title = "apps", arrowPointsBack = true, arrowLabel = "back to home",
         )
         is NowPlayingRoute -> ShellChrome(
-            title = "music", ghostWord = ghost("playing"), depth = 1, arrowPointsBack = true, arrowLabel = "back to home",
+            title = "music", section = "now playing", arrowPointsBack = true, arrowLabel = "back to home",
         )
         is SettingsRoute -> ShellChrome(
-            title = "settings", compactTitle = true, ghostWord = ghost("all"), depth = 1,
+            title = "settings", compactTitle = true, ghostWord = ghost("due north"),
             arrowPointsBack = true, arrowLabel = "back to home",
         )
         is SettingsCategoryRoute -> ShellChrome(
-            title = "settings", compactTitle = true, ghostWord = ghost(route.category.label), depth = 2,
-            arrowPointsBack = true, arrowLabel = "back to settings",
+            title = "settings", compactTitle = true, ghostWord = ghost(route.category.label),
+            section = route.category.label, arrowPointsBack = true, arrowLabel = "back to settings",
         )
         else -> ShellChrome( // HomeRoute
-            title = "due north", ghostWord = ghost(dayWord), depth = 0, arrowPointsBack = false, arrowLabel = "all apps",
+            title = null, ghostWord = ghost(dayWord), arrowPointsBack = false, arrowLabel = "all apps",
         )
     }
 }

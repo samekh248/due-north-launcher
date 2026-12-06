@@ -15,7 +15,8 @@ class Navigator(private val backStack: MutableList<NavKey>) {
     val current: NavKey get() = backStack.last()
 
     fun open(route: NavKey) {
-        if (current != route) backStack.add(route)
+        if (current == route) return
+        backStack.add(route)
     }
 
     /** Returns false at home (nothing to go back to). */
@@ -43,7 +44,7 @@ class Navigator(private val backStack: MutableList<NavKey>) {
     }
 
     private fun replaceAboveHome(route: NavKey) {
-        goHome()
+        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
         backStack.add(route)
     }
 }

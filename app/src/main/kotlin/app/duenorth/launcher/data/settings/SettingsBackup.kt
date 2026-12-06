@@ -1,0 +1,117 @@
+package app.duenorth.launcher.data.settings
+
+import android.content.ContentResolver
+import android.net.Uri
+import app.duenorth.launcher.core.designsystem.AccentColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.io.StringReader
+import java.io.StringWriter
+import java.util.Properties
+
+/**
+ * settings › about › backup layout: saves settings to a small text file the
+ * user picks (Google Drive, Downloads, a USB stick…), and reads one back.
+ *
+ * It uses the Storage Access Framework: the system file picker hands us a
+ * `content://` Uri for just that one file. No storage permission is needed,
+ * and we can't see any other file.
+ */
+class SettingsBackup(private val contentResolver: ContentResolver) {
+
+    suspend fun write(uri: Uri, settings: LauncherSettings): Boolean = withContext(Dispatchers.IO) {
+        try {
+            contentResolver.openOutputStream(uri, "wt")?.use { it.write(SettingsCodec.encode(settings).toByteArray()) } != null
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    /** Null if the file can't be read or isn't a Due North backup. */
+    suspend fun read(uri: Uri): LauncherSettings? = withContext(Dispatchers.IO) {
+        try {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                // A real backup is a few hundred bytes; refuse anything huge.
+                val bytes = stream.readNBytes(MAX_BYTES)
+                SettingsCodec.decode(bytes.decodeToString())
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    private companion object {
+        const val MAX_BYTES = 16 * 1024
+    }
+}
+
+/**
+ * Turns settings into text and back. Pure Kotlin + java.util.Properties
+ * (plain `key=value` lines), so it's unit-tested on the JVM: see SettingsCodecTest.
+ *
+ *   # due north backup
+ *   format=1
+ *   theme_mode=Dark
+ *   accent=Orange
+ *   …
+ */
+object SettingsCodec {
+    private const val FORMAT = "1"
+
+    fun encode(s: LauncherSettings): String {
+        val props = Properties().apply {
+            setProperty("format", FORMAT)
+            setProperty("theme_mode", s.themeMode.name)
+            setProperty("accent", s.accent.name)
+            setProperty("glow_drift", s.glowDrift.toString())
+            setProperty("glass", s.glass.name)
+            setProperty("show_status_lines", s.showStatusLines.toString())
+            setProperty("show_ghost_word", s.showGhostWord.toString())
+            setProperty("show_glow", s.showGlow.toString())
+            setProperty("music_on_home", s.musicOnHome.toString())
+            setProperty("text_size", s.textSize.name)
+            setProperty("reduce_motion", s.reduceMotion.toString())
+            setProperty("hand", s.hand.name)
+            setProperty("high_contrast", s.highContrast.toString())
+        }
+        return StringWriter().also { props.store(it, "due north backup") }.toString()
+    }
+
+    /** Unknown or missing values fall back to defaults; a file without `format` is rejected. */
+    fun decode(text: String): LauncherSettings? {
+        val props = Properties()
+        try {
+            props.load(StringReader(text))
+        } catch (_: IllegalArgumentException) {
+            return null // malformed escape sequences
+        }
+        if (props.getProperty("format") == null) return null
+        val d = LauncherSettings()
+        fun bool(key: String, default: Boolean) = props.getProperty(key)?.toBooleanStrictOrNull() ?: default
+        return LauncherSettings(
+            themeMode = enumOr(props.getProperty("theme_mode"), d.themeMode),
+            accent = enumOr(props.getProperty("accent"), d.accent),
+            glowDrift = bool("glow_drift", d.glowDrift),
+            glass = enumOr(props.getProperty("glass"), d.glass),
+            showStatusLines = bool("show_status_lines", d.showStatusLines),
+            showGhostWord = bool("show_ghost_word", d.showGhostWord),
+            showGlow = bool("show_glow", d.showGlow),
+            musicOnHome = bool("music_on_home", d.musicOnHome),
+            textSize = enumOr(props.getProperty("text_size"), d.textSize),
+            reduceMotion = bool("reduce_motion", d.reduceMotion),
+            hand = enumOr(props.getProperty("hand"), d.hand),
+            highContrast = bool("high_contrast", d.highContrast),
+        )
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
+
+    @Suppress("unused") // documents that every accent round-trips by name
+    private val accents = AccentColor.entries
+}

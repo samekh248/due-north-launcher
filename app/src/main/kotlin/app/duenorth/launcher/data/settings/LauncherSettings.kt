@@ -13,16 +13,51 @@ data class LauncherSettings(
     // look
     val themeMode: ThemeMode = ThemeMode.Dark,
     val accent: AccentColor = AccentColor.Orange,
+    val glowDrift: Boolean = true,
+    val glass: GlassStrength = GlassStrength.Frosted,
+    /** Your own photo behind the glass: a version stamp, 0 = none (see BackgroundImageRepository). */
+    val backgroundImage: Long = 0L,
     // home
     val showStatusLines: Boolean = true,
     val showGhostWord: Boolean = true,
+    val showGlow: Boolean = true,
     // music
     val musicOnHome: Boolean = true,
     // accessibility
     val textSize: TextSize = TextSize.Default,
     val reduceMotion: Boolean = false,
     val highContrast: Boolean = false,
+    /** One-handed layout: which thumb the controls gather toward. */
+    val hand: Hand = Hand.Both,
 )
+
+/**
+ * How see-through the glass well is: the opacity of its tint over the blur.
+ * The spec's 40% is "light"; "frosted" is the default after trying it on a
+ * real phone with a photo behind.
+ */
+enum class GlassStrength(val label: String, val tintAlpha: Float, val fallbackAlpha: Float) {
+    Light("light", 0.40f, 0.72f),
+    Frosted("frosted", 0.62f, 0.82f),
+    Dense("dense", 0.80f, 0.90f),
+}
+
+/**
+ * settings › accessibility › one-handed.
+ *
+ *   Both  — the standard layout: rows from the top, arrow top right.
+ *   Right — rows hug the right edge and sit low; arrow and search at the bottom right.
+ *   Left  — the same, mirrored for the left thumb.
+ */
+enum class Hand(val label: String) {
+    Both("off"),
+    Right("right"),
+    Left("left"),
+    ;
+
+    /** True when rows, the arrow and search fields gather at the bottom. */
+    val oneHanded: Boolean get() = this != Both
+}
 
 enum class ThemeMode(val label: String) {
     Dark("dark"),
@@ -31,10 +66,9 @@ enum class ThemeMode(val label: String) {
 
 /** Multiplier applied to list text (spec: "text size rescales the list"). */
 enum class TextSize(val label: String, val scale: Float) {
-    Small("small", 0.9f),
+    Small("small", 0.88f),
     Default("default", 1f),
-    Large("large", 1.15f),
-    Largest("largest", 1.3f),
+    Large("large", 1.2f),
 }
 
 /** Returns the next value, wrapping around. Used by tap-to-cycle word switches. */

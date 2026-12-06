@@ -4,8 +4,8 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +19,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.DueNorthShell
 import app.duenorth.launcher.core.util.rememberDayWord
+import app.duenorth.launcher.data.background.rememberBackgroundImage
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.allapps.AllAppsScreen
 import app.duenorth.launcher.feature.home.HomeScreen
@@ -38,7 +39,7 @@ import app.duenorth.launcher.navigation.shellChromeFor
  * rendered inside it.
  *
  *   DueNorthApp
- *   └─ DueNorthShell (title · ghost word · arrow · bottom bar; never rebuilt)
+ *   └─ DueNorthShell (title · ghost word · arrow; never rebuilt)
  *      └─ NavDisplay (swaps the content: home / all apps / settings …)
  */
 @Composable
@@ -56,12 +57,15 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
         showGhostWord = settings.showGhostWord,
     )
 
+    // Your own photo behind the glass, if you picked one (settings › look).
+    val backgroundImage = rememberBackgroundImage(appContainer().backgroundImage, settings.backgroundImage)
+
     DueNorthShell(
         chrome = chrome,
+        backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
-        onSearchClick = { navigator.openAllApps(focusSearch = true) },
-        onSettingsClick = navigator::openSettings,
     ) {
+        // Reduce motion: screens only cross-fade.
         val fullMotion = DueNorthTheme.motion.fullMotion
         NavDisplay(
             backStack = backStack,
@@ -70,12 +74,17 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
                 rememberSaveableStateHolderNavEntryDecorator(), // keeps scroll position etc. per screen
                 rememberViewModelStoreNavEntryDecorator(),      // gives each screen its own ViewModels
             ),
-            transitionSpec = { screenTransition(forward = true, fullMotion) },
-            popTransitionSpec = { screenTransition(forward = false, fullMotion) },
-            predictivePopTransitionSpec = { _ -> screenTransition(forward = false, fullMotion) },
+            // Screens rise in from the bottom and sink away (see screenTransition below).
+            transitionSpec = { screenTransition(fullMotion) },
+            popTransitionSpec = { screenTransition(fullMotion) },
+            predictivePopTransitionSpec = { _ -> screenTransition(fullMotion) },
             entryProvider = entryProvider {
                 entry<HomeRoute> {
-                    HomeScreen(settings = settings, onOpenNowPlaying = { navigator.open(NowPlayingRoute) })
+                    HomeScreen(
+                        settings = settings,
+                        onOpenNowPlaying = { navigator.open(NowPlayingRoute) },
+                        onOpenSettings = navigator::openSettings,
+                    )
                 }
                 entry<AllAppsRoute> { route ->
                     AllAppsScreen(focusSearch = route.focusSearch)
@@ -95,15 +104,27 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int) {
 }
 
 /**
- * Content slides a little and fades (forward → from the right, back → from
- * the left). With reduce motion: a plain cross-fade.
+ * Every built-in screen comes up from the bottom and goes away downward,
+ * so it appears and disappears where your thumb comes from:
+ *
+ *   opening  ▲  new screen slides up 1/14 of the height and fades in
+ *   closing  ▼  old screen sinks down and fades out, quicker
+ *
+ * Its rows then finish rising in one by one (see Entrance.kt).
+ * The same spec runs for back and for the predictive back gesture, where
+ * your finger drives it. With reduce motion it is a plain cross-fade.
  */
-private fun screenTransition(forward: Boolean, fullMotion: Boolean): ContentTransform {
+private fun screenTransition(fullMotion: Boolean): ContentTransform {
     if (!fullMotion) {
-        return fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
+        return fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
     }
-    val slide = tween<androidx.compose.ui.unit.IntOffset>(DueNorthMotion.SCREEN_CHANGE_MS, easing = DueNorthMotion.EaseOutExpo)
-    val direction = if (forward) 1 else -1
-    return (slideInHorizontally(slide) { width -> direction * width / 5 } + fadeIn(tween(300))) togetherWith
-        (slideOutHorizontally(slide) { width -> -direction * width / 5 } + fadeOut(tween(150)))
+    val enter = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) +
+        slideInVertically(tween(DueNorthMotion.SCREEN_ENTER_MS, easing = DueNorthMotion.EaseOutExpo)) { height ->
+            (height * DueNorthMotion.SCREEN_SLIDE_FRACTION).toInt() // starts below (positive y is down)
+        }
+    val exit = fadeOut(tween(DueNorthMotion.SCREEN_EXIT_MS)) +
+        slideOutVertically(tween(DueNorthMotion.SCREEN_EXIT_MS)) { height ->
+            (height * DueNorthMotion.SCREEN_SLIDE_FRACTION).toInt() // sinks down
+        }
+    return enter togetherWith exit
 }

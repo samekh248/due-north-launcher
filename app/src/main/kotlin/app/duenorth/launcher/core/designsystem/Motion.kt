@@ -12,25 +12,53 @@ object DueNorthMotion {
     const val ARROW_ROTATE_MS = 450
     const val ROW_PRESS_MS = 150
     const val PARALLAX_MS = 550
-    const val SCREEN_CHANGE_MS = 450
-    const val CROSSFADE_MS = 220
+    const val CROSSFADE_MS = 160
+    const val FADE_OUT_MS = 110
+    const val THEME_CHANGE_MS = 400
     const val GLOW_DRIFT_MS = 20_000
+
+    /**
+     * Rows rise up into place when a screen opens. Quicker than the mockup's
+     * 450 ms after trying it on the phone: navigation should feel instant.
+     */
+    const val ROW_RISE_MS = 260
+    /** Delay between one row and the next, so a list "pours" up into place. */
+    const val ROW_STAGGER_MS = 16
+    /** Rows after this index don't wait any longer (keeps long lists snappy). */
+    const val ROW_STAGGER_MAX_INDEX = 9
+    val RiseDistance = 28.dp
+
+    /**
+     * Screens slide up from below as they open, and sink down as they close,
+     * so they come and go from where your thumb is. The distance is a
+     * fraction of the screen's height (1/14 ≈ 60dp on a phone).
+     */
+    const val SCREEN_ENTER_MS = 240
+    const val SCREEN_EXIT_MS = 140
+    const val SCREEN_SLIDE_FRACTION = 1f / 14f
+
+    /**
+     * How far the accent glow slides at full tilt (tilt parallax). The violet
+     * glow slides half as far the OTHER way, so the two visibly part and
+     * cross: that relative motion is what reads as depth through the blur.
+     */
+    val TiltShift = 44.dp
 
     /** Opacity of a pressed row. */
     const val PRESSED_ALPHA = 0.55f
 
-    /** Title slides left this much per level of depth (home 0, settings 1, category 2). */
+    /** Title slides left this much per section (spec: −60dp per section, 550 ms). */
     val ParallaxStep = 60.dp
 }
 
 /**
- * What motion is allowed right now. Derived from the in-app setting AND the
+ * What motion is allowed right now. Derived from the in-app settings AND the
  * system ("Remove animations" in Android accessibility, and battery saver).
  */
 @Immutable
 data class MotionPolicy(
-    /** Slides, parallax and rotations. Off → cross-fades only. */
+    /** Slides, parallax, rotations and staggered rows. Off → cross-fades only. */
     val fullMotion: Boolean,
-    /** Continuous background drift. Also off in battery saver. */
+    /** Continuous background drift. Also off in battery saver or with glow drift off. */
     val ambientMotion: Boolean,
 )

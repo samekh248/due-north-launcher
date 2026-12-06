@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.ThemeMode
 
@@ -45,6 +46,7 @@ private val LocalColors = staticCompositionLocalOf { dueNorthColors(true, Accent
 private val LocalTypography = staticCompositionLocalOf { DueNorthTypography() }
 private val LocalMotion = staticCompositionLocalOf { MotionPolicy(fullMotion = true, ambientMotion = true) }
 private val LocalTextScale = staticCompositionLocalOf { 1f }
+private val LocalHand = staticCompositionLocalOf { Hand.Both }
 
 object DueNorthTheme {
     val colors: DueNorthColors
@@ -56,12 +58,22 @@ object DueNorthTheme {
     /** Multiplier for list text, from settings › accessibility › text size. */
     val textScale: Float
         @Composable @ReadOnlyComposable get() = LocalTextScale.current
+    /** settings › accessibility › one-handed: where rows, the arrow and search sit. */
+    val hand: Hand
+        @Composable @ReadOnlyComposable get() = LocalHand.current
 }
 
 @Composable
 fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     val dark = settings.themeMode == ThemeMode.Dark
-    val target = dueNorthColors(dark, settings.accent, settings.highContrast)
+    val target = dueNorthColors(
+        dark = dark,
+        accent = settings.accent,
+        highContrast = settings.highContrast,
+        glow = settings.showGlow,
+        glassAlpha = settings.glass.tintAlpha,
+        glassFallbackAlpha = settings.glass.fallbackAlpha,
+    )
     // Switching mode or accent in settings cross-fades every colour (spec: "applies live").
     val colors = animateColors(target)
 
@@ -69,7 +81,7 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     val powerSave = rememberPowerSaveMode()
     val motion = MotionPolicy(
         fullMotion = !settings.reduceMotion && !systemAnimationsOff,
-        ambientMotion = !settings.reduceMotion && !systemAnimationsOff && !powerSave,
+        ambientMotion = !settings.reduceMotion && !systemAnimationsOff && !powerSave && settings.glowDrift,
     )
 
     SystemBarIcons(dark = dark)
@@ -84,7 +96,10 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = materialScheme) {
         CompositionLocalProvider(
             LocalColors provides colors,
-            LocalTypography provides DueNorthTypography(),
+            LocalTypography provides remember(dark, settings.hand) {
+                dueNorthTypography(heavier = !dark, alignRight = settings.hand == Hand.Right)
+            },
+            LocalHand provides settings.hand,
             LocalMotion provides motion,
             LocalTextScale provides settings.textSize.scale,
             LocalIndication provides PressFade, // replaces Material's ripple everywhere
@@ -97,7 +112,7 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
 @Composable
 private fun animateColors(target: DueNorthColors): DueNorthColors {
     @Composable
-    fun animate(color: Color) = animateColorAsState(color, tween(400), label = "theme").value
+    fun animate(color: Color) = animateColorAsState(color, tween(DueNorthMotion.THEME_CHANGE_MS), label = "theme").value
     return target.copy(
         background = animate(target.background),
         text = animate(target.text),
@@ -105,6 +120,8 @@ private fun animateColors(target: DueNorthColors): DueNorthColors {
         accent = animate(target.accent),
         accentText = animate(target.accentText),
         wellFill = animate(target.wellFill),
+        wellFallback = animate(target.wellFallback),
+        wellHighlight = animate(target.wellHighlight),
         wellLip = animate(target.wellLip),
         glowAccent = animate(target.glowAccent),
         glowViolet = animate(target.glowViolet),

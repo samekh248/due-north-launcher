@@ -1,9 +1,19 @@
 package app.duenorth.launcher.core.designsystem.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,16 +24,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 
 /**
- * The basic list row used on home, all apps and settings:
+ * The basic list row used on home, all apps and the settings list:
  *
- *   ♪  music                     ← optional line icon + 27sp name
+ *   ♪  music                     ← optional line icon + name (27sp, or 22sp when [compact])
  *      northern lights · paused  ← optional status line, in the accent colour
  *
+ * When the status changes, the new words slide up into place and the old
+ * ones slide away (a cross-fade with reduce motion). When it appears or goes
+ * away, the row grows or shrinks smoothly instead of jumping.
+ *
  * Press feedback (fade to 55%) comes from the theme's PressFade indication.
+ * The parent list supplies the 24dp side padding; the row adds 4dp.
  */
 @Composable
 fun ListRow(
@@ -33,38 +49,63 @@ fun ListRow(
     icon: ImageVector? = null,
     status: String? = null,
     onClickLabel: String? = null,
+    compact: Boolean = false,
 ) {
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
+    val fullMotion = DueNorthTheme.motion.fullMotion
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (compact) DueNorthLayout.CompactRowMinHeight else DueNorthLayout.RowMinHeight)
             .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 8.dp),
+            .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
     ) {
         if (icon != null) {
             // Decorative: the name already says what it is, so TalkBack skips the icon.
             LineIcon(icon, contentDescription = null)
         }
         Column {
-            Text(name, style = type.itemName, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (status != null) {
-                Text(status, style = type.status, color = colors.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = name,
+                style = if (compact) type.itemNameSmall else type.itemName,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            AnimatedContent(
+                targetState = status,
+                transitionSpec = {
+                    if (fullMotion) {
+                        (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { it / 2 }) togetherWith
+                            (fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) + slideOutVertically(tween(DueNorthMotion.FADE_OUT_MS)) { -it / 2 }) using
+                            SizeTransform(clip = true)
+                    } else {
+                        fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) using
+                            SizeTransform(clip = true) { _, _ -> snap() }
+                    }
+                },
+                label = "status",
+            ) { text ->
+                if (text == null) {
+                    Spacer(Modifier)
+                } else {
+                    Text(text, style = type.status, color = colors.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
 }
 
-/** Small-caps heading, e.g. the letters in the A–Z list. */
+/** Small-caps heading, e.g. the letters in the A–Z list, or "MODE" in settings › look. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text.uppercase(),
         style = DueNorthTheme.type.label,
         color = DueNorthTheme.colors.textSecondary,
-        modifier = modifier.padding(start = 22.dp, top = 18.dp, bottom = 4.dp),
+        modifier = modifier.padding(start = DueNorthLayout.RowInset, top = DueNorthLayout.LabelTop, bottom = DueNorthLayout.LabelBottom),
     )
 }

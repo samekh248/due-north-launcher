@@ -1,5 +1,6 @@
 package app.duenorth.launcher.core.designsystem.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,28 +9,50 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.rememberTilt
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
- * Two soft coloured glows (accent + violet) behind the glass, slowly drifting
- * on a 20 s loop (spec "Background glows" + "Motion").
+ * Everything behind the glass, back to front:
+ *
+ *   1. your photo, if you picked one (settings › look › background image)
+ *   2. two soft coloured glows (accent + violet), slowly drifting on a 20 s
+ *      loop (spec "Background glows" + "Motion")
+ *
+ * Tilt parallax moves the layers by different amounts: the photo a little,
+ * the accent glow more, the violet glow the opposite way. Things at
+ * different "depths" sliding past each other is what makes it read as 3D,
+ * even through the blur.
  *
  * Performance note: each glow is a radial gradient that fades to transparent,
- * which *looks* like a heavily blurred circle but costs nothing to draw: no
- * real blur pass, so it's cheap even while animating. Drift stops entirely
- * with reduce motion or battery saver.
+ * which *looks* like a heavily blurred circle but costs nothing to draw. All
+ * animated values are read inside the Canvas draw block, so motion only
+ * re-draws; it never re-composes. Drift and tilt stop with reduce motion,
+ * battery saver, or settings › look › glow drift off.
+ *
+ * The shell marks this layer as the Haze "source": it's what the frosted
+ * glass well blurs. (The text on the glass is never blurred.)
  */
 @Composable
-fun GlowBackdrop(modifier: Modifier = Modifier) {
+fun GlowBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier) {
     val colors = DueNorthTheme.colors
-    val drift: State<Float> = if (DueNorthTheme.motion.ambientMotion) {
+    val ambient = DueNorthTheme.motion.ambientMotion
+    val drift: State<Float> = if (ambient) {
         rememberInfiniteTransition(label = "glowDrift").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
@@ -43,19 +66,71 @@ fun GlowBackdrop(modifier: Modifier = Modifier) {
         remember { StaticHalf }
     }
 
+    // Tilt parallax shares the ambient-motion switch with drift. Runs if there's anything to move.
+    val tilt = rememberTilt(enabled = ambient && (image != null || colors.glowAccent.alpha > 0f))
+
+    // A newly picked photo fades in over the glows instead of popping.
+    val imageAlpha = remember { Animatable(0f) }
+    LaunchedEffect(image) {
+        if (image != null) {
+            imageAlpha.snapTo(0f)
+            imageAlpha.animateTo(1f, tween(DueNorthMotion.THEME_CHANGE_MS))
+        }
+    }
+
     Canvas(modifier) {
         val t = drift.value // read inside the draw block → only redraws, never recomposes
-        val radius = size.minDimension * 0.85f
-        drawGlow(colors.glowAccent, Offset(size.width * (0.85f - 0.25f * t), size.height * (0.18f + 0.10f * t)), radius)
-        drawGlow(colors.glowViolet, Offset(size.width * (0.10f + 0.30f * t), size.height * (0.70f - 0.12f * t)), radius)
+        val shift = Offset(tilt.value.x, tilt.value.y) * DueNorthMotion.TiltShift.toPx()
+
+        if (image != null) drawCover(image, offset = shift * PHOTO_DEPTH, alpha = imageAlpha.value)
+
+        // Over a photo the glows are a tint, not the main event.
+        val glowStrength = if (image != null) GLOW_OVER_PHOTO else 1f
+        // Sizes and positions follow the mockup: a 340dp accent circle blurred 90 (top-right)
+        // and a 300dp violet circle blurred 100 (bottom-left). Radius ≈ circle radius + blur.
+        drawGlow(
+            colors.glowAccent.copy(alpha = colors.glowAccent.alpha * glowStrength),
+            Offset(size.width * (0.83f - 0.09f * t), size.height * (0.32f + 0.03f * t)) + shift,
+            GlowAccentRadius.toPx(),
+        )
+        drawGlow(
+            colors.glowViolet.copy(alpha = colors.glowViolet.alpha * glowStrength),
+            Offset(size.width * (0.10f + 0.06f * t), size.height * (0.73f - 0.03f * t)) - shift * 0.5f,
+            GlowVioletRadius.toPx(),
+        )
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(color: Color, center: Offset, radius: Float) {
+/**
+ * Draws [image] scaled to cover the whole area (like CSS `background-size:
+ * cover`), plus enough extra that sliding it by the full tilt never shows an edge.
+ */
+private fun DrawScope.drawCover(image: ImageBitmap, offset: Offset, alpha: Float) {
+    val margin = DueNorthMotion.TiltShift.toPx() * PHOTO_DEPTH * 2f
+    val scale = max((size.width + margin) / image.width, (size.height + margin) / image.height)
+    val w = image.width * scale
+    val h = image.height * scale
+    drawImage(
+        image = image,
+        srcOffset = IntOffset.Zero,
+        srcSize = IntSize(image.width, image.height),
+        dstOffset = IntOffset(((size.width - w) / 2f + offset.x).roundToInt(), ((size.height - h) / 2f + offset.y).roundToInt()),
+        dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+        alpha = alpha,
+    )
+}
+
+private fun DrawScope.drawGlow(color: Color, center: Offset, radius: Float) {
     if (color.alpha == 0f) return
     drawCircle(
         brush = Brush.radialGradient(
-            colorStops = arrayOf(0f to color, 0.45f to color.copy(alpha = color.alpha * 0.45f), 1f to Color.Transparent),
+            // A firm core, so the glow reads as a shape you can see move.
+            colorStops = arrayOf(
+                0f to color,
+                0.35f to color,
+                0.65f to color.copy(alpha = color.alpha * 0.4f),
+                1f to Color.Transparent,
+            ),
             center = center,
             radius = radius,
         ),
@@ -63,6 +138,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(color: Col
         center = center,
     )
 }
+
+private val GlowAccentRadius = 260.dp
+private val GlowVioletRadius = 250.dp
+
+/** The photo is the farthest layer: it moves 60% as much as the accent glow. */
+private const val PHOTO_DEPTH = 0.6f
+
+/** Glow opacity over a photo, relative to normal. */
+private const val GLOW_OVER_PHOTO = 0.5f
 
 private object StaticHalf : State<Float> {
     override val value: Float = 0.5f

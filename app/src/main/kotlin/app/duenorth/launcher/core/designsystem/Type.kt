@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.R
@@ -23,46 +24,110 @@ import app.duenorth.launcher.R
 val Outfit = FontFamily(
     Font(R.font.outfit, FontWeight.Light),
     Font(R.font.outfit, FontWeight.Normal),
+    Font(R.font.outfit, FontWeight.Medium),
     Font(R.font.outfit, FontWeight.SemiBold),
+    Font(R.font.outfit, FontWeight.Bold),
+    Font(R.font.outfit, FontWeight.ExtraBold),
 )
 
 /** UI face: status lines and small labels. */
 val Inter = FontFamily(
     Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
     Font(R.font.inter, FontWeight.SemiBold),
+    Font(R.font.inter, FontWeight.Bold),
+    Font(R.font.inter, FontWeight.ExtraBold),
 )
 
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
 @Immutable
 data class DueNorthTypography(
-    /** "due north": 88 Light, tight tracking. */
+    /** "due north": 88 Light, tracking −3 (mockup). */
     val title: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 88.sp,
-        letterSpacing = (-0.045).em, lineHeight = 92.sp,
+        letterSpacing = (-3).sp, lineHeight = 88.sp,
     ),
-    /** "settings": same face, 72. */
-    val titleSmall: TextStyle = title.copy(fontSize = 72.sp, lineHeight = 76.sp),
-    /** Faint day word behind the title: 120 SemiBold. */
+    /** "settings": same face, 72, tracking −2.5. */
+    val titleSmall: TextStyle = title.copy(fontSize = 72.sp, lineHeight = 72.sp, letterSpacing = (-2.5).sp),
+    /** Faint day word behind the title: 120 SemiBold, tracking −5. */
     val ghost: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 120.sp,
-        letterSpacing = (-0.04).em, lineHeight = 120.sp,
+        letterSpacing = (-5).sp, lineHeight = 120.sp,
     ),
-    /** List row names: 27 Light. */
+    /** Section under the title ("apps", "look"): 30 Light, secondary colour. */
+    val section: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 34.sp,
+    ),
+    /** List row names on home and the settings list: 27 Light. */
     val itemName: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 27.sp,
-        letterSpacing = (-0.01).em, lineHeight = 32.sp,
+        letterSpacing = (-0.01).em, lineHeight = 31.sp,
     ),
-    /** Accent status lines under names: Inter 13. */
+    /** Denser rows (all apps) and setting titles: 22 Light. */
+    val itemNameSmall: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 22.sp, lineHeight = 26.sp,
+    ),
+    /** Accent status lines under names, and setting descriptions: Inter 13. */
     val status: TextStyle = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp,
     ),
-    /** Small caps labels (e.g. A–Z letters): Inter 11 SemiBold, tracking 2. */
+    /** Small caps labels (A–Z letters, "MODE"): Inter 11 SemiBold, tracking 2. */
     val label: TextStyle = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
         letterSpacing = 2.sp, lineHeight = 16.sp,
     ),
-    /** Word switches ("on", "off", "always") in settings. */
+    /** Word switches ("on", "off", "always") in settings: 20 Regular. */
     val switchWord: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 26.sp,
     ),
+    /** Pick-one words ("dark  light", "small  default  large"): 28 Light. */
+    val choiceWord: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 34.sp,
+    ),
+    /** Song title on now playing: 30 Light. */
+    val nowPlayingTitle: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 33.sp,
+    ),
 )
+
+/**
+ * The typography for the current settings.
+ *
+ * - [heavier]: the light theme draws dark text on a bright, busy glass, where
+ *   hairline weights wash out. Every style goes two weight steps up
+ *   (Light → Medium, Normal → SemiBold, SemiBold → ExtraBold).
+ * - [alignRight]: one-handed, right hand. Multi-line text (setting
+ *   descriptions, long song titles) lines up on the right edge too.
+ *   (Rows and columns are mirrored separately, in DueNorthShell.)
+ */
+fun dueNorthTypography(heavier: Boolean, alignRight: Boolean): DueNorthTypography {
+    val base = DueNorthTypography()
+    if (!heavier && !alignRight) return base
+    fun TextStyle.adjust(): TextStyle = copy(
+        fontWeight = if (heavier) fontWeight?.heavier(LIGHT_THEME_WEIGHT_STEPS) else fontWeight,
+        textAlign = if (alignRight) TextAlign.Right else textAlign,
+    )
+    return DueNorthTypography(
+        title = base.title.adjust(),
+        titleSmall = base.titleSmall.adjust(),
+        ghost = base.ghost.adjust(),
+        section = base.section.adjust(),
+        itemName = base.itemName.adjust(),
+        itemNameSmall = base.itemNameSmall.adjust(),
+        status = base.status.adjust(),
+        label = base.label.adjust(),
+        switchWord = base.switchWord.adjust(),
+        choiceWord = base.choiceWord.adjust(),
+        nowPlayingTitle = base.nowPlayingTitle.adjust(),
+    )
+}
+
+/** How many 100-unit weight steps the light theme adds. Tuned on a Pixel 11 Pro. */
+private const val LIGHT_THEME_WEIGHT_STEPS = 2
+
+/**
+ * [steps] × 100 heavier, capped at 900 (Black). Both bundled fonts are
+ * variable, so every weight in between really exists.
+ */
+private fun FontWeight.heavier(steps: Int): FontWeight =
+    FontWeight((weight + steps * 100).coerceAtMost(900))

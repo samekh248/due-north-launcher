@@ -1,5 +1,7 @@
 package app.duenorth.launcher.feature.allapps
 
+import android.graphics.Rect
+import android.os.Bundle
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
@@ -49,5 +51,6 @@ class AllAppsViewModel(private val appsRepository: AppsRepository) : ViewModel()
             .flowOn(Dispatchers.Default) // sorting/grouping off the main thread
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllAppsUiState())
 
-    fun launch(app: LaunchableApp): Boolean = appsRepository.launch(app)
+    fun launch(app: LaunchableApp, sourceBounds: Rect? = null, options: Bundle? = null): Boolean =
+        appsRepository.launch(app, sourceBounds, options)
 }

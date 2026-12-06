@@ -1,31 +1,32 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import app.duenorth.launcher.data.settings.Hand
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,23 +34,30 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.core.designsystem.DueNorthColors
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
-import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 /**
  * What the shell shows for the current screen. Each destination describes
@@ -57,13 +65,16 @@ import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
  */
 @Immutable
 data class ShellChrome(
-    val title: String,
+    /** The big lowercase title. null shows none (home: the ghost day word is enough). */
+    val title: String?,
     /** Settings uses the 72sp title; home uses 88sp. */
     val compactTitle: Boolean = false,
     /** The faint giant word behind the title. null hides it. */
     val ghostWord: String? = null,
-    /** 0 = home, 1 = one level in, 2 = two levels in. Drives the title parallax. */
-    val depth: Int = 0,
+    /** The 30sp secondary word under the title ("apps", "look"). null hides it. */
+    val section: String? = null,
+    /** How many 60dp steps the title has slid left (panorama parallax). */
+    val parallax: Int = 0,
     /** Arrow points right (→ all apps) or left (← back). */
     val arrowPointsBack: Boolean = false,
     val arrowLabel: String,
@@ -73,60 +84,131 @@ data class ShellChrome(
  * The shell is every screen's frame (spec "Layers"):
  *
  *   ┌──────────────────────────────┐  ← raised screen (bevel on edges)
- *   │ ░ well: frosted, edge to edge│
+ *   │ ░ well: frosted, edge to edge│  ← real blur of the glows (or your photo) behind it
  *   │ title          (ghost word)  │
- *   │                         (→)  │  ← circled arrow
- *   │ [ screen content ]           │  ← NavDisplay renders here
- *   └───────╲______________╱───────┘  ← only the bottom edge slopes
- *        ⌕                  ⚙         ← flat bottom buttons
+ *   │ section                 (→)  │  ← circled arrow
+ *   │ [ screen content ]           │  ← NavDisplay renders here, down to
+ *   │                              │     the gesture bar (no bottom bar)
+ *   └──────────────────────────────┘
  *
- * It stays put while screens change inside it, so the title, ghost word and
- * arrow can animate between states instead of being torn down and rebuilt.
+ * It stays put while screens change inside it, so the title, ghost word,
+ * section and arrow animate between states instead of being rebuilt.
  */
 @Composable
 fun DueNorthShell(
     chrome: ShellChrome,
+    backgroundImage: ImageBitmap?,
     onArrowClick: () -> Unit,
-    onSearchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val colors = DueNorthTheme.colors
+    val hand = DueNorthTheme.hand
+    // Connects the glows (source) with the glass (effect) that blurs them.
+    val hazeState = rememberHazeState()
+
+    // Right-handed mode mirrors the layout by switching to right-to-left
+    // layout direction: every Row, padding(start) and Alignment.Start flips,
+    // so rows hug the right edge without a single screen knowing about it.
+    // (The English text itself still reads left to right.)
+    val ambient = LocalLayoutDirection.current
+    val direction = when {
+        hand != Hand.Right -> ambient
+        ambient == LayoutDirection.Ltr -> LayoutDirection.Rtl
+        else -> LayoutDirection.Ltr
+    }
+
+    // One-handed: keep the bottom strip free for the arrow, plus a gap above it,
+    // so the last row never crowds it.
+    val arrowZone = if (hand.oneHanded) {
+        DueNorthLayout.ArrowBottom + DueNorthLayout.ArrowCircle + DueNorthLayout.ArrowGap
+    } else {
+        0.dp
+    }
 
     Box(modifier.fillMaxSize().background(colors.background)) {
-        GlowBackdrop(Modifier.fillMaxSize())
+        GlowBackdrop(backgroundImage, Modifier.fillMaxSize().hazeSource(hazeState))
 
-        Column(Modifier.fillMaxSize().screenBevel(colors)) {
-            Well(Modifier.weight(1f).fillMaxWidth()) {
-                chrome.ghostWord?.let { GhostWord(it, chrome.depth) }
-
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                    ShellTitle(chrome)
-                    Box(Modifier.fillMaxWidth().padding(end = 14.dp), contentAlignment = Alignment.CenterEnd) {
-                        CircledArrowButton(
-                            pointsBack = chrome.arrowPointsBack,
-                            contentDescription = chrome.arrowLabel,
-                            onClick = onArrowClick,
+        // The frosted well covers the whole screen, edge to edge.
+        GlassWell(hazeState, Modifier.matchParentSize())
+        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            chrome.ghostWord?.let { GhostWord(it, chrome.parallax) }
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                ShellTitle(chrome)
+                SectionWord(chrome.section)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = DueNorthLayout.ContentTop)
+                        // Bottom padding = the larger of (gesture bar + arrow strip) and the
+                        // keyboard, so a search field at the bottom rides up with the keyboard.
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars
+                                .add(WindowInsets(bottom = arrowZone))
+                                .union(WindowInsets.ime),
                         )
-                    }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        ScaledText(content)
-                    }
+                        .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
+                ) {
+                    ScaledText(content)
                 }
+                CircledArrowButton(
+                    pointsBack = chrome.arrowPointsBack,
+                    contentDescription = chrome.arrowLabel,
+                    onClick = onArrowClick,
+                    modifier = Modifier.arrowPosition(hand, WindowInsets.navigationBars),
+                )
             }
-            BottomBar(onSearchClick = onSearchClick, onSettingsClick = onSettingsClick)
         }
+
+        // The "raised screen": highlight on the top-left edges, shadow on the bottom-right.
+        Box(Modifier.matchParentSize().screenBevel(colors))
     }
 }
 
-/** The big lowercase title. Slides left 60dp per level of depth (parallax) and cross-fades its text. */
+/**
+ * Where the circled arrow sits. "Absolute" alignment and offsets ignore the
+ * mirrored layout direction, so "right" always means the screen's right.
+ *
+ *   off   → top right, beside the section word (mockup)
+ *   right → bottom right, under your right thumb
+ *   left  → bottom left, under your left thumb
+ */
+private fun Modifier.arrowPosition(hand: Hand, navigationBars: WindowInsets): Modifier {
+    // The 60dp tap target is centred on the 50dp circle.
+    val side = DueNorthLayout.ArrowEnd - tapSlack()
+    return when (hand) {
+        Hand.Both -> this
+            .fillMaxSize()
+            .wrapContentSize(AbsoluteAlignment.TopRight)
+            .absoluteOffset(x = -side, y = DueNorthLayout.ArrowTop - tapSlack())
+        Hand.Right -> this
+            .bottomArrowInsets(navigationBars)
+            .wrapContentSize(AbsoluteAlignment.BottomRight)
+            .absoluteOffset(x = -side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
+        Hand.Left -> this
+            .bottomArrowInsets(navigationBars)
+            .wrapContentSize(AbsoluteAlignment.BottomLeft)
+            .absoluteOffset(x = side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
+    }
+}
+
+/** Fills the shell and stops above the gesture bar, so the arrow can align to its bottom. */
+private fun Modifier.bottomArrowInsets(navigationBars: WindowInsets): Modifier =
+    fillMaxSize().windowInsetsPadding(navigationBars)
+
+/** Half the difference between the tap target and the visible circle. */
+private fun tapSlack(): Dp = (DueNorthLayout.TapTarget - DueNorthLayout.ArrowCircle) / 2
+
+/**
+ * The big lowercase title. Slides left 60dp per section (panorama parallax,
+ * 550 ms) and cross-fades when its text changes ("apps" ↔ "settings").
+ */
 @Composable
 private fun ShellTitle(chrome: ShellChrome) {
     val type = DueNorthTheme.type
     val fullMotion = DueNorthTheme.motion.fullMotion
     val offsetX by animateDpAsState(
-        targetValue = -DueNorthMotion.ParallaxStep * chrome.depth,
+        targetValue = -DueNorthMotion.ParallaxStep * chrome.parallax,
         animationSpec = if (fullMotion) tween(DueNorthMotion.PARALLAX_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
         label = "titleParallax",
     )
@@ -134,8 +216,12 @@ private fun ShellTitle(chrome: ShellChrome) {
         targetState = chrome.title to chrome.compactTitle,
         transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) },
         label = "title",
-        modifier = Modifier.offset(x = offsetX),
+        modifier = Modifier
+            .padding(start = DueNorthLayout.TitleStart, top = DueNorthLayout.TitleTop)
+            // graphicsLayer moves it at draw time: no re-layout on every animation frame.
+            .graphicsLayer { translationX = offsetX.toPx() },
     ) { (title, compact) ->
+        if (title == null) return@AnimatedContent
         Text(
             text = title,
             style = if (compact) type.titleSmall else type.title,
@@ -145,19 +231,41 @@ private fun ShellTitle(chrome: ShellChrome) {
             overflow = TextOverflow.Visible, // Metro-style: a long title may run off the edge
             modifier = Modifier
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .padding(start = 22.dp, top = 8.dp)
                 .semantics { heading() },
         )
     }
 }
 
+/** The 30sp secondary word under the title. Rises in and sinks away as it changes. */
+@Composable
+private fun SectionWord(section: String?) {
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    AnimatedContent(
+        targetState = section,
+        transitionSpec = {
+            if (fullMotion) {
+                (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { it / 2 }) togetherWith
+                    (fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) + slideOutVertically(tween(DueNorthMotion.FADE_OUT_MS)) { it / 3 })
+            } else {
+                fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
+            }
+        },
+        label = "section",
+        modifier = Modifier.padding(start = DueNorthLayout.SectionStart, top = DueNorthLayout.SectionTop),
+    ) { word ->
+        if (word != null) {
+            Text(word, style = DueNorthTheme.type.section, color = DueNorthTheme.colors.textSecondary, maxLines = 1)
+        }
+    }
+}
+
 /** The faint giant word (day of week, or settings section) behind the title. */
 @Composable
-private fun GhostWord(word: String, depth: Int) {
+private fun GhostWord(word: String, parallax: Int) {
     val fullMotion = DueNorthTheme.motion.fullMotion
     // Moves at half the title's speed: the difference reads as depth.
     val offsetX by animateDpAsState(
-        targetValue = -(DueNorthMotion.ParallaxStep / 2) * depth,
+        targetValue = -(DueNorthMotion.ParallaxStep / 2) * parallax,
         animationSpec = if (fullMotion) tween(DueNorthMotion.PARALLAX_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
         label = "ghostParallax",
     )
@@ -166,9 +274,9 @@ private fun GhostWord(word: String, depth: Int) {
         transitionSpec = { fadeIn(tween(DueNorthMotion.PARALLAX_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) },
         label = "ghostWord",
         modifier = Modifier
-            .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .offset(x = offsetX, y = 70.dp),
+            .padding(start = DueNorthLayout.GhostStart, top = DueNorthLayout.GhostTop)
+            .graphicsLayer { translationX = offsetX.toPx() },
     ) { text ->
         Text(
             text = text,
@@ -177,65 +285,40 @@ private fun GhostWord(word: String, depth: Int) {
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
-            modifier = Modifier.wrapContentWidth(align = Alignment.End, unbounded = true).padding(start = 120.dp),
+            modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
         )
     }
 }
 
 /**
- * The frosted, edge-to-edge well. Flat top (it starts above the status bar,
- * so there's no top transition), soft sloped bottom edge with a 1px lip.
- *
- * TODO(step 3): true backdrop blur (blur 26). Over the already-soft glows a
- * translucent fill reads almost the same, so the skeleton skips the cost.
+ * Fades content out near its top and bottom edges, so rows dissolve as they
+ * scroll under the title or off the glass instead of being sliced off.
+ * Draws the content into its own layer, then multiplies it by a gradient mask.
  */
-@Composable
-private fun Well(modifier: Modifier, content: @Composable () -> Unit) {
-    val colors = DueNorthTheme.colors
-    val shape = RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)
-    Box(
-        modifier
-            .clip(shape)
-            .background(colors.wellFill)
-            // Bottom-edge highlight: light catching the slope (spec: inset 0 -10 16 -12).
-            .innerShadow(shape, Shadow(radius = 14.dp, color = colors.wellLip, offset = DpOffset(0.dp, (-8).dp)))
-            // The 1px lip: a border that is only visible near the bottom.
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(0.85f to Color.Transparent, 1f to colors.wellLip),
-                shape = shape,
-            ),
-    ) { content() }
-}
+private fun Modifier.fadingEdges(top: Dp, bottom: Dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val h = size.height
+            if (h <= 0f) return@drawWithContent
+            val topStop = (top.toPx() / h).coerceIn(0f, 0.5f)
+            val bottomStop = 1f - (bottom.toPx() / h).coerceIn(0f, 0.5f)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    topStop to Color.Black,
+                    bottomStop to Color.Black,
+                    1f to Color.Transparent,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
 
-/** The "raised screen": highlight on the top-left edges, shadow on the bottom-right. */
+/** Raised-screen bevel (spec: inset 4/4/8 highlight + inset −4/−4/10 shadow). */
 private fun Modifier.screenBevel(colors: DueNorthColors): Modifier =
     this
         .innerShadow(RectangleShape, Shadow(radius = 8.dp, color = colors.bevelHighlight, offset = DpOffset(4.dp, 4.dp)))
         .innerShadow(RectangleShape, Shadow(radius = 10.dp, color = colors.bevelShadow, offset = DpOffset((-4).dp, (-4).dp)))
-
-/** Flat search + settings buttons under the well. No shadow, 60dp tap targets. */
-@Composable
-private fun BottomBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        BottomButton(onClick = onSearchClick) { LineIcon(DueNorthIcons.Search, contentDescription = "search apps") }
-        BottomButton(onClick = onSettingsClick) { LineIcon(DueNorthIcons.Settings, contentDescription = "settings") }
-    }
-}
-
-@Composable
-private fun BottomButton(onClick: () -> Unit, icon: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier.size(60.dp).clip(CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { icon() }
-}
 
 /**
  * Applies settings › accessibility › text size to the content area only
