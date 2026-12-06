@@ -36,6 +36,9 @@ object DueNorthLayout {
 
     /** Home's music row while something plays: album art in place of the icon, and small controls. */
     val HomeArt = 48.dp
+
+    /** App icons in the all apps list (an adaptive icon's glyph fills about two thirds). */
+    val AppIcon = 32.dp
     val MiniControl = 48.dp
     val MiniGlyph = 20.dp
     /** One-handed: clear space between the last row and the top of the arrow. */
