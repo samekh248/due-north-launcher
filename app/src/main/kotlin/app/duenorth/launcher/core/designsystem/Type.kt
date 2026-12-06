@@ -13,32 +13,40 @@ import app.duenorth.launcher.R
 /*
  * Typography from the spec ("Type" section).
  *
- * Both fonts are bundled in res/font as *variable* fonts: one file holds every
- * weight. Passing a FontWeight makes Compose set the font's "wght" axis, so
- * Light and SemiBold below come from the same file. Bundling (rather than
- * downloadable Google Fonts) keeps the launcher fully offline.
- * Licences: /licenses (SIL Open Font License).
+ * Both fonts are bundled in res/font as one file per weight
+ * (outfit_w300 … outfit_w900, inter_w400 … inter_w900). They were cut from
+ * the official variable fonts with fontTools (Inter limited to Latin
+ * scripts to keep the app small; other scripts fall back to the system font).
+ *
+ * Why not one variable file? Compose is meant to set the variable font's
+ * "wght" axis from FontWeight, but on device the weight never changed:
+ * every weight drew the file's default (Outfit's is Thin), so asking for
+ * bolder text did nothing. Separate static files make the weight a plain
+ * file choice, which can't silently fail.
+ *
+ * Bundling (rather than downloadable Google Fonts) keeps the launcher fully
+ * offline. Licences: /licenses (SIL Open Font License).
  */
 
 /** Display face: titles, item names, ghost word. */
 val Outfit = FontFamily(
-    Font(R.font.outfit, FontWeight.Light),
-    Font(R.font.outfit, FontWeight.Normal),
-    Font(R.font.outfit, FontWeight.Medium),
-    Font(R.font.outfit, FontWeight.SemiBold),
-    Font(R.font.outfit, FontWeight.Bold),
-    Font(R.font.outfit, FontWeight.ExtraBold),
-    Font(R.font.outfit, FontWeight.Black),
+    Font(R.font.outfit_w300, FontWeight.Light),
+    Font(R.font.outfit_w400, FontWeight.Normal),
+    Font(R.font.outfit_w500, FontWeight.Medium),
+    Font(R.font.outfit_w600, FontWeight.SemiBold),
+    Font(R.font.outfit_w700, FontWeight.Bold),
+    Font(R.font.outfit_w800, FontWeight.ExtraBold),
+    Font(R.font.outfit_w900, FontWeight.Black),
 )
 
 /** UI face: status lines and small labels. */
 val Inter = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold),
-    Font(R.font.inter, FontWeight.Bold),
-    Font(R.font.inter, FontWeight.ExtraBold),
-    Font(R.font.inter, FontWeight.Black),
+    Font(R.font.inter_w400, FontWeight.Normal),
+    Font(R.font.inter_w500, FontWeight.Medium),
+    Font(R.font.inter_w600, FontWeight.SemiBold),
+    Font(R.font.inter_w700, FontWeight.Bold),
+    Font(R.font.inter_w800, FontWeight.ExtraBold),
+    Font(R.font.inter_w900, FontWeight.Black),
 )
 
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
@@ -132,8 +140,8 @@ private const val BASE_WEIGHT_STEPS = 2
 private const val LIGHT_THEME_EXTRA_STEPS = 1
 
 /**
- * [steps] × 100 heavier, capped at 900 (Black). Both bundled fonts are
- * variable, so every weight in between really exists.
+ * [steps] × 100 heavier, capped at 900 (Black). Every step from 400 to 900
+ * has its own bundled file.
  */
 private fun FontWeight.heavier(steps: Int): FontWeight =
     FontWeight((weight + steps * 100).coerceAtMost(900))
