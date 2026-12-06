@@ -40,6 +40,9 @@ object DueNorthLayout {
     /** App icons in the all apps list (an adaptive icon's glyph fills about two thirds). */
     val AppIcon = 32.dp
     val MiniControl = 48.dp
+    /** settings › home › messaging apps: width of the "1 2 3" column, and the gap between parts of a row. */
+    val PickerNumber = 14.dp
+    val PickerGap = 12.dp
     val MiniGlyph = 20.dp
     /** One-handed: clear space between the last row and the top of the arrow. */
     val ArrowGap = 32.dp

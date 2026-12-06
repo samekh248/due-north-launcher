@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.duenorth.launcher.BuildConfig
 import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
+import app.duenorth.launcher.data.apps.LaunchableApp
+import app.duenorth.launcher.data.apps.MessagingApps
 import app.duenorth.launcher.data.settings.GlassStrength
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.Hand
@@ -21,6 +23,21 @@ enum class SettingsCategory(val label: String, val icon: ImageVector) {
     About("about", DueNorthIcons.About),
 }
 
+/**
+ * What settings › home › messaging apps shows: the apps you picked (in order)
+ * and the apps you could add. Built by SettingsViewModel from the installed apps.
+ *
+ * @param suggested apps that look like messengers (see AppsRepository.messengerPackages)
+ * @param others every other app, only filled in after "show every app"
+ */
+data class MessagingOptions(
+    val chosen: List<LaunchableApp> = emptyList(),
+    val suggested: List<LaunchableApp> = emptyList(),
+    val others: List<LaunchableApp> = emptyList(),
+    val showingAll: Boolean = false,
+    val onToggleShowAll: () -> Unit = {},
+)
+
 /** Which optional data sources the user has allowed. Checked by the system, re-read on resume. */
 data class AccessState(val notifications: Boolean = false, val calendar: Boolean = false)
 
@@ -34,7 +51,10 @@ data class AccessState(val notifications: Boolean = false, val calendar: Boolean
  *   ├─ Choice      MODE   dark  light                (pick one word)
  *   ├─ Info        0 bytes sent                      (just a fact)
  *   ├─ Action      backup layout                     (does something)
- *   └─ Expandable  open source licences ▸ list       (opens in place: no extra depth)
+ *   ├─ Expandable  open source licences ▸ list       (opens in place: no extra depth)
+ *   ├─ Label       MESSAGING APPS · 2                (a small-caps heading)
+ *   ├─ PickedApp   1 [icon] signal       ↑  remove   (one of your messengers)
+ *   └─ AddApp        [icon] telegram          add    (one you could add)
  */
 sealed interface SettingItem {
     /** Stable id, used as the list key. */
@@ -73,6 +93,29 @@ sealed interface SettingItem {
     data class Expandable(override val key: String, override val title: String, val sub: String, val lines: List<String>) : SettingItem {
         override val searchText get() = sub + " " + lines.joinToString(" ")
     }
+
+    /** A small-caps heading inside a category. Search skips these. */
+    data class Label(override val key: String, override val title: String) : SettingItem {
+        override val searchText get() = ""
+    }
+
+    /** One of your messengers: [position] is its place on home (1 = top). */
+    data class PickedApp(
+        override val key: String,
+        val app: LaunchableApp,
+        val position: Int,
+        val onMoveUp: (() -> Unit)?,
+        val onRemove: () -> Unit,
+    ) : SettingItem {
+        override val title get() = app.label.lowercase()
+        override val searchText get() = "messaging apps messages messenger"
+    }
+
+    /** An app you could add as a messenger. */
+    data class AddApp(override val key: String, val app: LaunchableApp, val onAdd: () -> Unit) : SettingItem {
+        override val title get() = app.label.lowercase()
+        override val searchText get() = "messaging apps messages messenger"
+    }
 }
 
 /** What settings rows can ask the app to do. Implemented by the screen + ViewModel. */
@@ -97,7 +140,11 @@ val Licences = listOf(
 
 /** The accent status line under each category on the settings list. */
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
-    SettingsCategory.Home -> "${PinnedItem.entries.size} pins · status lines ${onOff(s.showStatusLines)}"
+    SettingsCategory.Home -> listOfNotNull(
+        "${PinnedItem.entries.size} pins",
+        s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
+        "status lines ${onOff(s.showStatusLines)}",
+    ).joinToString(" · ")
     SettingsCategory.Look -> listOfNotNull(s.themeMode.label, s.accent.label, "your photo".takeIf { s.backgroundImage != 0L })
         .joinToString(" · ")
     SettingsCategory.Privacy -> "offline · " + when {
@@ -129,6 +176,7 @@ fun settingItems(
     backupStatus: String?,
     actions: SettingsActions,
     backgroundStatus: String? = null,
+    messaging: MessagingOptions = MessagingOptions(),
 ): List<SettingItem> {
     val update = actions::update
     fun toggle(key: String, title: String, sub: String, on: Boolean, flip: (LauncherSettings) -> LauncherSettings) =
@@ -145,7 +193,7 @@ fun settingItems(
             toggle("glow", "background glow", "soft accent light behind the glass", s.showGlow) {
                 it.copy(showGlow = !it.showGlow)
             },
-        )
+        ) + messagingItems(messaging, update)
         SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
                 key = "mode",
@@ -242,6 +290,57 @@ fun settingItems(
     }
 }
 
+/**
+ * settings › home › messaging apps, as rows. Each row is its own list item,
+ * so when you move an app up, the rows slide past each other (animateItem).
+ *
+ *   MESSAGING APPS · 2
+ *   1  signal        ↑  remove
+ *   2  whatsapp      ↑  remove
+ *   ADD A MESSENGER
+ *      telegram            add
+ *   show every app
+ */
+private fun messagingItems(
+    messaging: MessagingOptions,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = buildList {
+    val chosen = messaging.chosen
+    add(SettingItem.Label("messaging_label", if (chosen.isEmpty()) "messaging apps" else "messaging apps · ${chosen.size}"))
+    when (chosen.size) {
+        0 -> add(SettingItem.Info("messaging_default", "your default texting app", "messages opens it. add apps below to choose between them"))
+        1 -> add(SettingItem.Info("messaging_one", "opens straight away", "add another and messages unfolds to show them all"))
+    }
+    chosen.forEachIndexed { index, app ->
+        val key = app.settingsKey
+        add(
+            SettingItem.PickedApp(
+                key = "messaging_picked/$key",
+                app = app,
+                position = index + 1,
+                onMoveUp = if (index == 0) null else ({ update { it.copy(messagingApps = MessagingApps.moveUp(it.messagingApps, key)) } }),
+                onRemove = { update { it.copy(messagingApps = MessagingApps.remove(it.messagingApps, key)) } },
+            ),
+        )
+    }
+    fun addRow(app: LaunchableApp) = SettingItem.AddApp(
+        key = "messaging_add/${app.settingsKey}",
+        app = app,
+        onAdd = { update { it.copy(messagingApps = MessagingApps.add(it.messagingApps, app.settingsKey)) } },
+    )
+    val addable = messaging.suggested + messaging.others
+    if (addable.isNotEmpty()) add(SettingItem.Label("messaging_add_label", "add a messenger"))
+    addable.forEach { add(addRow(it)) }
+    add(
+        SettingItem.Action(
+            "messaging_show_all",
+            if (messaging.showingAll) "show fewer apps" else "show every app",
+            if (messaging.showingAll) "back to just messengers" else "for a messenger that isn't listed",
+            messaging.onToggleShowAll,
+        ),
+    )
+}
+
 /** One search hit, with the category it lives in (shown as a small-caps label). */
 data class SettingSearchHit(val category: SettingsCategory, val item: SettingItem)
 
@@ -255,6 +354,7 @@ fun searchSettings(query: String, all: List<Pair<SettingsCategory, List<SettingI
     if (words.isEmpty()) return emptyList()
     return all.flatMap { (category, items) ->
         items.filter { item ->
+            if (item is SettingItem.Label) return@filter false
             val haystack = "${item.title} ${item.searchText} ${category.label}".lowercase()
             words.all { it in haystack }
         }.map { SettingSearchHit(category, it) }

@@ -50,6 +50,10 @@ object DueNorthIcons {
 
     // ── Controls: a heavier 2.0 stroke (mockup). ──
     /** Drawn inside the 50dp circle of the all-apps button. Rotated 180° it means "back". */
+    /** Home's messages row with several messengers: points down, flips up while they're unfolded. */
+    val ChevronDown by lazy { lineIcon("chevron", "M6 9l6 6 6-6", stroke = BOLD) }
+    /** Move up (settings › home › messaging apps). */
+    val ArrowUp by lazy { lineIcon("arrow up", "M12 19V5", "M6 11l6-6 6 6", stroke = BOLD) }
     val ArrowRight by lazy { lineIcon("arrow", "M5 12h14", "M13 6l6 6-6 6", stroke = BOLD) }
     val Play by lazy { lineIcon("play", "M7 4l13 8-13 8V4z", stroke = BOLD) }
     val Pause by lazy { lineIcon("pause", "M8 5v14", "M16 5v14", stroke = BOLD) }

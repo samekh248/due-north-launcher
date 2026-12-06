@@ -10,8 +10,18 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,11 +32,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,6 +51,7 @@ import app.duenorth.launcher.core.designsystem.components.ChoiceRow
 import app.duenorth.launcher.core.designsystem.components.ChoiceWord
 import app.duenorth.launcher.core.designsystem.components.DetailRow
 import app.duenorth.launcher.core.designsystem.components.ExpandableRow
+import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.SearchField
 import app.duenorth.launcher.core.designsystem.components.SearchWithList
@@ -44,8 +59,10 @@ import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.components.WordSwitchRow
 import app.duenorth.launcher.core.designsystem.components.WordTone
 import app.duenorth.launcher.core.designsystem.entrance
+import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.feature.allapps.AppIconView
 
 /** Padding every settings list uses: 24dp sides (rows add 4dp), like home. */
 private val ListPadding = PaddingValues(
@@ -65,6 +82,7 @@ private fun settingsViewModel(): SettingsViewModel {
             container.backgroundImage,
             container.notificationStatus,
             container.calendar,
+            container.appsRepository,
         )
     }
 }
@@ -82,6 +100,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
     val access by viewModel.access.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
+    val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val actions = rememberSettingsActions(viewModel)
     LifecycleResumeEffect(Unit) {
         viewModel.refreshAccess()
@@ -97,7 +116,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
     val hits = if (text.isBlank()) {
         emptyList()
     } else {
-        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus) }
+        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging) }
         searchSettings(text, all)
     }
 
@@ -151,9 +170,10 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     val access by viewModel.access.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
+    val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
-    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus)
+    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging)
     val entrance = rememberEntrance()
 
     LazyColumn(
@@ -164,7 +184,15 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
         contentPadding = ListPadding,
     ) {
         itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
-            SettingItemRow(item, Modifier.entrance(entrance, index))
+            // animateItem: when you move a messenger up, the two rows slide past each other,
+            // and added or removed ones fade. With reduce motion, they only fade.
+            val fullMotion = DueNorthTheme.motion.fullMotion
+            SettingItemRow(
+                item,
+                Modifier
+                    .animateItem(placementSpec = if (fullMotion) spring(stiffness = Spring.StiffnessMediumLow) else null)
+                    .entrance(entrance, index),
+            )
         }
     }
 }
@@ -219,6 +247,100 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
         is SettingItem.Info -> DetailRow(item.title, item.sub, modifier)
         is SettingItem.Action -> DetailRow(item.title, item.sub, modifier, onClick = item.onClick)
         is SettingItem.Expandable -> ExpandableRow(item.title, item.sub, item.lines, modifier)
+        is SettingItem.Label -> SectionLabel(item.title, modifier)
+        is SettingItem.PickedApp -> PickedAppRow(item, modifier)
+        is SettingItem.AddApp -> AddAppRow(item, modifier)
+    }
+}
+
+/**
+ * One of your messengers:  1  [icon] signal      ↑   remove
+ * The number is data (its place on home), so it's the one thing in accent.
+ */
+@Composable
+private fun PickedAppRow(item: SettingItem.PickedApp, modifier: Modifier = Modifier) {
+    val colors = DueNorthTheme.colors
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = DueNorthLayout.TapTarget)
+            .padding(horizontal = DueNorthLayout.RowInset),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.PickerGap),
+    ) {
+        Text(
+            item.position.toString(),
+            style = DueNorthTheme.type.status,
+            color = colors.accentText,
+            modifier = Modifier.width(DueNorthLayout.PickerNumber),
+        )
+        AppIconView(item.app)
+        Text(
+            item.title,
+            style = DueNorthTheme.type.itemNameSmall,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        // The first app has no "up": an empty box keeps the "remove" words lined up.
+        Box(Modifier.size(DueNorthLayout.MiniControl), contentAlignment = Alignment.Center) {
+            item.onMoveUp?.let { moveUp ->
+                Box(
+                    Modifier
+                        .size(DueNorthLayout.MiniControl)
+                        .clickable(onClickLabel = "move ${item.title} up", role = Role.Button) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            moveUp()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(DueNorthIcons.ArrowUp, contentDescription = "move ${item.title} up", size = DueNorthLayout.MiniGlyph)
+                }
+            }
+        }
+        PickerWord("remove", colors.textSecondary, onClick = item.onRemove)
+    }
+}
+
+/** An app you could add:  [icon] telegram      add */
+@Composable
+private fun AddAppRow(item: SettingItem.AddApp, modifier: Modifier = Modifier) {
+    val colors = DueNorthTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = DueNorthLayout.CompactRowMinHeight)
+            .padding(horizontal = DueNorthLayout.RowInset),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.PickerGap),
+    ) {
+        Spacer(Modifier.width(DueNorthLayout.PickerNumber))
+        AppIconView(item.app)
+        Text(
+            item.title,
+            style = DueNorthTheme.type.itemNameSmall,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        PickerWord("add", colors.text, onClick = item.onAdd)
+    }
+}
+
+/** A small tappable word ("remove", "add") with a full-size tap target. */
+@Composable
+private fun PickerWord(word: String, color: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .heightIn(min = DueNorthLayout.MiniControl)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = DueNorthLayout.RowInset),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(word, style = DueNorthTheme.type.switchWord, color = color)
     }
 }
 

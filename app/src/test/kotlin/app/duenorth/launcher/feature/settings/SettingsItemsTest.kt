@@ -72,4 +72,14 @@ class SettingsItemsTest {
         actions.settings = actions.settings.copy(backgroundImage = 42L)
         assertTrue(items(SettingsCategory.Look).any { it.key == "background_clear" })
     }
+
+    @Test
+    fun `home lists messaging apps, starting with the default texting app`() {
+        val home = items(SettingsCategory.Home)
+        assertTrue(home.any { it is SettingItem.Label && it.title == "messaging apps" })
+        assertTrue(home.any { it.key == "messaging_default" })
+        assertTrue(home.any { it.key == "messaging_show_all" })
+        // Labels are headings, not settings: search never returns them.
+        assertTrue(searchSettings("messaging", all()).none { it.item is SettingItem.Label })
+    }
 }

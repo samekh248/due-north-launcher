@@ -16,6 +16,9 @@ data class LaunchableApp(
 ) {
     /** Stable unique id, used as the LazyColumn item key. */
     val key: String = "${componentName.flattenToShortString()}#${user.hashCode()}"
+
+    /** How settings remember this app (see MessagingApps): the component, without the profile. */
+    val settingsKey: String get() = componentName.flattenToShortString()
 }
 
 /** A letter heading in the A–Z list, with the apps under it. */

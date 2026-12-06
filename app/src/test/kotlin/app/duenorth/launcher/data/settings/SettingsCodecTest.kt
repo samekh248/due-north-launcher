@@ -19,6 +19,7 @@ class SettingsCodecTest {
             textSize = TextSize.Large,
             highContrast = true,
             hand = Hand.Right,
+            messagingApps = listOf("org.thoughtcrime.securesms/.RoutingActivity", "com.whatsapp/.Main", "a/.B", "c/.D"),
         )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
     }

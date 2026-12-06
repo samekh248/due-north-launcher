@@ -3,6 +3,8 @@ package app.duenorth.launcher.feature.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.duenorth.launcher.data.apps.AppsRepository
+import app.duenorth.launcher.data.apps.MessagingApps
 import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.SettingsBackup
@@ -11,7 +13,11 @@ import app.duenorth.launcher.data.status.CalendarRepository
 import app.duenorth.launcher.data.status.NotificationStatusRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -27,6 +33,7 @@ class SettingsViewModel(
     private val background: BackgroundImageRepository,
     private val notifications: NotificationStatusRepository,
     private val calendar: CalendarRepository,
+    apps: AppsRepository,
 ) : ViewModel() {
 
     val settings: StateFlow<LauncherSettings?> = repository.settings
@@ -45,6 +52,34 @@ class SettingsViewModel(
 
     /** Replaces the "background image" description while a photo is being applied, or if it fails. */
     val backgroundStatus: StateFlow<String?> = _backgroundStatus.asStateFlow()
+
+    private val showAllApps = MutableStateFlow(false)
+
+    /**
+     * settings › home › messaging apps: your messengers plus the apps you could add.
+     *
+     *   settings ─────────┐
+     *   installed apps ───┼──▶ combine ──▶ MessagingOptions
+     *   messenger pkgs ───┤
+     *   "show every app" ─┘
+     *
+     * Any of the four changing (including an app being installed) rebuilds it.
+     */
+    val messaging: StateFlow<MessagingOptions> =
+        combine(repository.settings, apps.apps, apps.messengerPackages, showAllApps) { settings, installed, messengers, showAll ->
+            // The same app can appear twice (personal + work profile): list it once.
+            val all = installed.orEmpty().distinctBy { it.settingsKey }.sortedBy { it.label.lowercase() }
+            val chosen = MessagingApps.resolve(settings?.messagingApps.orEmpty(), all) { it.settingsKey }
+            val notChosen = all - chosen.toSet()
+            val (suggested, others) = notChosen.partition { it.componentName.packageName in messengers }
+            MessagingOptions(
+                chosen = chosen,
+                suggested = suggested,
+                others = if (showAll) others else emptyList(),
+                showingAll = showAll,
+                onToggleShowAll = { showAllApps.update { !it } },
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, MessagingOptions())
 
     /** Copies the picked photo in, then switches to it. Takes a moment for a large photo. */
     fun setBackground(uri: Uri) {

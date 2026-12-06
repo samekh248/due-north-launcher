@@ -2,8 +2,10 @@ package app.duenorth.launcher.data.apps
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 class AppsRepository(context: Context, appScope: CoroutineScope) {
 
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val packageManager = context.packageManager
     private val ownPackage = context.packageName
 
     /**
@@ -57,6 +60,32 @@ class AppsRepository(context: Context, appScope: CoroutineScope) {
         .map<Unit, List<LaunchableApp>?> { loadApps() }
         .flowOn(Dispatchers.IO)
         .stateIn(appScope, SharingStarted.Eagerly, initialValue = null)
+
+    /**
+     * Package names of apps that look like messengers, for the suggestions in
+     * settings › home › messaging apps. Recomputed whenever apps change.
+     *
+     *   apps that can text a phone number (handle "smsto:")      ┐
+     *   apps that call themselves the messaging app              ├─▶ suggestions
+     *   well-known messengers (MessagingApps.KnownMessengers)    ┘
+     *
+     * Android 11+ hides other apps' details unless the manifest declares what
+     * we look for (`<queries>`). We already ask to see every app with a
+     * launcher icon, and that covers these lookups too: no permission needed.
+     */
+    val messengerPackages: StateFlow<Set<String>> = apps
+        .map { messengerPackagesNow() }
+        .flowOn(Dispatchers.IO)
+        .stateIn(appScope, SharingStarted.Eagerly, initialValue = MessagingApps.KnownMessengers)
+
+    private fun messengerPackagesNow(): Set<String> {
+        val texting = packageManager.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), 0)
+        val messaging = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
+            0,
+        )
+        return (texting + messaging).map { it.activityInfo.packageName }.toSet() + MessagingApps.KnownMessengers
+    }
 
     private fun loadApps(): List<LaunchableApp> =
         launcherApps.profiles.flatMap { user ->

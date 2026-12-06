@@ -3,6 +3,7 @@ package app.duenorth.launcher.data.settings
 import android.content.ContentResolver
 import android.net.Uri
 import app.duenorth.launcher.core.designsystem.AccentColor
+import app.duenorth.launcher.data.apps.MessagingApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -74,6 +75,7 @@ object SettingsCodec {
             setProperty("show_status_lines", s.showStatusLines.toString())
             setProperty("show_ghost_word", s.showGhostWord.toString())
             setProperty("show_glow", s.showGlow.toString())
+            setProperty("messaging_apps", MessagingApps.encode(s.messagingApps))
             setProperty("music_on_home", s.musicOnHome.toString())
             setProperty("text_size", s.textSize.name)
             setProperty("reduce_motion", s.reduceMotion.toString())
@@ -103,6 +105,7 @@ object SettingsCodec {
             showStatusLines = bool("show_status_lines", d.showStatusLines),
             showGhostWord = bool("show_ghost_word", d.showGhostWord),
             showGlow = bool("show_glow", d.showGlow),
+            messagingApps = MessagingApps.decode(props.getProperty("messaging_apps")),
             musicOnHome = bool("music_on_home", d.musicOnHome),
             textSize = enumOr(props.getProperty("text_size"), d.textSize),
             reduceMotion = bool("reduce_motion", d.reduceMotion),

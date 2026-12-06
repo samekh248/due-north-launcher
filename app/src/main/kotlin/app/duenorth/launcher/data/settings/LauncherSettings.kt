@@ -23,6 +23,11 @@ data class LauncherSettings(
     val showStatusLines: Boolean = true,
     val showGhostWord: Boolean = true,
     val showGlow: Boolean = true,
+    /**
+     * settings › home › messaging apps: the messengers the messages row
+     * opens, in order. Empty = your default texting app. See MessagingApps.
+     */
+    val messagingApps: List<String> = emptyList(),
     // music
     val musicOnHome: Boolean = true,
     // accessibility

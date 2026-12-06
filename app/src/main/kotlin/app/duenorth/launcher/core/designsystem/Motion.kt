@@ -53,6 +53,9 @@ object DueNorthMotion {
      */
     val TiltShift = 44.dp
 
+    /** Opacity of home's other rows while the messages row is unfolded. */
+    const val STEPPED_BACK_ALPHA = 0.35f
+
     /** Opacity of a pressed row. */
     const val PRESSED_ALPHA = 0.55f
 
