@@ -98,6 +98,13 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         chrome = chrome,
         backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
+        // Home only: double-tap beside the one-handed arrow → the other thumb.
+        // Saved like any setting: it changes now and is written to disk in the background.
+        onSwitchHand = if (backStack.last() == HomeRoute) {
+            { appContainer().settingsRepository.update { it.copy(hand = it.hand.otherHand) } }
+        } else {
+            null
+        },
     ) {
         // Reduce motion: screens only cross-fade.
         val fullMotion = DueNorthTheme.motion.fullMotion

@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.animation.slideOutHorizontally
@@ -127,14 +129,32 @@ fun DueNorthShell(
     backgroundImage: ImageBitmap?,
     onArrowClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Home only: double-tapping beside the one-handed arrow switches thumbs. null = no lane. */
+    onSwitchHand: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = DueNorthTheme.colors
-    val hand = DueNorthTheme.hand
+    val fullMotion = DueNorthTheme.motion.fullMotion
+
+    // Right ↔ left switches animate (HandFlip.kt): the shell lays itself out
+    // for the hand currently *shown*, which catches up with the setting.
+    val flip = remember { HandFlipState(DueNorthTheme.hand) }
+    val flipShiftPx = with(LocalDensity.current) { DueNorthMotion.HandFlipShift.toPx() }
+    val targetHand = DueNorthTheme.hand
+    LaunchedEffect(targetHand) { flip.flipTo(targetHand, fullMotion, flipShiftPx) }
+    val hand = flip.shownHand
+    // Read inside graphicsLayer blocks only, so each animation frame just
+    // redraws: nothing recomposes or re-measures while the rows slide.
+    val flipLayer = remember(flip) {
+        Modifier.graphicsLayer {
+            alpha = flip.contentAlpha.value
+            translationX = flip.contentShiftPx.value
+        }
+    }
+
     // Connects the glows (source) with the glass (effect) that blurs them.
     val hazeState = rememberHazeState()
     // The reveal light under your finger: neutral text colour, still with reduce motion, off in high contrast.
-    val fullMotion = DueNorthTheme.motion.fullMotion
     val reveal = remember(colors.text, fullMotion, colors.solidSurfaces) {
         RevealState(color = colors.text, followFinger = fullMotion, enabled = !colors.solidSurfaces)
     }
@@ -168,39 +188,51 @@ fun DueNorthShell(
         // The frosted well covers the whole screen, edge to edge.
         GlassWell(hazeState, Modifier.matchParentSize())
         CompositionLocalProvider(LocalLayoutDirection provides direction, LocalReveal provides reveal) {
-            Marquee(chrome.marquee)
-            chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
+            Box(Modifier.fillMaxSize().then(flipLayer)) {
+                Marquee(chrome.marquee)
+                chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
+            }
             // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
-                ShellTitle(chrome)
-                SectionWord(chrome.section)
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = DueNorthLayout.ContentTop)
-                        // Bottom padding = the larger of (gesture bar + arrow strip) and
-                        // (keyboard + bottom strip), so nothing ever hides behind either.
-                        .windowInsetsPadding(
-                            WindowInsets.navigationBars
-                                .add(WindowInsets(bottom = arrowZone))
-                                .union(WindowInsets.ime.add(WindowInsets(bottom = stripZone))),
-                        )
-                        .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
-                ) {
-                    CompositionLocalProvider(LocalBottomStrip provides bottomStrip) {
-                        ScaledText(content)
+                // Everything that mirrors fades and slides together during a hand switch.
+                Box(Modifier.fillMaxSize().then(flipLayer)) {
+                    ShellTitle(chrome)
+                    SectionWord(chrome.section)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = DueNorthLayout.ContentTop)
+                            // Bottom padding = the larger of (gesture bar + arrow strip) and
+                            // (keyboard + bottom strip), so nothing ever hides behind either.
+                            .windowInsetsPadding(
+                                WindowInsets.navigationBars
+                                    .add(WindowInsets(bottom = arrowZone))
+                                    .union(WindowInsets.ime.add(WindowInsets(bottom = stripZone))),
+                            )
+                            .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
+                    ) {
+                        CompositionLocalProvider(LocalBottomStrip provides bottomStrip) {
+                            ScaledText(content)
+                        }
+                    }
+                    if (hand.oneHanded) {
+                        bottomStrip.content?.let { stripContent ->
+                            BottomStripSlot(hand) { ScaledText(stripContent) }
+                        }
                     }
                 }
-                if (hand.oneHanded) {
-                    bottomStrip.content?.let { stripContent ->
-                        BottomStripSlot(hand) { ScaledText(stripContent) }
-                    }
+                // The empty space beside the arrow (only when nothing else uses the strip).
+                if (hand.oneHanded && onSwitchHand != null && bottomStrip.content == null) {
+                    SwitchHandLane(hand, onSwitchHand)
                 }
                 CircledArrowButton(
                     pointsBack = chrome.arrowPointsBack,
                     contentDescription = chrome.arrowLabel,
                     onClick = onArrowClick,
-                    modifier = Modifier.arrowPosition(hand, WindowInsets.navigationBars),
+                    modifier = Modifier
+                        .arrowPosition(hand, { flip.arrowSide.value }, WindowInsets.navigationBars)
+                        // Reduce motion: the arrow doesn't glide, it cross-fades with the rows.
+                        .graphicsLayer { if (!fullMotion) alpha = flip.contentAlpha.value },
                 )
             }
         }
@@ -211,30 +243,37 @@ fun DueNorthShell(
 }
 
 /**
- * Where the circled arrow sits. "Absolute" alignment and offsets ignore the
+ * Where the circled arrow sits. "Absolute" alignment and place() ignore the
  * mirrored layout direction, so "right" always means the screen's right.
  *
- *   off   → top right, beside the section word (mockup)
- *   right → bottom right, under your right thumb
- *   left  → bottom left, under your left thumb
+ *   off      → top right, beside the section word (mockup)
+ *   one hand → along the bottom: [side] 0 = left corner (left thumb),
+ *              1 = right corner (right thumb), in between while it glides
  */
-private fun Modifier.arrowPosition(hand: Hand, navigationBars: WindowInsets): Modifier {
+private fun Modifier.arrowPosition(hand: Hand, side: () -> Float, navigationBars: WindowInsets): Modifier {
     // The 60dp tap target is centred on the 50dp circle.
-    val side = DueNorthLayout.ArrowEnd - tapSlack()
-    return when (hand) {
-        Hand.Both -> this
+    val inset = DueNorthLayout.ArrowEnd - tapSlack()
+    if (hand == Hand.Both) {
+        return this
             .fillMaxSize()
             .wrapContentSize(AbsoluteAlignment.TopRight)
-            .absoluteOffset(x = -side, y = DueNorthLayout.ArrowTop - tapSlack())
-        Hand.Right -> this
-            .bottomArrowInsets(navigationBars)
-            .wrapContentSize(AbsoluteAlignment.BottomRight)
-            .absoluteOffset(x = -side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
-        Hand.Left -> this
-            .bottomArrowInsets(navigationBars)
-            .wrapContentSize(AbsoluteAlignment.BottomLeft)
-            .absoluteOffset(x = side, y = -(DueNorthLayout.ArrowBottom - tapSlack()))
+            .absoluteOffset(x = -inset, y = DueNorthLayout.ArrowTop - tapSlack())
     }
+    // A small custom layout: measure the arrow, then place it somewhere
+    // between the two corners. side() is read while *placing*, so the glide
+    // only re-places the arrow each frame (no recomposition, no re-measure).
+    return this
+        .bottomArrowInsets(navigationBars)
+        .layout { measurable, constraints ->
+            val arrow = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val insetPx = inset.roundToPx()
+            val leftX = insetPx
+            val rightX = constraints.maxWidth - arrow.width - insetPx
+            val y = constraints.maxHeight - arrow.height - (DueNorthLayout.ArrowBottom - tapSlack()).roundToPx()
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                arrow.place(x = (leftX + (rightX - leftX) * side()).roundToInt(), y = y)
+            }
+        }
 }
 
 /** Fills the shell and stops above the gesture bar, so the arrow can align to its bottom. */
