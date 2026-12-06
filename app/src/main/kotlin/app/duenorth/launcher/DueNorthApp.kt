@@ -1,5 +1,6 @@
 package app.duenorth.launcher
 
+import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -81,7 +82,16 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     )
 
     // Your own photo behind the glass, if you picked one (settings › look).
-    val backgroundImage = rememberBackgroundImage(appContainer().backgroundImage, settings.backgroundImage)
+    val photo = rememberBackgroundImage(appContainer().backgroundImage, settings.backgroundImage)
+
+    // settings › look › album art behind the glass: while music plays, its cover
+    // takes the photo's place (it's blurred by the glass, so a modest size is plenty).
+    val playing by appContainer().nowPlaying.nowPlaying.collectAsStateWithLifecycle()
+    val albumArt = rememberNowPlayingArt(
+        playing.takeIf { settings.albumArtBackground && it?.isPlaying == true },
+        ALBUM_ART_BACKGROUND_PX,
+    )
+    val backgroundImage = albumArt ?: photo
 
     DueNorthShell(
         chrome = chrome,
@@ -182,3 +192,6 @@ private fun screenTransition(fullMotion: Boolean): ContentTransform {
         }
     return enter togetherWith exit
 }
+
+/** Album covers behind the glass are decoded at this size: sharp enough under a 26dp blur. */
+private const val ALBUM_ART_BACKGROUND_PX = 720

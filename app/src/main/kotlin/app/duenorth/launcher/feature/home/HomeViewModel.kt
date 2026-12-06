@@ -7,6 +7,7 @@ import app.duenorth.launcher.data.status.DefaultApps
 import app.duenorth.launcher.data.status.DeviceStatusRepository
 import app.duenorth.launcher.data.status.NotificationDigest
 import app.duenorth.launcher.data.status.NotificationStatusRepository
+import app.duenorth.launcher.data.status.NowPlaying
 import app.duenorth.launcher.data.status.NowPlayingRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +41,16 @@ class HomeViewModel(
     private val device: DeviceStatusRepository,
     calendar: CalendarRepository,
     notifications: NotificationStatusRepository,
-    nowPlaying: NowPlayingRepository,
+    private val nowPlayingRepository: NowPlayingRepository,
 ) : ViewModel() {
+
+    /** What's playing (any app), for the music row's art and controls. */
+    val nowPlaying: StateFlow<NowPlaying?> = nowPlayingRepository.nowPlaying
+
+    fun togglePlayPause() = nowPlayingRepository.togglePlayPause()
+
+    fun skipNext() = nowPlayingRepository.skipNext()
+
 
     /** Bumped every time home comes to the front: re-checks defaults and permissions. */
     private val resumes = MutableStateFlow(0)
@@ -63,7 +72,7 @@ class HomeViewModel(
         Triple(camera, clock, todays)
     }
 
-    private val appFacts = combine(digest, nowPlaying.nowPlaying, defaults) { d, playing, apps ->
+    private val appFacts = combine(digest, nowPlayingRepository.nowPlaying, defaults) { d, playing, apps ->
         Triple(d, playing, apps)
     }
 

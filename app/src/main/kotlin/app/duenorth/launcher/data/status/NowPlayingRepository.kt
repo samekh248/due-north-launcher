@@ -1,5 +1,6 @@
 package app.duenorth.launcher.data.status
 
+import android.graphics.Bitmap
 import android.content.Context
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -34,6 +35,10 @@ data class NowPlaying(
     val album: String?,
     val isPlaying: Boolean,
     val packageName: String,
+    /** Due North's own player: which cover to load ([app.duenorth.launcher.data.music.ArtworkLoader]). */
+    val artworkKey: String? = null,
+    /** Another app's player: the cover it published with the song, if any. */
+    val art: Bitmap? = null,
 )
 
 /**
@@ -169,5 +174,9 @@ private fun MediaController.toNowPlaying(): NowPlaying? {
         album = m.getString(MediaMetadata.METADATA_KEY_ALBUM),
         isPlaying = isPlaying(),
         packageName = packageName,
+        // Apps publish the cover under one of these keys (most use ALBUM_ART).
+        art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
     )
 }

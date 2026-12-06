@@ -179,6 +179,14 @@ fun settingItems(
             } else {
                 null
             },
+            toggle(
+                "album_art_background",
+                "album art behind the glass",
+                "while music plays, its cover replaces the background",
+                s.albumArtBackground,
+            ) {
+                it.copy(albumArtBackground = !it.albumArtBackground)
+            },
             toggle("glow_drift", "glow drift", "the background drifts slowly and follows the tilt of your phone", s.glowDrift) {
                 it.copy(glowDrift = !it.glowDrift)
             },

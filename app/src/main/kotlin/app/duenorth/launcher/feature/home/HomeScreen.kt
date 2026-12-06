@@ -13,11 +13,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +36,7 @@ import app.duenorth.launcher.core.util.LaunchBounds
 import app.duenorth.launcher.core.util.clipRevealOptions
 import app.duenorth.launcher.core.util.trackLaunchBounds
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 
 /**
  * The pinned rows on home (R7 mockup order). Each opens the user's *default*
@@ -63,6 +68,17 @@ fun HomeScreen(
     }
     val statuses by viewModel.statuses.collectAsStateWithLifecycle()
     val hasMissedCalls by viewModel.hasMissedCalls.collectAsStateWithLifecycle()
+    val playing by viewModel.nowPlaying.collectAsStateWithLifecycle()
+
+    // The music row grows art and controls while something plays. If you pause
+    // from the row itself, they stay, so the play button is still under your thumb.
+    var keepPlayerAfterPause by remember { mutableStateOf(false) }
+    LaunchedEffect(playing == null) { if (playing == null) keepPlayerAfterPause = false }
+    val showPlayer = settings.musicOnHome && playing.let { it != null && (it.isPlaying || keepPlayerAfterPause) }
+    val art = rememberNowPlayingArt(
+        playing.takeIf { showPlayer },
+        with(LocalDensity.current) { DueNorthLayout.HomeArt.roundToPx() },
+    )
 
     // Each time home comes to the front, re-check default apps and permissions.
     LifecycleResumeEffect(Unit) {
@@ -99,6 +115,26 @@ fun HomeScreen(
                     }
                 },
                 modifier = Modifier.entrance(entrance, index).trackLaunchBounds(bounds),
+                leading = if (item == PinnedItem.Music) {
+                    { MusicRowLeading(showPlayer, art) }
+                } else {
+                    null
+                },
+                trailing = if (item == PinnedItem.Music) {
+                    {
+                        MusicRowControls(
+                            showPlayer = showPlayer,
+                            isPlaying = playing?.isPlaying == true,
+                            onPlayPause = {
+                                keepPlayerAfterPause = true
+                                viewModel.togglePlayPause()
+                            },
+                            onNext = viewModel::skipNext,
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
         // Settings is always the last row (it isn't a pin: it opens our own screen).

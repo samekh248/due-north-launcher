@@ -112,6 +112,7 @@ class MusicPlayer(
                     album = it.album,
                     isPlaying = s.playWhenReady,
                     packageName = context.packageName,
+                    artworkKey = it.artworkKey,
                 )
             }
         }

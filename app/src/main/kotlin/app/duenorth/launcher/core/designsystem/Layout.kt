@@ -33,6 +33,11 @@ object DueNorthLayout {
     val ArrowEnd = 22.dp
     /** One-handed: the arrow sits this far above the gesture bar, 22dp in from its side. */
     val ArrowBottom = 24.dp
+
+    /** Home's music row while something plays: album art in place of the icon, and small controls. */
+    val HomeArt = 48.dp
+    val MiniControl = 48.dp
+    val MiniGlyph = 20.dp
     /** One-handed: clear space between the last row and the top of the arrow. */
     val ArrowGap = 32.dp
     val ContentTop = 176.dp
