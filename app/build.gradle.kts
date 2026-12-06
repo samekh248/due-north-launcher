@@ -19,8 +19,8 @@ android {
         // "Latest Android minus two": Android 17 (37), 16 (36), 15 (35).
         minSdk = 35
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.6.0"
+        versionCode = 11
+        versionName = "0.6.1"
     }
 
     signingConfigs {

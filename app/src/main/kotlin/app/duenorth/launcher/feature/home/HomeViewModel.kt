@@ -51,6 +51,8 @@ class HomeViewModel(
 
     fun skipNext() = nowPlayingRepository.skipNext()
 
+    fun skipPrevious() = nowPlayingRepository.skipPrevious()
+
 
     /** Bumped every time home comes to the front: re-checks defaults and permissions. */
     private val resumes = MutableStateFlow(0)

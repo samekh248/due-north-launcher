@@ -36,7 +36,7 @@ import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 /*
  * Home's music row while something plays:
  *
- *   ┌──┐ music                    ▶  ▷|
+ *   ┌──┐ music               |◁  ▶  ▷|
  *   └──┘ northern lights · the band
  *   art  (status line, as before)  small controls
  *
@@ -68,9 +68,15 @@ fun MusicRowLeading(showPlayer: Boolean, art: ImageBitmap?) {
     }
 }
 
-/** Play/pause and next, unfolding from the row's end while music plays. */
+/** Previous, play/pause and next, unfolding from the row's end while music plays. */
 @Composable
-fun MusicRowControls(showPlayer: Boolean, isPlaying: Boolean, onPlayPause: () -> Unit, onNext: () -> Unit) {
+fun MusicRowControls(
+    showPlayer: Boolean,
+    isPlaying: Boolean,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+) {
     val fullMotion = DueNorthTheme.motion.fullMotion
     val haptics = LocalHapticFeedback.current
     AnimatedVisibility(
@@ -78,9 +84,12 @@ fun MusicRowControls(showPlayer: Boolean, isPlaying: Boolean, onPlayPause: () ->
         enter = if (fullMotion) fadeIn() + expandHorizontally(expandFrom = Alignment.End) else fadeIn(),
         exit = if (fullMotion) fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End) else fadeOut(),
     ) {
-        // Play then next, left to right, even when the layout is mirrored for the right hand.
+        // Back, play, next, left to right, even when the layout is mirrored for the right hand.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                MiniButton(label = "previous", onClick = onPrevious) {
+                    LineIcon(DueNorthIcons.Previous, contentDescription = null, size = DueNorthLayout.MiniGlyph)
+                }
                 MiniButton(
                     label = if (isPlaying) "pause" else "play",
                     onClick = {

@@ -125,6 +125,7 @@ fun HomeScreen(
                         MusicRowControls(
                             showPlayer = showPlayer,
                             isPlaying = playing?.isPlaying == true,
+                            onPrevious = viewModel::skipPrevious,
                             onPlayPause = {
                                 keepPlayerAfterPause = true
                                 viewModel.togglePlayPause()
