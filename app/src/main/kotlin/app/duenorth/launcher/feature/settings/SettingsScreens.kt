@@ -101,6 +101,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
+    val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val actions = rememberSettingsActions(viewModel)
     LifecycleResumeEffect(Unit) {
         viewModel.refreshAccess()
@@ -116,7 +117,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
     val hits = if (text.isBlank()) {
         emptyList()
     } else {
-        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging) }
+        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging, pinned) }
         searchSettings(text, all)
     }
 
@@ -171,9 +172,10 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
+    val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
-    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging)
+    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned)
     val entrance = rememberEntrance()
 
     LazyColumn(
@@ -254,7 +256,7 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
 }
 
 /**
- * One of your messengers:  1  [icon] signal      ↑   remove
+ * One of your messengers or pins:  1  [icon] signal      ↑   remove (or unpin)
  * The number is data (its place on home), so it's the one thing in accent.
  */
 @Composable
@@ -300,11 +302,11 @@ private fun PickedAppRow(item: SettingItem.PickedApp, modifier: Modifier = Modif
                 }
             }
         }
-        PickerWord("remove", colors.textSecondary, onClick = item.onRemove)
+        PickerWord(item.removeWord, colors.textSecondary, onClick = item.onRemove)
     }
 }
 
-/** An app you could add:  [icon] telegram      add */
+/** An app you could add:  [icon] telegram      add (or pin) */
 @Composable
 private fun AddAppRow(item: SettingItem.AddApp, modifier: Modifier = Modifier) {
     val colors = DueNorthTheme.colors
@@ -326,7 +328,7 @@ private fun AddAppRow(item: SettingItem.AddApp, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        PickerWord("add", colors.text, onClick = item.onAdd)
+        PickerWord(item.addWord, colors.text, onClick = item.onAdd)
     }
 }
 

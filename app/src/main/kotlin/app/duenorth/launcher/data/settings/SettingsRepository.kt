@@ -12,7 +12,6 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.duenorth.launcher.core.designsystem.AccentColor
-import app.duenorth.launcher.data.apps.MessagingApps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -109,7 +108,9 @@ class SettingsRepository(
         this[Keys.showStatusLines] = s.showStatusLines
         this[Keys.showGhostWord] = s.showGhostWord
         this[Keys.showGlow] = s.showGlow
-        this[Keys.messagingApps] = MessagingApps.encode(s.messagingApps)
+        this[Keys.messagingApps] = SavedList.encode(s.messagingApps)
+        this[Keys.hiddenHomeRows] = SavedList.encode(s.hiddenHomeRows.sorted())
+        this[Keys.pinnedApps] = SavedList.encode(s.pinnedApps)
         this[Keys.glowDrift] = s.glowDrift
         this[Keys.albumArtBackground] = s.albumArtBackground
         this[Keys.backgroundImage] = s.backgroundImage
@@ -129,7 +130,9 @@ class SettingsRepository(
             showStatusLines = this[Keys.showStatusLines] ?: defaults.showStatusLines,
             showGhostWord = this[Keys.showGhostWord] ?: defaults.showGhostWord,
             showGlow = this[Keys.showGlow] ?: defaults.showGlow,
-            messagingApps = MessagingApps.decode(this[Keys.messagingApps]),
+            messagingApps = SavedList.decode(this[Keys.messagingApps]),
+            hiddenHomeRows = SavedList.decode(this[Keys.hiddenHomeRows]).toSet(),
+            pinnedApps = SavedList.decode(this[Keys.pinnedApps]),
             glowDrift = this[Keys.glowDrift] ?: defaults.glowDrift,
             albumArtBackground = this[Keys.albumArtBackground] ?: defaults.albumArtBackground,
             backgroundImage = this[Keys.backgroundImage] ?: defaults.backgroundImage,
@@ -154,6 +157,8 @@ class SettingsRepository(
         val showGhostWord = booleanPreferencesKey("show_ghost_word")
         val showGlow = booleanPreferencesKey("show_glow")
         val messagingApps = stringPreferencesKey("messaging_apps")
+        val hiddenHomeRows = stringPreferencesKey("hidden_home_rows")
+        val pinnedApps = stringPreferencesKey("pinned_apps")
         val glowDrift = booleanPreferencesKey("glow_drift")
         val albumArtBackground = booleanPreferencesKey("album_art_background")
         val backgroundImage = longPreferencesKey("background_image")

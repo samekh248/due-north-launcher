@@ -22,6 +22,13 @@ object HomeStatusText {
         else -> defaultApp.unlessSameAs("music")
     }
 
+    /** A pinned app's line: how many of its notifications are waiting. */
+    fun appNotifications(count: Int): String? = when (count) {
+        0 -> null
+        1 -> "1 notification"
+        else -> "$count notifications"
+    }
+
     fun phone(missedCalls: Int): String? = when (missedCalls) {
         0 -> null
         1 -> "1 missed call"

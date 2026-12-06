@@ -82,6 +82,14 @@ data class NotificationDigest(
             return NotificationDigest(missedCalls, messages, reminder, messagesByApp)
         }
 
+        /**
+         * How many notifications each app has waiting (package name → count),
+         * for the status lines under pinned apps. Group summaries are skipped,
+         * so a bundle of 3 counts as 3, not 4.
+         */
+        fun countByApp(facts: List<NotificationFacts>): Map<String, Int> =
+            facts.filterNot { it.isGroupSummary }.groupingBy { it.packageName }.eachCount()
+
         /** Counts messages and lists who they're from, newest first. Null for none. */
         private fun summarize(messageItems: List<NotificationFacts>): MessageSummary? {
             if (messageItems.isEmpty()) return null

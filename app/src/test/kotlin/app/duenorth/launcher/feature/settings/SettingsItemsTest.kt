@@ -2,6 +2,8 @@ package app.duenorth.launcher.feature.settings
 
 import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.feature.home.HomeRow
+import app.duenorth.launcher.feature.home.toggleHomeRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,7 +63,11 @@ class SettingsItemsTest {
     fun `summaries describe current values`() {
         val s = LauncherSettings()
         assertEquals("dark · orange", SettingsCategory.Look.summary(s, AccessState()))
-        assertEquals("7 pins · status lines on", SettingsCategory.Home.summary(s, AccessState()))
+        assertEquals("all rows on · status lines on", SettingsCategory.Home.summary(s, AccessState()))
+        assertEquals(
+            "5 of 7 rows on · 2 pinned · status lines on",
+            SettingsCategory.Home.summary(s.copy(hiddenHomeRows = setOf("Camera", "Maps"), pinnedApps = listOf("a/.A", "b/.B")), AccessState()),
+        )
         assertEquals("offline · notifications + calendar", SettingsCategory.Privacy.summary(s, AccessState(true, true)))
         assertEquals("dark · orange · your photo", SettingsCategory.Look.summary(s.copy(backgroundImage = 1L), AccessState()))
     }
@@ -78,8 +84,43 @@ class SettingsItemsTest {
         val home = items(SettingsCategory.Home)
         assertTrue(home.any { it is SettingItem.Label && it.title == "messaging apps" })
         assertTrue(home.any { it.key == "messaging_default" })
-        assertTrue(home.any { it.key == "messaging_show_all" })
+        // The list of apps to add stays folded until you ask for it.
+        assertTrue(home.any { it.key == "messaging_adding" })
+        assertTrue(home.none { it.key == "messaging_show_all" })
         // Labels are headings, not settings: search never returns them.
         assertTrue(searchSettings("messaging", all()).none { it.item is SettingItem.Label })
+    }
+
+    @Test
+    fun `every built-in row can be switched off except phone, messages and settings`() {
+        val home = items(SettingsCategory.Home)
+        val locked = home.filterIsInstance<SettingItem.Locked>().map { it.key }
+        assertEquals(listOf("row/Phone", "row/Messages", "row/settings"), locked)
+        val camera = home.filterIsInstance<SettingItem.Toggle>().first { it.key == "row/Camera" }
+        assertTrue(camera.on)
+        camera.onFlip()
+        assertEquals(setOf("Camera"), actions.settings.hiddenHomeRows)
+        assertEquals(HomeRow.entries - HomeRow.Camera, HomeRow.visible(actions.settings))
+        // Search finds rows by what you'd want to do with them.
+        assertTrue(searchSettings("hide camera", all()).any { it.item.key == "row/Camera" })
+    }
+
+    @Test
+    fun `phone and messages stay on even if a backup says they're hidden`() {
+        val s = LauncherSettings(hiddenHomeRows = setOf("Phone", "Messages", "Music"))
+        assertEquals(HomeRow.entries - HomeRow.Music, HomeRow.visible(s))
+        assertEquals(s, s.toggleHomeRow(HomeRow.Phone))
+    }
+
+    @Test
+    fun `home has a pinned apps section, empty to start`() {
+        val home = items(SettingsCategory.Home)
+        assertTrue(home.any { it is SettingItem.Label && it.title == "pinned apps" })
+        assertTrue(home.any { it.key == "pinned_none" })
+        assertTrue(home.any { it.key == "pinned_adding" && it.title == "pin an app" })
+        // Ghost word and glow are about how home looks, so they moved to look.
+        assertTrue(home.none { it.key == "ghost_word" || it.key == "glow" })
+        assertTrue(items(SettingsCategory.Look).any { it.key == "ghost_word" })
+        assertTrue(items(SettingsCategory.Look).any { it.key == "glow" })
     }
 }

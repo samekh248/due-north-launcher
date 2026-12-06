@@ -5,13 +5,14 @@ import app.duenorth.launcher.BuildConfig
 import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.apps.LaunchableApp
-import app.duenorth.launcher.data.apps.MessagingApps
+import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.GlassStrength
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.TextSize
 import app.duenorth.launcher.data.settings.ThemeMode
-import app.duenorth.launcher.feature.home.PinnedItem
+import app.duenorth.launcher.feature.home.HomeRow
+import app.duenorth.launcher.feature.home.toggleHomeRow
 
 /** The six settings categories (spec "Settings"). */
 enum class SettingsCategory(val label: String, val icon: ImageVector) {
@@ -27,15 +28,30 @@ enum class SettingsCategory(val label: String, val icon: ImageVector) {
  * What settings › home › messaging apps shows: the apps you picked (in order)
  * and the apps you could add. Built by SettingsViewModel from the installed apps.
  *
+ * @param adding true after "add a messenger": the apps you could add are listed
  * @param suggested apps that look like messengers (see AppsRepository.messengerPackages)
  * @param others every other app, only filled in after "show every app"
  */
 data class MessagingOptions(
     val chosen: List<LaunchableApp> = emptyList(),
+    val adding: Boolean = false,
+    val onToggleAdding: () -> Unit = {},
     val suggested: List<LaunchableApp> = emptyList(),
     val others: List<LaunchableApp> = emptyList(),
     val showingAll: Boolean = false,
     val onToggleShowAll: () -> Unit = {},
+)
+
+/**
+ * What settings › home › pinned apps shows: your pinned apps (in order) and,
+ * after "pin an app", every other installed app A–Z.
+ */
+data class PinnedOptions(
+    val chosen: List<LaunchableApp> = emptyList(),
+    val adding: Boolean = false,
+    val onToggleAdding: () -> Unit = {},
+    /** Only filled in while [adding]. */
+    val addable: List<LaunchableApp> = emptyList(),
 )
 
 /** Which optional data sources the user has allowed. Checked by the system, re-read on resume. */
@@ -53,7 +69,7 @@ data class AccessState(val notifications: Boolean = false, val calendar: Boolean
  *   ├─ Action      backup layout                     (does something)
  *   ├─ Expandable  open source licences ▸ list       (opens in place: no extra depth)
  *   ├─ Label       MESSAGING APPS · 2                (a small-caps heading)
- *   ├─ PickedApp   1 [icon] signal       ↑  remove   (one of your messengers)
+ *   ├─ PickedApp   1 [icon] signal       ↑  remove   (one of your messengers or pinned apps)
  *   └─ AddApp        [icon] telegram          add    (one you could add)
  */
 sealed interface SettingItem {
@@ -63,16 +79,24 @@ sealed interface SettingItem {
     /** Words search should match besides the title. */
     val searchText: String
 
-    data class Toggle(override val key: String, override val title: String, val sub: String, val on: Boolean, val onFlip: () -> Unit) : SettingItem {
-        override val searchText get() = sub
+    /** [extraSearch]: words search should also match that the screen doesn't show (e.g. "hide"). */
+    data class Toggle(
+        override val key: String,
+        override val title: String,
+        val sub: String,
+        val on: Boolean,
+        val extraSearch: String = "",
+        val onFlip: () -> Unit,
+    ) : SettingItem {
+        override val searchText get() = "$sub $extraSearch"
     }
 
     data class Access(override val key: String, override val title: String, val sub: String, val on: Boolean, val onTap: () -> Unit) : SettingItem {
         override val searchText get() = sub
     }
 
-    data class Locked(override val key: String, override val title: String, val sub: String) : SettingItem {
-        override val searchText get() = sub
+    data class Locked(override val key: String, override val title: String, val sub: String, val extraSearch: String = "") : SettingItem {
+        override val searchText get() = "$sub $extraSearch"
     }
 
     data class Choice(override val key: String, override val title: String, val options: List<Option>, val swatches: Boolean = false) : SettingItem {
@@ -99,22 +123,34 @@ sealed interface SettingItem {
         override val searchText get() = ""
     }
 
-    /** One of your messengers: [position] is its place on home (1 = top). */
+    /**
+     * One of your messengers or pinned apps: [position] is its place on home (1 = top).
+     * [searchWords] says which list it's in, so searching "pinned" finds it.
+     */
     data class PickedApp(
         override val key: String,
         val app: LaunchableApp,
         val position: Int,
         val onMoveUp: (() -> Unit)?,
         val onRemove: () -> Unit,
+        val searchWords: String,
+        /** The word that takes it off the list: "remove" for messengers, "unpin" for pins. */
+        val removeWord: String = "remove",
     ) : SettingItem {
         override val title get() = app.label.lowercase()
-        override val searchText get() = "messaging apps messages messenger"
+        override val searchText get() = searchWords
     }
 
-    /** An app you could add as a messenger. */
-    data class AddApp(override val key: String, val app: LaunchableApp, val onAdd: () -> Unit) : SettingItem {
+    /** An app you could add: as a messenger ("add") or to home ("pin"). */
+    data class AddApp(
+        override val key: String,
+        val app: LaunchableApp,
+        val onAdd: () -> Unit,
+        val searchWords: String,
+        val addWord: String = "add",
+    ) : SettingItem {
         override val title get() = app.label.lowercase()
-        override val searchText get() = "messaging apps messages messenger"
+        override val searchText get() = searchWords
     }
 }
 
@@ -141,7 +177,8 @@ val Licences = listOf(
 /** The accent status line under each category on the settings list. */
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
     SettingsCategory.Home -> listOfNotNull(
-        "${PinnedItem.entries.size} pins",
+        HomeRow.visible(s).size.let { on -> if (on == HomeRow.entries.size) "all rows on" else "$on of ${HomeRow.entries.size} rows on" },
+        s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
         s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
         "status lines ${onOff(s.showStatusLines)}",
     ).joinToString(" · ")
@@ -177,23 +214,19 @@ fun settingItems(
     actions: SettingsActions,
     backgroundStatus: String? = null,
     messaging: MessagingOptions = MessagingOptions(),
+    pinned: PinnedOptions = PinnedOptions(),
 ): List<SettingItem> {
     val update = actions::update
     fun toggle(key: String, title: String, sub: String, on: Boolean, flip: (LauncherSettings) -> LauncherSettings) =
         SettingItem.Toggle(key, title, sub, on) { update(flip) }
 
     return when (category) {
-        SettingsCategory.Home -> listOf(
-            toggle("status_lines", "status lines", "one line of live data under each pin", s.showStatusLines) {
-                it.copy(showStatusLines = !it.showStatusLines)
-            },
-            toggle("ghost_word", "ghost word", "faint day name behind the title", s.showGhostWord) {
-                it.copy(showGhostWord = !it.showGhostWord)
-            },
-            toggle("glow", "background glow", "soft accent light behind the glass", s.showGlow) {
-                it.copy(showGlow = !it.showGlow)
-            },
-        ) + messagingItems(messaging, update)
+        // What's on home, in the order it appears there: rows, then pins, then how messages opens.
+        // (How home *looks*, like the ghost word and glow, lives in look.)
+        SettingsCategory.Home ->
+            homeRowItems(s, messaging.chosen.size, update) +
+                pinnedItems(pinned, update) +
+                messagingItems(messaging, update)
         SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
                 key = "mode",
@@ -227,6 +260,9 @@ fun settingItems(
             } else {
                 null
             },
+            toggle("glow", "background glow", "soft accent light behind the glass", s.showGlow) {
+                it.copy(showGlow = !it.showGlow)
+            },
             toggle(
                 "album_art_background",
                 "album art behind the glass",
@@ -237,6 +273,9 @@ fun settingItems(
             },
             toggle("glow_drift", "glow drift", "the background drifts slowly and follows the tilt of your phone", s.glowDrift) {
                 it.copy(glowDrift = !it.glowDrift)
+            },
+            toggle("ghost_word", "ghost word", "faint day name behind the title", s.showGhostWord) {
+                it.copy(showGhostWord = !it.showGhostWord)
             },
         )
         SettingsCategory.Privacy -> listOf(
@@ -290,25 +329,131 @@ fun settingItems(
     }
 }
 
-/**
- * settings › home › messaging apps, as rows. Each row is its own list item,
- * so when you move an app up, the rows slide past each other (animateItem).
+/*
+ * settings › home, top to bottom. Each row is its own list item, so when you
+ * move an app up, the rows slide past each other (animateItem), and opening a
+ * picker fades its apps in under the word you tapped.
  *
+ *   ROWS ON HOME
+ *   music ......................... on      tap to hide it from home
+ *   phone ......................... always  calls and texts can't be hidden
+ *   messages ...................... always
+ *   camera, browser, calendar, maps  on
+ *   settings ...................... always
+ *   status lines .................. on
+ *   PINNED APPS · 2
+ *   1  spotify          ↑  unpin
+ *   2  notion           ↑  unpin
+ *   pin an app ▸                            opens every app, A–Z, with "pin"
  *   MESSAGING APPS · 2
- *   1  signal        ↑  remove
- *   2  whatsapp      ↑  remove
- *   ADD A MESSENGER
- *      telegram            add
- *   show every app
+ *   1  signal           ↑  remove
+ *   add a messenger ▸                       opens suggestions + "show every app"
  */
+
+/** Words that make search find a home row, whichever row it is. */
+private const val HOME_ROW_SEARCH = "rows on home show hide menu"
+
+private fun homeRowItems(
+    s: LauncherSettings,
+    messengerCount: Int,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = buildList {
+    add(SettingItem.Label("rows_label", "rows on home"))
+    HomeRow.entries.forEach { row ->
+        val key = "row/${row.name}"
+        if (row.alwaysOn) {
+            add(SettingItem.Locked(key, row.label, row.alwaysOnReason(messengerCount), HOME_ROW_SEARCH))
+        } else {
+            val on = row.name !in s.hiddenHomeRows
+            add(SettingItem.Toggle(key, row.label, row.description, on, HOME_ROW_SEARCH) { update { it.toggleHomeRow(row) } })
+        }
+    }
+    add(SettingItem.Locked("row/settings", "settings", "always the last row, so you can get back here", HOME_ROW_SEARCH))
+    add(
+        SettingItem.Toggle("status_lines", "status lines", "one line of live data under each row", s.showStatusLines) {
+            update { it.copy(showStatusLines = !it.showStatusLines) }
+        },
+    )
+}
+
+/** What each built-in row does, as the line under its switch. */
+private val HomeRow.description: String
+    get() = when (this) {
+        HomeRow.Music -> "opens the player · now playing and controls"
+        HomeRow.Camera -> "your default camera · torch and in-use state"
+        HomeRow.Browser -> "your default browser"
+        HomeRow.Calendar -> "today's events and your next alarm"
+        HomeRow.Maps -> "your default maps app"
+        HomeRow.Phone, HomeRow.Messages -> ""
+    }
+
+/** Why phone and messages can't be switched off, plus what messages does right now. */
+private fun HomeRow.alwaysOnReason(messengerCount: Int): String = when (this) {
+    HomeRow.Phone -> "a phone can always call · missed calls show here"
+    HomeRow.Messages -> when (messengerCount) {
+        0 -> "a phone can always text · opens your default texting app"
+        1 -> "a phone can always text · opens your messenger"
+        else -> "a phone can always text · unfolds your $messengerCount messengers"
+    }
+    else -> ""
+}
+
+/** settings › home › pinned apps: your pins, then (after "pin an app") every other app. */
+private fun pinnedItems(
+    pinned: PinnedOptions,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = buildList {
+    val words = "pinned apps pin home shortcut"
+    val chosen = pinned.chosen
+    add(SettingItem.Label("pinned_label", if (chosen.isEmpty()) "pinned apps" else "pinned apps · ${chosen.size}"))
+    if (chosen.isEmpty()) {
+        add(SettingItem.Info("pinned_none", "nothing pinned yet", "pin any app as its own row, above settings"))
+    }
+    chosen.forEachIndexed { index, app ->
+        val key = app.settingsKey
+        add(
+            SettingItem.PickedApp(
+                key = "pinned/$key",
+                app = app,
+                position = index + 1,
+                onMoveUp = if (index == 0) null else ({ update { it.copy(pinnedApps = SavedList.moveUp(it.pinnedApps, key)) } }),
+                onRemove = { update { it.copy(pinnedApps = SavedList.remove(it.pinnedApps, key)) } },
+                searchWords = words,
+                removeWord = "unpin",
+            ),
+        )
+    }
+    add(
+        SettingItem.Action(
+            "pinned_adding",
+            if (pinned.adding) "done pinning" else "pin an app",
+            if (pinned.adding) "hide the list of apps" else "or press and hold any app in all apps",
+            pinned.onToggleAdding,
+        ),
+    )
+    pinned.addable.forEach { app ->
+        add(
+            SettingItem.AddApp(
+                key = "pinned_add/${app.settingsKey}",
+                app = app,
+                onAdd = { update { it.copy(pinnedApps = SavedList.add(it.pinnedApps, app.settingsKey)) } },
+                searchWords = words,
+                addWord = "pin",
+            ),
+        )
+    }
+}
+
+/** settings › home › messaging apps: your messengers, then (after "add a messenger") ones you could add. */
 private fun messagingItems(
     messaging: MessagingOptions,
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ): List<SettingItem> = buildList {
+    val words = "messaging apps messages messenger"
     val chosen = messaging.chosen
     add(SettingItem.Label("messaging_label", if (chosen.isEmpty()) "messaging apps" else "messaging apps · ${chosen.size}"))
     when (chosen.size) {
-        0 -> add(SettingItem.Info("messaging_default", "your default texting app", "messages opens it. add apps below to choose between them"))
+        0 -> add(SettingItem.Info("messaging_default", "your default texting app", "messages opens it. add apps to choose between them"))
         1 -> add(SettingItem.Info("messaging_one", "opens straight away", "add another and messages unfolds to show them all"))
     }
     chosen.forEachIndexed { index, app ->
@@ -318,19 +463,28 @@ private fun messagingItems(
                 key = "messaging_picked/$key",
                 app = app,
                 position = index + 1,
-                onMoveUp = if (index == 0) null else ({ update { it.copy(messagingApps = MessagingApps.moveUp(it.messagingApps, key)) } }),
-                onRemove = { update { it.copy(messagingApps = MessagingApps.remove(it.messagingApps, key)) } },
+                onMoveUp = if (index == 0) null else ({ update { it.copy(messagingApps = SavedList.moveUp(it.messagingApps, key)) } }),
+                onRemove = { update { it.copy(messagingApps = SavedList.remove(it.messagingApps, key)) } },
+                searchWords = words,
             ),
         )
     }
+    add(
+        SettingItem.Action(
+            "messaging_adding",
+            if (messaging.adding) "done adding" else "add a messenger",
+            if (messaging.adding) "hide the list of apps" else "signal, whatsapp, telegram and more",
+            messaging.onToggleAdding,
+        ),
+    )
+    if (!messaging.adding) return@buildList
     fun addRow(app: LaunchableApp) = SettingItem.AddApp(
         key = "messaging_add/${app.settingsKey}",
         app = app,
-        onAdd = { update { it.copy(messagingApps = MessagingApps.add(it.messagingApps, app.settingsKey)) } },
+        onAdd = { update { it.copy(messagingApps = SavedList.add(it.messagingApps, app.settingsKey)) } },
+        searchWords = words,
     )
-    val addable = messaging.suggested + messaging.others
-    if (addable.isNotEmpty()) add(SettingItem.Label("messaging_add_label", "add a messenger"))
-    addable.forEach { add(addRow(it)) }
+    (messaging.suggested + messaging.others).forEach { add(addRow(it)) }
     add(
         SettingItem.Action(
             "messaging_show_all",

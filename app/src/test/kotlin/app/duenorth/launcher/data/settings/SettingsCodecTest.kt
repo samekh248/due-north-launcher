@@ -20,6 +20,8 @@ class SettingsCodecTest {
             highContrast = true,
             hand = Hand.Right,
             messagingApps = listOf("org.thoughtcrime.securesms/.RoutingActivity", "com.whatsapp/.Main", "a/.B", "c/.D"),
+            hiddenHomeRows = setOf("Camera", "Maps"),
+            pinnedApps = listOf("com.spotify.music/.MainActivity", "notion.id/.MainActivity"),
         )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
     }

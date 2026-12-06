@@ -29,7 +29,7 @@ import java.time.ZoneId
  *
  *   camera ───┐
  *   clock ────┤
- *   calendar ─┼──▶ combine ──▶ HomeStatusText (pure) ──▶ Map<PinnedItem, String?>
+ *   calendar ─┼──▶ combine ──▶ HomeStatusText (pure) ──▶ Map<HomeRow, String?>
  *   notifs ───┤
  *   music ────┤
  *   defaults ─┘
@@ -88,6 +88,11 @@ class HomeViewModel(
         digest.mapLatest { d -> d.messagesByApp.mapValues { (_, summary) -> HomeStatusText.messages(summary) } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    /** Package name → waiting notifications, for the status line under each pinned app. */
+    val notificationsByApp: StateFlow<Map<String, Int>> =
+        notifications.facts.mapLatest { NotificationDigest.countByApp(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     private val deviceFacts = combine(device.camera, device.clock, events) { camera, clock, todays ->
         Triple(camera, clock, todays)
     }
@@ -96,16 +101,16 @@ class HomeViewModel(
         Triple(d, playing, apps)
     }
 
-    val statuses: StateFlow<Map<PinnedItem, String?>> =
+    val statuses: StateFlow<Map<HomeRow, String?>> =
         combine(deviceFacts, appFacts) { (camera, clock, todays), (d, playing, apps) ->
             val now = LocalDateTime.now()
             mapOf(
-                PinnedItem.Music to HomeStatusText.music(playing, apps.music),
-                PinnedItem.Phone to HomeStatusText.phone(d.missedCalls),
-                PinnedItem.Messages to HomeStatusText.messages(d.messages),
-                PinnedItem.Camera to HomeStatusText.camera(camera),
-                PinnedItem.Browser to HomeStatusText.defaultApp(apps.browser, "browser"),
-                PinnedItem.Calendar to HomeStatusText.calendar(
+                HomeRow.Music to HomeStatusText.music(playing, apps.music),
+                HomeRow.Phone to HomeStatusText.phone(d.missedCalls),
+                HomeRow.Messages to HomeStatusText.messages(d.messages),
+                HomeRow.Camera to HomeStatusText.camera(camera),
+                HomeRow.Browser to HomeStatusText.defaultApp(apps.browser, "browser"),
+                HomeRow.Calendar to HomeStatusText.calendar(
                     reminder = d.calendarReminder,
                     events = todays,
                     nowMillis = System.currentTimeMillis(),
@@ -117,7 +122,7 @@ class HomeViewModel(
                     },
                     formatAlarmTime = device::formatTime,
                 ),
-                PinnedItem.Maps to HomeStatusText.defaultApp(apps.maps, "maps"),
+                HomeRow.Maps to HomeStatusText.defaultApp(apps.maps, "maps"),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 

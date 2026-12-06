@@ -19,13 +19,27 @@ data class LauncherSettings(
     val backgroundImage: Long = 0L,
     /** While music plays, its album cover becomes the background behind the glass. */
     val albumArtBackground: Boolean = true,
+    /** The faint day name behind the title (settings › look). */
+    val showGhostWord: Boolean = true,
+    /** Soft accent light behind the glass (settings › look). */
+    val showGlow: Boolean = true,
     // home
     val showStatusLines: Boolean = true,
-    val showGhostWord: Boolean = true,
-    val showGlow: Boolean = true,
+    /**
+     * settings › home › rows on home: the built-in rows you've switched off,
+     * by name ("Camera", "Maps"…, see HomeRow). Saving the *hidden* ones means
+     * a row added in a future version shows up on its own.
+     * Phone, messages and settings can't be hidden.
+     */
+    val hiddenHomeRows: Set<String> = emptySet(),
+    /**
+     * settings › home › pinned apps: installed apps with their own row on
+     * home, in order, above settings. Saved like messagingApps (see SavedList).
+     */
+    val pinnedApps: List<String> = emptyList(),
     /**
      * settings › home › messaging apps: the messengers the messages row
-     * opens, in order. Empty = your default texting app. See MessagingApps.
+     * opens, in order. Empty = your default texting app. See MessagingApps and SavedList.
      */
     val messagingApps: List<String> = emptyList(),
     // music

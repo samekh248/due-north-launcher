@@ -87,4 +87,11 @@ class HomeStatusTextTest {
         assertNull(HomeStatusText.defaultApp("Maps", "maps"))
         assertEquals("chrome", HomeStatusText.defaultApp("chrome", "browser"))
     }
+
+    @Test
+    fun `pinned app phrases`() {
+        assertNull(HomeStatusText.appNotifications(0))
+        assertEquals("1 notification", HomeStatusText.appNotifications(1))
+        assertEquals("4 notifications", HomeStatusText.appNotifications(4))
+    }
 }

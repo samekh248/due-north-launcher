@@ -9,7 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,6 +54,9 @@ fun ListRow(
     leading: (@Composable () -> Unit)? = null,
     /** Extra controls at the far end of the row (home's music row: play/pause, next). */
     trailing: (@Composable () -> Unit)? = null,
+    /** Press and hold (all apps: pin to home). TalkBack offers it as a second action, named [onLongClickLabel]. */
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
@@ -62,7 +65,14 @@ fun ListRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = if (compact) DueNorthLayout.CompactRowMinHeight else DueNorthLayout.RowMinHeight)
-            .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+            // combinedClickable = clickable plus press-and-hold. With no onLongClick it behaves exactly like clickable.
+            .combinedClickable(
+                onClickLabel = onClickLabel,
+                role = Role.Button,
+                onLongClickLabel = onLongClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
             .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
