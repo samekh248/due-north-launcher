@@ -64,7 +64,7 @@ data class AccessState(val notifications: Boolean = false, val calendar: Boolean
  *   ├─ Toggle      status lines ............ on      (tap flips, instantly)
  *   ├─ Access      notification access ..... off     (tap asks the system)
  *   ├─ Locked      works offline ........... always  (a guarantee, not a switch)
- *   ├─ Choice      MODE   dark  light                (pick one word)
+ *   ├─ Choice      MODE   system  dark  light        (pick one word)
  *   ├─ Info        0 bytes sent                      (just a fact)
  *   ├─ Action      backup layout                     (does something)
  *   ├─ Expandable  open source licences ▸ list       (opens in place: no extra depth)

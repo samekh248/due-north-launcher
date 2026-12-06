@@ -11,7 +11,7 @@ import app.duenorth.launcher.core.designsystem.AccentColor
  */
 data class LauncherSettings(
     // look
-    val themeMode: ThemeMode = ThemeMode.Dark,
+    val themeMode: ThemeMode = ThemeMode.System,
     val accent: AccentColor = AccentColor.Orange,
     val glowDrift: Boolean = true,
     val glass: GlassStrength = GlassStrength.Frosted,
@@ -80,9 +80,28 @@ enum class Hand(val label: String) {
     val oneHanded: Boolean get() = this != Both
 }
 
+/**
+ * settings › look › mode.
+ *
+ *   System — follow Android's own dark theme setting (Settings › Display),
+ *            switching live when it changes, e.g. on a sunset schedule.
+ *   Dark   — always dark.
+ *   Light  — always light.
+ *
+ * System is the default so a new install matches the rest of the phone.
+ */
 enum class ThemeMode(val label: String) {
+    System("system"),
     Dark("dark"),
     Light("light"),
+    ;
+
+    /** Whether to draw the dark theme, given whether Android is in dark mode right now. */
+    fun isDark(systemIsDark: Boolean): Boolean = when (this) {
+        System -> systemIsDark
+        Dark -> true
+        Light -> false
+    }
 }
 
 /** Multiplier applied to list text (spec: "text size rescales the list"). */

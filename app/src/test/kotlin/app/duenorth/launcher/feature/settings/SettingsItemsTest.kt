@@ -62,14 +62,14 @@ class SettingsItemsTest {
     @Test
     fun `summaries describe current values`() {
         val s = LauncherSettings()
-        assertEquals("dark · orange", SettingsCategory.Look.summary(s, AccessState()))
+        assertEquals("system · orange", SettingsCategory.Look.summary(s, AccessState()))
         assertEquals("all rows on · status lines on", SettingsCategory.Home.summary(s, AccessState()))
         assertEquals(
             "5 of 7 rows on · 2 pinned · status lines on",
             SettingsCategory.Home.summary(s.copy(hiddenHomeRows = setOf("Camera", "Maps"), pinnedApps = listOf("a/.A", "b/.B")), AccessState()),
         )
         assertEquals("offline · notifications + calendar", SettingsCategory.Privacy.summary(s, AccessState(true, true)))
-        assertEquals("dark · orange · your photo", SettingsCategory.Look.summary(s.copy(backgroundImage = 1L), AccessState()))
+        assertEquals("system · orange · your photo", SettingsCategory.Look.summary(s.copy(backgroundImage = 1L), AccessState()))
     }
 
     @Test

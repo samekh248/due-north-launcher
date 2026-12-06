@@ -33,6 +33,19 @@ class SettingsCodecTest {
     }
 
     @Test
+    fun `new installs follow the system theme`() {
+        assertEquals(ThemeMode.System, LauncherSettings().themeMode)
+    }
+
+    @Test
+    fun `system mode follows android, the others ignore it`() {
+        assertEquals(true, ThemeMode.System.isDark(systemIsDark = true))
+        assertEquals(false, ThemeMode.System.isDark(systemIsDark = false))
+        assertEquals(true, ThemeMode.Dark.isDark(systemIsDark = false))
+        assertEquals(false, ThemeMode.Light.isDark(systemIsDark = true))
+    }
+
+    @Test
     fun `a file that isn't a backup is rejected`() {
         assertNull(SettingsCodec.decode("hello world"))
     }
