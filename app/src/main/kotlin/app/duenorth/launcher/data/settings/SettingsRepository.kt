@@ -107,6 +107,7 @@ class SettingsRepository(
         this[Keys.accent] = s.accent.name
         this[Keys.showStatusLines] = s.showStatusLines
         this[Keys.showGhostWord] = s.showGhostWord
+        this[Keys.marqueeText] = s.marqueeText
         this[Keys.showGlow] = s.showGlow
         this[Keys.messagingApps] = SavedList.encode(s.messagingApps)
         this[Keys.hiddenHomeRows] = SavedList.encode(s.hiddenHomeRows.sorted())
@@ -129,6 +130,7 @@ class SettingsRepository(
             accent = enumOrDefault(this[Keys.accent], defaults.accent),
             showStatusLines = this[Keys.showStatusLines] ?: defaults.showStatusLines,
             showGhostWord = this[Keys.showGhostWord] ?: defaults.showGhostWord,
+            marqueeText = this[Keys.marqueeText] ?: defaults.marqueeText,
             showGlow = this[Keys.showGlow] ?: defaults.showGlow,
             messagingApps = SavedList.decode(this[Keys.messagingApps]),
             hiddenHomeRows = SavedList.decode(this[Keys.hiddenHomeRows]).toSet(),
@@ -155,6 +157,7 @@ class SettingsRepository(
         val accent = stringPreferencesKey("accent")
         val showStatusLines = booleanPreferencesKey("show_status_lines")
         val showGhostWord = booleanPreferencesKey("show_ghost_word")
+        val marqueeText = stringPreferencesKey("marquee_text")
         val showGlow = booleanPreferencesKey("show_glow")
         val messagingApps = stringPreferencesKey("messaging_apps")
         val hiddenHomeRows = stringPreferencesKey("hidden_home_rows")

@@ -133,6 +133,7 @@ private fun animateColors(target: DueNorthColors): DueNorthColors {
         glowAccent = animate(target.glowAccent),
         glowViolet = animate(target.glowViolet),
         ghost = animate(target.ghost),
+        marquee = animate(target.marquee),
         bevelHighlight = animate(target.bevelHighlight),
         bevelShadow = animate(target.bevelShadow),
     )

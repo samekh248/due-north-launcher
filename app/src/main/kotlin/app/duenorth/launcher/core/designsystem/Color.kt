@@ -70,6 +70,8 @@ data class DueNorthColors(
     val glowViolet: Color,
     /** The huge faint day word behind the title. */
     val ghost: Color,
+    /** Your scrolling text above the day word: the ghost's colour, a little more opaque. */
+    val marquee: Color,
     /** Raised-screen bevel: light on the top-left edges, shadow on the bottom-right. */
     val bevelHighlight: Color,
     val bevelShadow: Color,
@@ -113,6 +115,7 @@ fun dueNorthColors(
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.32f) else Color.Transparent,
             glowViolet = if (showGlow) Violet.copy(alpha = 0.26f) else Color.Transparent,
             ghost = text.copy(alpha = 0.06f),
+            marquee = text.copy(alpha = 0.11f),
             bevelHighlight = Color(0xFF40434D).copy(alpha = 0.55f),
             bevelShadow = Color.Black.copy(alpha = 0.65f),
         )
@@ -136,6 +139,7 @@ fun dueNorthColors(
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.28f) else Color.Transparent,
             glowViolet = if (showGlow) Violet.copy(alpha = 0.22f) else Color.Transparent,
             ghost = text.copy(alpha = 0.06f),
+            marquee = text.copy(alpha = 0.11f),
             bevelHighlight = Color.White.copy(alpha = 0.95f),
             bevelShadow = Color(0xFFA3A8B6).copy(alpha = 0.50f),
         )

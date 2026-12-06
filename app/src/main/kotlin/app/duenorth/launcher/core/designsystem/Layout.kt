@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
  *   ┌──────────────────────────────────┐
  *   │ status bar (real inset)          │
  *   │  12 ─ title (not on home)        │
+ *   │  22 ─ scrolling text (home only) │
  *   │  88 ─ ghost word (behind)        │
  *   │ 114 ─            (→) arrow       │
  *   │ 120 ─ section label              │
@@ -27,6 +28,8 @@ object DueNorthLayout {
     val TitleStart = 20.dp
     val GhostTop = 88.dp
     val GhostStart = 18.dp
+    /** Your scrolling text on home: a 60sp line that ends just where the ghost word begins. */
+    val MarqueeTop = 22.dp
     val SectionTop = 120.dp
     val SectionStart = 24.dp
     val ArrowTop = 114.dp

@@ -47,6 +47,13 @@ object DueNorthMotion {
     val GhostSlide = 96.dp
 
     /**
+     * Your scrolling text glides across home at this steady speed, in dp per
+     * second: slow enough to read without chasing it. It enters from the
+     * right edge, leaves by the left, and then comes round again.
+     */
+    const val MARQUEE_DP_PER_SECOND = 34f
+
+    /**
      * How far the accent glow slides at full tilt (tilt parallax). The violet
      * glow slides half as far the OTHER way, so the two visibly part and
      * cross: that relative motion is what reads as depth through the blur.

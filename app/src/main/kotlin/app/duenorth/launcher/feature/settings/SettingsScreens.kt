@@ -56,6 +56,7 @@ import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.SearchField
 import app.duenorth.launcher.core.designsystem.components.SearchWithList
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
+import app.duenorth.launcher.core.designsystem.components.TextEntryRow
 import app.duenorth.launcher.core.designsystem.components.WordSwitchRow
 import app.duenorth.launcher.core.designsystem.components.WordTone
 import app.duenorth.launcher.core.designsystem.entrance
@@ -250,6 +251,15 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
         is SettingItem.Info -> DetailRow(item.title, item.sub, modifier)
         is SettingItem.Action -> DetailRow(item.title, item.sub, modifier, onClick = item.onClick)
         is SettingItem.Expandable -> ExpandableRow(item.title, item.sub, item.lines, modifier)
+        is SettingItem.TextEntry -> TextEntryRow(
+            title = item.title,
+            sub = item.sub,
+            value = item.value,
+            placeholder = item.placeholder,
+            maxLength = item.maxLength,
+            onValueChange = item.onChange,
+            modifier = modifier,
+        )
         is SettingItem.Label -> SectionLabel(item.title, modifier)
         is SettingItem.PickedApp -> PickedAppRow(item, modifier)
         is SettingItem.AddApp -> AddAppRow(item, modifier)
