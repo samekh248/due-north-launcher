@@ -116,6 +116,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                     HomeScreen(
                         settings = settings,
                         onOpenMusic = navigator::openMusic,
+                        onOpenNowPlaying = navigator::openNowPlaying,
                         onOpenSettings = navigator::openSettings,
                     )
                 }

@@ -26,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,15 +43,17 @@ import app.duenorth.launcher.core.util.clipRevealOptions
 import app.duenorth.launcher.core.util.toAndroidRect
 import app.duenorth.launcher.core.util.trackLaunchBounds
 import app.duenorth.launcher.data.apps.AppsRepository
+import app.duenorth.launcher.data.apps.DefaultAppResolver
+import app.duenorth.launcher.data.apps.DefaultAppResolver.Job
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.LauncherSettings
-import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 
 @Composable
 fun HomeScreen(
     settings: LauncherSettings,
     onOpenMusic: () -> Unit,
+    onOpenNowPlaying: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -96,10 +97,6 @@ fun HomeScreen(
     var keepPlayerAfterPause by remember { mutableStateOf(false) }
     LaunchedEffect(playing == null) { if (playing == null) keepPlayerAfterPause = false }
     val showPlayer = settings.musicOnHome && playing.let { it != null && (it.isPlaying || keepPlayerAfterPause) }
-    val art = rememberNowPlayingArt(
-        playing.takeIf { showPlayer },
-        with(LocalDensity.current) { DueNorthLayout.HomeArt.roundToPx() },
-    )
 
     // Each time home comes to the front, re-check default apps and permissions.
     LifecycleResumeEffect(Unit) {
@@ -154,6 +151,8 @@ fun HomeScreen(
                         when {
                             // A tap on another row while messengers are open just folds them away.
                             messagesOpen && pin != HomeRow.Messages -> messagesOpen = false
+                            // While the player shows (music playing), straight to now playing.
+                            pin == HomeRow.Music && showPlayer -> onOpenNowPlaying()
                             pin == HomeRow.Music -> onOpenMusic()
                             unfolds -> messagesOpen = !messagesOpen
                             // Exactly one messenger picked: open it, no questions asked.
@@ -173,7 +172,7 @@ fun HomeScreen(
                         .graphicsLayer { alpha = if (pin == HomeRow.Messages) 1f else othersAlpha }
                         .trackLaunchBounds(bounds),
                     leading = if (pin == HomeRow.Music) {
-                        { MusicRowLeading(showPlayer, art) }
+                        { MusicRowLeading(showPlayer, isPlaying = playing?.isPlaying == true) }
                     } else {
                         null
                     },
@@ -266,21 +265,28 @@ private fun visibleStatus(item: HomeRow, status: String?, settings: LauncherSett
     else -> status
 }
 
-/** Builds an "open the default X app" intent. No package names, no permissions. */
-private fun intentFor(item: HomeRow, hasMissedCalls: Boolean): Intent = when (item) {
-    // With missed calls waiting, jump straight to the call log in the user's dialer.
-    HomeRow.Phone -> if (hasMissedCalls) {
-        Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE)
-    } else {
-        Intent(Intent.ACTION_DIAL)
-    }
-    HomeRow.Camera -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-    HomeRow.Messages -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
-    HomeRow.Browser -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
-    HomeRow.Calendar -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
-    HomeRow.Maps -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS)
-    HomeRow.Music -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
-}.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+/**
+ * Builds an "open the default X app" intent. No hard-coded package names, no
+ * permissions. Rows that name an app (browser, maps…) ask DefaultAppResolver,
+ * so the app that opens is always the one the status line names.
+ */
+private fun intentFor(context: Context, item: HomeRow, hasMissedCalls: Boolean): Intent {
+    val defaults = DefaultAppResolver(context)
+    return when (item) {
+        // With missed calls waiting, jump straight to the call log in the user's dialer.
+        HomeRow.Phone -> if (hasMissedCalls) {
+            Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE)
+        } else {
+            Intent(Intent.ACTION_DIAL)
+        }
+        HomeRow.Camera -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+        HomeRow.Messages -> defaults.launchIntentFor(Job.Messaging)
+        HomeRow.Browser -> defaults.launchIntentFor(Job.Browser)
+        HomeRow.Calendar -> defaults.launchIntentFor(Job.Calendar)
+        HomeRow.Maps -> defaults.launchIntentFor(Job.Maps)
+        HomeRow.Music -> defaults.launchIntentFor(Job.Music)
+    }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+}
 
 /** Opens one of your messengers, growing its window out of the tapped row. */
 private fun launchApp(context: Context, apps: AppsRepository, view: View, bounds: LaunchBounds, app: LaunchableApp) {
@@ -293,7 +299,7 @@ private fun launchApp(context: Context, apps: AppsRepository, view: View, bounds
 private fun openDefaultApp(context: Context, view: View, bounds: LaunchBounds, item: HomeRow, hasMissedCalls: Boolean) {
     val options = clipRevealOptions(view, bounds)
     try {
-        context.startActivity(intentFor(item, hasMissedCalls), options)
+        context.startActivity(intentFor(context, item, hasMissedCalls), options)
     } catch (_: ActivityNotFoundException) {
         if (item == HomeRow.Phone && hasMissedCalls) {
             // Some dialers don't handle the call-log intent: fall back to the keypad.
