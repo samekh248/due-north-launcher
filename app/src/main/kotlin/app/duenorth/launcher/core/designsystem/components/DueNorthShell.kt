@@ -401,8 +401,8 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
  * face, a little more opaque, on the line just above it:
  *
  *   ┌──────────────────────────────┐
- *   │      good morning, dust‹‹‹‹‹‹│ ← glides left at a steady, slow speed
- *   │ saturday                     │ ← ghost word
+ *   │   good morn‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹│ ← glides left at a steady, slow speed
+ *   │ saturday                     │ ← ghost word, slightly overlapped
  *
  * The first pass starts where the text would rest (so it's readable the
  * moment home appears); after that it enters from the right edge and leaves

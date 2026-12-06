@@ -64,11 +64,8 @@ data class DueNorthTypography(
         fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 120.sp,
         letterSpacing = (-5).sp, lineHeight = 120.sp,
     ),
-    /**
-     * Your scrolling text above the ghost word: the same face, weight and tight
-     * tracking, at about half the size so it fits between the status bar and the day.
-     */
-    val marquee: TextStyle = ghost.copy(fontSize = 60.sp, lineHeight = 60.sp, letterSpacing = (-2.5).sp),
+    /** Your scrolling text above the ghost word: exactly the ghost word's style (120 SemiBold, −5). */
+    val marquee: TextStyle = ghost,
     /** Section under the title ("apps", "look"): 30 Light, secondary colour. */
     val section: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 34.sp,
