@@ -270,7 +270,7 @@ fun settingItems(
         SettingsCategory.Home ->
             homeAppItems(access, actions) +
                 homeRowItems(s, messaging.chosen.size, update) +
-                pinnedItems(pinned, update) +
+                pinnedItems(pinned, access, actions, update) +
                 messagingItems(messaging, update)
         SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
@@ -488,11 +488,23 @@ private fun HomeRow.alwaysOnReason(messengerCount: Int): String = when (this) {
 /** settings › home › pinned apps: your pins, then (after "pin an app") every other app. */
 private fun pinnedItems(
     pinned: PinnedOptions,
+    access: AccessState,
+    actions: SettingsActions,
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ): List<SettingItem> = buildList {
     val words = "pinned apps pin home shortcut"
     val chosen = pinned.chosen
     add(SettingItem.Label("pinned_label", if (chosen.isEmpty()) "pinned apps" else "pinned apps · ${chosen.size}"))
+    // A pinned app's status line comes from its notifications: say so where you'd look for it.
+    if (chosen.isNotEmpty() && !access.notifications) {
+        add(
+            SettingItem.Access(
+                "pinned_notification_access", "show their notifications",
+                "turn on notification access to see each app's count and newest message on home",
+                on = false, onTap = actions::requestNotificationAccess,
+            ),
+        )
+    }
     if (chosen.isEmpty()) {
         add(SettingItem.Info("pinned_none", "nothing pinned yet", "pin any app as its own row, above settings"))
     }

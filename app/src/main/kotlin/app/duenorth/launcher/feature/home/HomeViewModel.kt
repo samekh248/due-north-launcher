@@ -41,7 +41,7 @@ import java.time.ZoneId
 class HomeViewModel(
     private val device: DeviceStatusRepository,
     calendar: CalendarRepository,
-    notifications: NotificationStatusRepository,
+    private val notificationRepository: NotificationStatusRepository,
     private val nowPlayingRepository: NowPlayingRepository,
     settings: StateFlow<LauncherSettings?>,
 ) : ViewModel() {
@@ -59,7 +59,10 @@ class HomeViewModel(
     /** Bumped every time home comes to the front: re-checks defaults and permissions. */
     private val resumes = MutableStateFlow(0)
 
-    fun onResume() = resumes.update { it + 1 }
+    fun onResume() {
+        notificationRepository.ensureConnected()
+        resumes.update { it + 1 }
+    }
 
     private val defaults = resumes
         .mapLatest { device.defaultApps() }
@@ -79,7 +82,7 @@ class HomeViewModel(
         picked.ifEmpty { setOfNotNull(apps.messagingPackage) }
     }
 
-    private val digest = combine(notifications.facts, messagingPackages) { facts, packages ->
+    private val digest = combine(notificationRepository.facts, messagingPackages) { facts, packages ->
         NotificationDigest.from(facts, packages)
     }
 
@@ -90,7 +93,7 @@ class HomeViewModel(
 
     /** Package name → waiting notifications (count + newest words), for the line under each pinned app. */
     val notificationsByApp: StateFlow<Map<String, NotificationDigest.AppSummary>> =
-        notifications.facts.mapLatest { NotificationDigest.byApp(it) }
+        notificationRepository.facts.mapLatest { NotificationDigest.byApp(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val deviceFacts = combine(device.camera, device.clock, events) { camera, clock, todays ->
