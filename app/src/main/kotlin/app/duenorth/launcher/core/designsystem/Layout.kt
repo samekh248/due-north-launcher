@@ -34,11 +34,9 @@ object DueNorthLayout {
     /** One-handed: the arrow sits this far above the gesture bar, 22dp in from its side. */
     val ArrowBottom = 24.dp
 
-    /** Home's music row while something plays: album art in place of the icon, and small controls. */
-    val HomeArt = 48.dp
-
     /** App icons in the all apps list (an adaptive icon's glyph fills about two thirds). */
     val AppIcon = 32.dp
+    /** Home's music row while something plays: the small controls at the row's end. */
     val MiniControl = 48.dp
     /** settings › home › messaging apps: width of the "1 2 3" column, and the gap between parts of a row. */
     val PickerNumber = 14.dp

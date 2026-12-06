@@ -59,6 +59,23 @@ object MusicLayout {
     const val SwipeRemoveFraction = 0.4f
 }
 
+/**
+ * The little equaliser on home's music row while a song plays:
+ *
+ *   ▌ ▐ ▌ ▐ ▌   5 bars, accent colour, bouncing out of step;
+ *               paused, they settle to a still, low skyline.
+ */
+object Waveform {
+    const val BARS = 5
+    val BarWidth = 3.dp
+    /** Shortest a bar gets, as a share of the slot's height. */
+    const val MIN_FRACTION = 0.18f
+    /** One full loop of the bounce. Every bar's speed is a whole multiple, so it loops seamlessly. */
+    const val LOOP_MS = 1_600
+    /** The outer bars are drawn a little fainter, for depth. */
+    const val OUTER_ALPHA = 0.6f
+}
+
 object MusicMotion {
     /** The artist name drifts across behind now playing, there and back (Zune homage). */
     const val GHOST_DRIFT_MS = 38_000
