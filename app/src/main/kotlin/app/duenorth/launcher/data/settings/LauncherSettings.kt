@@ -17,6 +17,8 @@ data class LauncherSettings(
     val glass: GlassStrength = GlassStrength.Frosted,
     /** Your own photo behind the glass: a version stamp, 0 = none (see BackgroundImageRepository). */
     val backgroundImage: Long = 0L,
+    /** While music plays, its album cover becomes the background behind the glass. */
+    val albumArtBackground: Boolean = true,
     // home
     val showStatusLines: Boolean = true,
     val showGhostWord: Boolean = true,

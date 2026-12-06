@@ -14,6 +14,7 @@ class SettingsCodecTest {
             accent = AccentColor.Teal,
             glowDrift = false,
             glass = GlassStrength.Dense,
+            albumArtBackground = false,
             showGhostWord = false,
             textSize = TextSize.Large,
             highContrast = true,

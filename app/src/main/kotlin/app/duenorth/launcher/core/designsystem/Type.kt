@@ -28,6 +28,7 @@ val Outfit = FontFamily(
     Font(R.font.outfit, FontWeight.SemiBold),
     Font(R.font.outfit, FontWeight.Bold),
     Font(R.font.outfit, FontWeight.ExtraBold),
+    Font(R.font.outfit, FontWeight.Black),
 )
 
 /** UI face: status lines and small labels. */
@@ -37,6 +38,7 @@ val Inter = FontFamily(
     Font(R.font.inter, FontWeight.SemiBold),
     Font(R.font.inter, FontWeight.Bold),
     Font(R.font.inter, FontWeight.ExtraBold),
+    Font(R.font.inter, FontWeight.Black),
 )
 
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
@@ -93,18 +95,19 @@ data class DueNorthTypography(
 /**
  * The typography for the current settings.
  *
- * - [heavier]: the light theme draws dark text on a bright, busy glass, where
- *   hairline weights wash out. Every style goes two weight steps up
- *   (Light → Medium, Normal → SemiBold, SemiBold → ExtraBold).
+ * - Weights: on a phone, over frosted glass, the mockup's hairline weights
+ *   read too thin, so every style is drawn [BASE_WEIGHT_STEPS] steps heavier
+ *   (Light → Medium, Normal → SemiBold). The [lightTheme] adds one more step:
+ *   dark text on a bright, busy glass washes out soonest.
  * - [alignRight]: one-handed, right hand. Multi-line text (setting
  *   descriptions, long song titles) lines up on the right edge too.
  *   (Rows and columns are mirrored separately, in DueNorthShell.)
  */
-fun dueNorthTypography(heavier: Boolean, alignRight: Boolean): DueNorthTypography {
+fun dueNorthTypography(lightTheme: Boolean, alignRight: Boolean): DueNorthTypography {
     val base = DueNorthTypography()
-    if (!heavier && !alignRight) return base
+    val steps = BASE_WEIGHT_STEPS + if (lightTheme) LIGHT_THEME_EXTRA_STEPS else 0
     fun TextStyle.adjust(): TextStyle = copy(
-        fontWeight = if (heavier) fontWeight?.heavier(LIGHT_THEME_WEIGHT_STEPS) else fontWeight,
+        fontWeight = fontWeight?.heavier(steps),
         textAlign = if (alignRight) TextAlign.Right else textAlign,
     )
     return DueNorthTypography(
@@ -122,8 +125,11 @@ fun dueNorthTypography(heavier: Boolean, alignRight: Boolean): DueNorthTypograph
     )
 }
 
-/** How many 100-unit weight steps the light theme adds. Tuned on a Pixel 11 Pro. */
-private const val LIGHT_THEME_WEIGHT_STEPS = 2
+/** 100-unit weight steps added to every style, in both themes. Tuned on a Pixel 11 Pro. */
+private const val BASE_WEIGHT_STEPS = 2
+
+/** Extra steps for the light theme. */
+private const val LIGHT_THEME_EXTRA_STEPS = 1
 
 /**
  * [steps] × 100 heavier, capped at 900 (Black). Both bundled fonts are

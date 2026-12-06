@@ -50,6 +50,10 @@ fun ListRow(
     status: String? = null,
     onClickLabel: String? = null,
     compact: Boolean = false,
+    /** Replaces [icon] with your own leading content (home's music row shows album art here). */
+    leading: (@Composable () -> Unit)? = null,
+    /** Extra controls at the far end of the row (home's music row: play/pause, next). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
@@ -63,11 +67,14 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
     ) {
-        if (icon != null) {
+        if (leading != null) {
+            leading()
+        } else if (icon != null) {
             // Decorative: the name already says what it is, so TalkBack skips the icon.
             LineIcon(icon, contentDescription = null)
         }
-        Column {
+        // With trailing controls, the words take the space in between and the controls sit at the end.
+        Column(if (trailing != null) Modifier.weight(1f) else Modifier) {
             Text(
                 text = name,
                 style = if (compact) type.itemNameSmall else type.itemName,
@@ -96,6 +103,7 @@ fun ListRow(
                 }
             }
         }
+        trailing?.invoke()
     }
 }
 

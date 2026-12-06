@@ -97,7 +97,7 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalColors provides colors,
             LocalTypography provides remember(dark, settings.hand) {
-                dueNorthTypography(heavier = !dark, alignRight = settings.hand == Hand.Right)
+                dueNorthTypography(lightTheme = !dark, alignRight = settings.hand == Hand.Right)
             },
             LocalHand provides settings.hand,
             LocalMotion provides motion,

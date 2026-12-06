@@ -1,5 +1,8 @@
 package app.duenorth.launcher.core.designsystem.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -69,23 +72,34 @@ fun GlowBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier) {
     // Tilt parallax shares the ambient-motion switch with drift. Runs if there's anything to move.
     val tilt = rememberTilt(enabled = ambient && (image != null || colors.glowAccent.alpha > 0f))
 
-    // A newly picked photo fades in over the glows instead of popping.
+    // When the picture changes (a new photo, or album art as songs change),
+    // the new one fades in over the old one; with none, the old one fades out.
+    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
+    var leaving by remember { mutableStateOf<ImageBitmap?>(null) }
     val imageAlpha = remember { Animatable(0f) }
     LaunchedEffect(image) {
-        if (image != null) {
-            imageAlpha.snapTo(0f)
-            imageAlpha.animateTo(1f, tween(DueNorthMotion.THEME_CHANGE_MS))
-        }
+        if (image === shown) return@LaunchedEffect
+        leaving = shown
+        shown = image
+        imageAlpha.snapTo(0f)
+        imageAlpha.animateTo(1f, tween(DueNorthMotion.THEME_CHANGE_MS))
+        leaving = null
     }
 
     Canvas(modifier) {
         val t = drift.value // read inside the draw block → only redraws, never recomposes
         val shift = Offset(tilt.value.x, tilt.value.y) * DueNorthMotion.TiltShift.toPx()
 
-        if (image != null) drawCover(image, offset = shift * PHOTO_DEPTH, alpha = imageAlpha.value)
+        val incoming = shown
+        val outgoing = leaving
+        // The old picture stays solid under a new one, or fades out if nothing replaces it.
+        if (outgoing != null) {
+            drawCover(outgoing, offset = shift * PHOTO_DEPTH, alpha = if (incoming == null) 1f - imageAlpha.value else 1f)
+        }
+        if (incoming != null) drawCover(incoming, offset = shift * PHOTO_DEPTH, alpha = imageAlpha.value)
 
         // Over a photo the glows are a tint, not the main event.
-        val glowStrength = if (image != null) GLOW_OVER_PHOTO else 1f
+        val glowStrength = if (incoming != null || outgoing != null) GLOW_OVER_PHOTO else 1f
         // Sizes and positions follow the mockup: a 340dp accent circle blurred 90 (top-right)
         // and a 300dp violet circle blurred 100 (bottom-left). Radius ≈ circle radius + blur.
         drawGlow(

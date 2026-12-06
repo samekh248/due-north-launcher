@@ -109,6 +109,7 @@ class SettingsRepository(
         this[Keys.showGhostWord] = s.showGhostWord
         this[Keys.showGlow] = s.showGlow
         this[Keys.glowDrift] = s.glowDrift
+        this[Keys.albumArtBackground] = s.albumArtBackground
         this[Keys.backgroundImage] = s.backgroundImage
         this[Keys.glass] = s.glass.name
         this[Keys.musicOnHome] = s.musicOnHome
@@ -127,6 +128,7 @@ class SettingsRepository(
             showGhostWord = this[Keys.showGhostWord] ?: defaults.showGhostWord,
             showGlow = this[Keys.showGlow] ?: defaults.showGlow,
             glowDrift = this[Keys.glowDrift] ?: defaults.glowDrift,
+            albumArtBackground = this[Keys.albumArtBackground] ?: defaults.albumArtBackground,
             backgroundImage = this[Keys.backgroundImage] ?: defaults.backgroundImage,
             glass = enumOrDefault(this[Keys.glass], defaults.glass),
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
@@ -149,6 +151,7 @@ class SettingsRepository(
         val showGhostWord = booleanPreferencesKey("show_ghost_word")
         val showGlow = booleanPreferencesKey("show_glow")
         val glowDrift = booleanPreferencesKey("glow_drift")
+        val albumArtBackground = booleanPreferencesKey("album_art_background")
         val backgroundImage = longPreferencesKey("background_image")
         val glass = stringPreferencesKey("glass")
         val musicOnHome = booleanPreferencesKey("music_on_home")
