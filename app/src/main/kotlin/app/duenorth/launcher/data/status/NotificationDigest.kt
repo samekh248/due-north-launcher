@@ -34,6 +34,9 @@ data class NotificationDigest(
     val messagesByApp: Map<String, MessageSummary> = emptyMap(),
 ) {
     data class MessageSummary(val count: Int, val senders: List<String>)
+
+    /** One app's waiting notifications, for the line under a pinned app: how many, and the newest one's words. */
+    data class AppSummary(val count: Int, val latestTitle: String?, val latestText: String?)
     data class CalendarReminder(val title: String, val detail: String?)
 
     companion object {
@@ -83,12 +86,19 @@ data class NotificationDigest(
         }
 
         /**
-         * How many notifications each app has waiting (package name → count),
-         * for the status lines under pinned apps. Group summaries are skipped,
-         * so a bundle of 3 counts as 3, not 4.
+         * Each app's waiting notifications (package name → summary), for the
+         * status lines under pinned apps. Group summaries are skipped, so a
+         * bundle of 3 counts as 3, not 4. The newest notification supplies the words.
          */
-        fun countByApp(facts: List<NotificationFacts>): Map<String, Int> =
-            facts.filterNot { it.isGroupSummary }.groupingBy { it.packageName }.eachCount()
+        fun byApp(facts: List<NotificationFacts>): Map<String, AppSummary> =
+            facts.filterNot { it.isGroupSummary }.groupBy { it.packageName }.mapValues { (_, list) ->
+                val newest = list.maxBy { it.postTime }
+                AppSummary(
+                    count = list.size,
+                    latestTitle = (newest.conversationTitle ?: newest.title)?.trim()?.takeIf(String::isNotEmpty),
+                    latestText = newest.text?.trim()?.takeIf(String::isNotEmpty),
+                )
+            }
 
         /** Counts messages and lists who they're from, newest first. Null for none. */
         private fun summarize(messageItems: List<NotificationFacts>): MessageSummary? {

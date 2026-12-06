@@ -39,6 +39,14 @@ object DueNorthIcons {
         lineIcon("maps", "M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z", "M14.5 9a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0")
     }
 
+    /**
+     * Four outlined boxes in a 2×2 grid: every app you pin to home gets this one
+     * mark, so pinned rows stay as calm as the built-in ones (the name says which app).
+     */
+    val PinnedApp by lazy {
+        lineIcon("pinned app", "M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h6v6h-6z")
+    }
+
     /** A gear (the settings row on home). */
     val Settings by lazy {
         lineIcon(

@@ -22,11 +22,21 @@ object HomeStatusText {
         else -> defaultApp.unlessSameAs("music")
     }
 
-    /** A pinned app's line: how many of its notifications are waiting. */
-    fun appNotifications(count: Int): String? = when (count) {
-        0 -> null
-        1 -> "1 notification"
-        else -> "$count notifications"
+    /**
+     * A pinned app's line: how many notifications are waiting, then the newest
+     * one's words. The count comes first so it survives when a long message
+     * is cut off with "…".
+     *
+     *   1 new · ana: see you at 6
+     *   3 new · your order has shipped
+     */
+    fun pinnedApp(summary: NotificationDigest.AppSummary?): String? {
+        if (summary == null || summary.count == 0) return null
+        val words = listOfNotNull(summary.latestTitle, summary.latestText)
+            .joinToString(": ")
+            .replace(Regex("\\s+"), " ") // a multi-line message becomes one line
+            .lowercase()
+        return if (words.isEmpty()) "${summary.count} new" else "${summary.count} new · $words"
     }
 
     fun phone(missedCalls: Int): String? = when (missedCalls) {

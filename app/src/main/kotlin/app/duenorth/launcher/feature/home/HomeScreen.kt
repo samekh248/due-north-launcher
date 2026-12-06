@@ -48,7 +48,6 @@ import app.duenorth.launcher.data.apps.DefaultAppResolver.Job
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.LauncherSettings
-import app.duenorth.launcher.feature.allapps.AppIconView
 
 @Composable
 fun HomeScreen(
@@ -224,18 +223,19 @@ fun HomeScreen(
             }
         }
         // Your pinned apps: real installed apps, each with its own row, above settings.
-        // The icon is the app's own, kept neutral and drawn at line-icon size so the names line up.
+        // They all share one outlined line icon (four boxes), not the app's own icon,
+        // so they sit quietly beside the built-in rows. The name says which app it is.
         itemsIndexed(pinned, key = { _, app -> "pinned/${app.key}" }) { i, app ->
             val bounds = remember { LaunchBounds() }
             ListRow(
                 name = app.label.lowercase(),
-                status = HomeStatusText.appNotifications(appNotifications[app.componentName.packageName] ?: 0)
+                status = HomeStatusText.pinnedApp(appNotifications[app.componentName.packageName])
                     .takeIf { settings.showStatusLines },
                 onClick = {
                     if (messagesOpen) messagesOpen = false else launchApp(context, container.appsRepository, view, bounds, app)
                 },
                 onClickLabel = "open ${app.label.lowercase()}",
-                leading = { AppIconView(app, size = DueNorthLayout.IconSize) },
+                icon = DueNorthIcons.PinnedApp,
                 modifier = Modifier
                     .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
                     .entrance(entrance, rows.size + i)

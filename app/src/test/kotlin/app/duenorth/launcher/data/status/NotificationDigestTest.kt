@@ -91,15 +91,16 @@ class NotificationDigestTest {
     }
 
     @Test
-    fun `notifications are counted per app, without group summaries`() {
-        val counts = NotificationDigest.countByApp(
+    fun `notifications are summed up per app, newest words, without group summaries`() {
+        val byApp = NotificationDigest.byApp(
             listOf(
                 n("spotify", null, "a"),
-                n("notion", null, "b"),
-                n("notion", null, "c", time = 1),
-                n("notion", null, "2 updates", summary = true),
+                n("notion", null, "b", text = "older"),
+                n("notion", null, "c", text = "newest", time = 1),
+                n("notion", null, "2 updates", summary = true, time = 2),
             ),
         )
-        assertEquals(mapOf("spotify" to 1, "notion" to 2), counts)
+        assertEquals(NotificationDigest.AppSummary(1, "a", null), byApp["spotify"])
+        assertEquals(NotificationDigest.AppSummary(2, "c", "newest"), byApp["notion"])
     }
 }

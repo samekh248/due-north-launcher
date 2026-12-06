@@ -90,8 +90,11 @@ class HomeStatusTextTest {
 
     @Test
     fun `pinned app phrases`() {
-        assertNull(HomeStatusText.appNotifications(0))
-        assertEquals("1 notification", HomeStatusText.appNotifications(1))
-        assertEquals("4 notifications", HomeStatusText.appNotifications(4))
+        fun s(count: Int, title: String?, text: String?) = NotificationDigest.AppSummary(count, title, text)
+        assertNull(HomeStatusText.pinnedApp(null))
+        assertNull(HomeStatusText.pinnedApp(s(0, null, null)))
+        assertEquals("1 new · ana: see you at 6", HomeStatusText.pinnedApp(s(1, "Ana", "See you\nat 6")))
+        assertEquals("3 new · your order has shipped", HomeStatusText.pinnedApp(s(3, null, "Your order has shipped")))
+        assertEquals("2 new", HomeStatusText.pinnedApp(s(2, null, null)))
     }
 }

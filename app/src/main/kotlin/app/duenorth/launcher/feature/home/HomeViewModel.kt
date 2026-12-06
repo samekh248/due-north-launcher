@@ -88,9 +88,9 @@ class HomeViewModel(
         digest.mapLatest { d -> d.messagesByApp.mapValues { (_, summary) -> HomeStatusText.messages(summary) } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** Package name → waiting notifications, for the status line under each pinned app. */
-    val notificationsByApp: StateFlow<Map<String, Int>> =
-        notifications.facts.mapLatest { NotificationDigest.countByApp(it) }
+    /** Package name → waiting notifications (count + newest words), for the line under each pinned app. */
+    val notificationsByApp: StateFlow<Map<String, NotificationDigest.AppSummary>> =
+        notifications.facts.mapLatest { NotificationDigest.byApp(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val deviceFacts = combine(device.camera, device.clock, events) { camera, clock, todays ->
