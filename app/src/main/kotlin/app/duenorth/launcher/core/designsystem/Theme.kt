@@ -12,6 +12,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -34,7 +35,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherSettings
-import app.duenorth.launcher.data.settings.ThemeMode
 
 /*
  * The theme makes the design tokens available to every composable below it,
@@ -65,7 +65,12 @@ object DueNorthTheme {
 
 @Composable
 fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
-    val dark = settings.themeMode == ThemeMode.Dark
+    // isSystemInDarkTheme() reads the current Configuration, which Compose
+    // updates when Android's dark theme flips. MainActivity declares
+    // configChanges="uiMode" in the manifest, so that flip reaches us as a
+    // plain recomposition instead of Android destroying and rebuilding the
+    // whole Activity. That's what lets the colours below cross-fade.
+    val dark = settings.themeMode.isDark(systemIsDark = isSystemInDarkTheme())
     val target = dueNorthColors(
         dark = dark,
         accent = settings.accent,
@@ -74,7 +79,9 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
         glassAlpha = settings.glass.tintAlpha,
         glassFallbackAlpha = settings.glass.fallbackAlpha,
     )
-    // Switching mode or accent in settings cross-fades every colour (spec: "applies live").
+    // Switching mode or accent in settings, or the system going dark at
+    // sunset, cross-fades every colour (spec: "applies live"). A cross-fade
+    // is allowed under reduce motion, so this ignores that setting.
     val colors = animateColors(target)
 
     val systemAnimationsOff = rememberSystemAnimationsOff()

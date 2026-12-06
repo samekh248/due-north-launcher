@@ -58,11 +58,16 @@
           stateNotNeeded="true"     the system may restart us freely
           clearTaskOnLaunch="true"  pressing Home always lands on home, not on
                                     whatever screen was open
+          configChanges="uiMode"    when Android's dark theme switches, keep
+                                    this Activity alive and just tell Compose,
+                                    so the colours cross-fade instead of the
+                                    screen being torn down and redrawn
           excludeFromRecents="true" a launcher shouldn't appear in Recents
         -->
         <activity
             android:name=".MainActivity"
             android:clearTaskOnLaunch="true"
+            android:configChanges="uiMode"
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
