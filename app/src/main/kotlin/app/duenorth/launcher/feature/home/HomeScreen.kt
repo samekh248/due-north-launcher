@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -71,9 +72,11 @@ fun HomeScreen(
 
     val entrance = rememberEntrance()
     LazyColumn(
-        modifier = modifier,
-        // Home's rows always sit at the bottom of the screen, within thumb reach.
-        // (If they ever outgrow the screen, the list simply scrolls.)
+        // fillMaxSize matters: a LazyColumn otherwise shrinks to fit its rows,
+        // and Arrangement.Bottom has no empty space to push them down into.
+        modifier = modifier.fillMaxSize(),
+        // Home's rows always sit at the bottom of the screen, within thumb reach,
+        // ending on the same line as settings'. (If they outgrow the screen, it scrolls.)
         verticalArrangement = Arrangement.Bottom,
         contentPadding = PaddingValues(
             start = DueNorthLayout.ContentPadding,

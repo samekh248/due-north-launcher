@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -156,7 +157,8 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     val entrance = rememberEntrance()
 
     LazyColumn(
-        modifier,
+        // Fill the screen so Arrangement.Bottom has room to push the rows down.
+        modifier.fillMaxSize(),
         // One-handed: short categories gather at the bottom, within thumb reach.
         verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
         contentPadding = ListPadding,
