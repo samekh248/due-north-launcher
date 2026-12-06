@@ -84,6 +84,23 @@ object DueNorthLayout {
     /** Frosted glass blur radius (spec: blur 26). */
     val GlassBlur = 26.dp
 
-    /** Strength of the frosted grain on the glass, 0–1 (0.04 was barely visible on the phone). */
-    const val GlassNoise = 0.12f
+    /**
+     * Strength of the frosted grain on the glass, 0–1 (0.04 was barely visible on the phone).
+     * Acrylic concept A raised it from 0.12 so the grain reads as a material, not as dither.
+     */
+    const val GlassNoise = 0.16f
+
+    /**
+     * Acrylic's luminosity layer, 0–1: how far the glass pulls everything behind
+     * it towards one even brightness (DueNorthColors.glassLuminance). Colour
+     * survives, but a bright glow no longer washes out the text above it.
+     * WinUI calls this TintLuminosityOpacity.
+     */
+    const val GlassLuminosity = 0.45f
+
+    // Reveal light (concept B): how far the light reaches from the finger, the
+    // row shape it lights, and the width of the lit edge.
+    val RevealRadius = 140.dp
+    val RevealCorner = 14.dp
+    val RevealEdge = 1.dp
 }

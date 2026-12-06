@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.revealLight
 
 /**
  * The basic list row used on home, all apps and the settings list:
@@ -38,7 +39,8 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
  * ones slide away (a cross-fade with reduce motion). When it appears or goes
  * away, the row grows or shrinks smoothly instead of jumping.
  *
- * Press feedback (fade to 55%) comes from the theme's PressFade indication.
+ * Press feedback (fade to 55%) comes from the theme's PressFade indication,
+ * and the reveal light (edges lighting up near your finger) from revealLight().
  * The parent list supplies the 24dp side padding; the row adds 4dp.
  */
 @Composable
@@ -65,6 +67,8 @@ fun ListRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = if (compact) DueNorthLayout.CompactRowMinHeight else DueNorthLayout.RowMinHeight)
+            // Fluent's Reveal: the row's edge lights up near your finger (RevealLight.kt).
+            .revealLight()
             // combinedClickable = clickable plus press-and-hold. With no onLongClick it behaves exactly like clickable.
             .combinedClickable(
                 onClickLabel = onClickLabel,

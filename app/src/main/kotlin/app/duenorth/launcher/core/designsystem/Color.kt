@@ -51,6 +51,17 @@ data class DueNorthColors(
     val wellFill: Color,
     /** Used instead of [wellFill] when the device can't blur: a bit more opaque, so text stays legible. */
     val wellFallback: Color,
+    /**
+     * Acrylic's luminosity layer: the brightness (0 black – 1 white) the glass
+     * pulls its backdrop towards. Dark glass settles dim, light glass bright.
+     */
+    val glassLuminance: Float,
+    /**
+     * A whisper of the accent mixed into the glass (Acrylic's colour tint), so
+     * the material feels like yours. Too faint to colour any text or icon, so
+     * the "accent is for data" rule still holds for everything you read.
+     */
+    val glassTint: Color,
     /** Light catching the well's sloped bottom edge (spec: inset 0 -10 16 -12). */
     val wellHighlight: Color,
     /** The 1px lip under the well. */
@@ -95,6 +106,8 @@ fun dueNorthColors(
             accentText = accent.color,
             wellFill = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = glassAlpha),
             wellFallback = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = glassFallbackAlpha),
+            glassLuminance = 0.13f,
+            glassTint = if (highContrast) Color.Transparent else accent.color.copy(alpha = 0.05f),
             wellHighlight = if (highContrast) Color.Transparent else Color(0xFF3E414B).copy(alpha = 0.35f),
             wellLip = if (highContrast) Color.White.copy(alpha = 0.5f) else Color(0xFF3E414B).copy(alpha = 0.30f),
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.32f) else Color.Transparent,
@@ -116,6 +129,8 @@ fun dueNorthColors(
             accentText = accent.onLight,
             wellFill = if (highContrast) Color(0xFFF7F8FA) else Color(0xFFE4E6EC).copy(alpha = glassAlpha),
             wellFallback = if (highContrast) Color(0xFFF7F8FA) else Color(0xFFE4E6EC).copy(alpha = glassFallbackAlpha),
+            glassLuminance = 0.86f,
+            glassTint = if (highContrast) Color.Transparent else accent.color.copy(alpha = 0.04f),
             wellHighlight = if (highContrast) Color.Transparent else Color.White.copy(alpha = 0.80f),
             wellLip = if (highContrast) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.60f),
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.28f) else Color.Transparent,
