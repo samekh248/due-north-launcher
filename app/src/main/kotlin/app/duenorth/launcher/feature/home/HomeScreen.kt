@@ -38,7 +38,8 @@ import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.core.designsystem.swipeLeftToOpen
+import app.duenorth.launcher.core.designsystem.SwipeDirection
+import app.duenorth.launcher.core.designsystem.swipeToNavigate
 import app.duenorth.launcher.core.util.LaunchBounds
 import app.duenorth.launcher.core.util.clipRevealOptions
 import app.duenorth.launcher.core.util.toAndroidRect
@@ -56,7 +57,7 @@ fun HomeScreen(
     onOpenMusic: () -> Unit,
     onOpenNowPlaying: () -> Unit,
     onOpenSettings: () -> Unit,
-    /** Swiping left anywhere on home: the same as tapping the arrow (see SwipeToOpen.kt). */
+    /** Swiping left anywhere on home: the same as tapping the arrow (see SwipeToNavigate.kt). */
     onSwipeToAllApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -130,7 +131,7 @@ fun HomeScreen(
         state = listState,
         // fillMaxSize matters: a LazyColumn otherwise shrinks to fit its rows,
         // and Arrangement.Bottom has no empty space to push them down into.
-        modifier = modifier.fillMaxSize().swipeLeftToOpen(onSwipeToAllApps),
+        modifier = modifier.fillMaxSize().swipeToNavigate(SwipeDirection.Left, onSwipeToAllApps),
         // Home's rows always sit at the bottom of the screen, within thumb reach,
         // ending on the same line as settings'. (If they outgrow the screen, it scrolls.)
         verticalArrangement = Arrangement.Bottom,
