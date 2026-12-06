@@ -5,15 +5,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraManager
 import android.os.Handler
 import android.os.Looper
-import android.provider.Telephony
 import android.telecom.TelecomManager
 import android.text.format.DateFormat
 import androidx.core.content.ContextCompat
+import app.duenorth.launcher.data.apps.DefaultAppResolver
+import app.duenorth.launcher.data.apps.DefaultAppResolver.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -110,25 +110,19 @@ class DeviceStatusRepository(private val context: Context, appScope: CoroutineSc
         awaitClose { context.unregisterReceiver(receiver) }
     }
 
+    /** Names the app the user picked for each job (see DefaultAppResolver for how). */
+    private val defaults = DefaultAppResolver(context)
+
     /** Looks up the user's default apps. Call again on resume: defaults can change any time. */
     suspend fun defaultApps(): DefaultApps = withContext(Dispatchers.IO) {
         DefaultApps(
-            music = defaultLabel(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)),
-            browser = defaultLabel(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)),
-            maps = defaultLabel(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS)),
-            calendar = defaultLabel(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)),
+            music = defaults.labelFor(Job.Music),
+            browser = defaults.labelFor(Job.Browser),
+            maps = defaults.labelFor(Job.Maps),
+            calendar = defaults.labelFor(Job.Calendar),
             dialerPackage = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
-            messagingPackage = Telephony.Sms.getDefaultSmsPackage(context),
+            messagingPackage = defaults.packageFor(Job.Messaging),
         )
-    }
-
-    /** "chrome", or null if there's no default (the system would show a chooser). */
-    private fun defaultLabel(intent: Intent): String? {
-        val pm = context.packageManager
-        val info = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return null
-        // With no default chosen, the system resolves to its own chooser ("android").
-        if (info.activityInfo.packageName == "android") return null
-        return info.loadLabel(pm).toString().lowercase(Locale.getDefault())
     }
 
     /** "7:00 am" or "19:00", following the phone's 12/24-hour setting. */
