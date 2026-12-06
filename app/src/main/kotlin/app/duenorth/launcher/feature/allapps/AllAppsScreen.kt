@@ -101,6 +101,7 @@ private fun AppList(
                 ListRow(
                     name = app.label.lowercase(),
                     compact = true,
+                    leading = { AppIconView(app) },
                     onClick = { onLaunch(app, bounds) },
                     onClickLabel = "open",
                     // animateItem: rows fade/slide into place when the filter changes.

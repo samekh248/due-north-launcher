@@ -3,6 +3,7 @@ package app.duenorth.launcher
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import app.duenorth.launcher.data.apps.AppIconLoader
 import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.music.ArtworkLoader
@@ -51,6 +52,7 @@ class AppContainer(app: Application) {
     val settingsRepository = SettingsRepository(app.settingsDataStore, appScope)
     val settingsBackup = SettingsBackup(app.contentResolver)
     val appsRepository = AppsRepository(app, appScope)
+    val appIcons = AppIconLoader(app)                                // neutral app icons for all apps
     val backgroundImage = BackgroundImageRepository(app)
 
     // Music player (feature/music). See data/music/ for how the pieces fit.
