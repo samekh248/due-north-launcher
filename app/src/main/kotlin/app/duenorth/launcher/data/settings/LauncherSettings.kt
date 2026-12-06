@@ -83,6 +83,17 @@ enum class Hand(val label: String) {
 
     /** True when rows, the arrow and search fields gather at the bottom. */
     val oneHanded: Boolean get() = this != Both
+
+    /**
+     * The other thumb, for double-tapping beside the arrow on home:
+     * right ↔ left. Off has no other side, so it stays off.
+     */
+    val otherHand: Hand
+        get() = when (this) {
+            Right -> Left
+            Left -> Right
+            Both -> Both
+        }
 }
 
 /**

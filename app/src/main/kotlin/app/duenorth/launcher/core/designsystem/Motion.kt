@@ -60,6 +60,34 @@ object DueNorthMotion {
      */
     val TiltShift = 44.dp
 
+    /**
+     * Switching thumbs (double-tap beside the arrow on home, or picking the
+     * other hand in settings):
+     *
+     *   the arrow   glides along the bottom to the other corner (ARROW_MS)
+     *   the rows    slip a little toward the new side and fade (OUT_MS),
+     *               jump to the other edge while invisible, then glide the
+     *               rest of the way in and fade up (IN_MS)
+     *
+     * Both keep moving the same way, so it reads as one sweep across the
+     * screen. With reduce motion it's a plain cross-fade.
+     */
+    const val HAND_FLIP_ARROW_MS = 420
+    const val HAND_FLIP_OUT_MS = 110
+    const val HAND_FLIP_IN_MS = 280
+    val HandFlipShift = 40.dp
+
+    /**
+     * Swipe left on home to open all apps (SwipeToOpen.kt). Let go past
+     * this distance, or flick faster than this speed, and it opens; the rows
+     * fade toward MIN_ALPHA as you near the line. Then the screens pan
+     * sideways by this fraction of the width.
+     */
+    val SwipeOpenDistance = 96.dp
+    val SwipeOpenVelocity = 900.dp // per second
+    const val SWIPE_OPEN_MIN_ALPHA = 0.45f
+    const val PAN_SLIDE_FRACTION = 0.25f
+
     /** Opacity of home's other rows while the messages row is unfolded. */
     const val STEPPED_BACK_ALPHA = 0.35f
 
