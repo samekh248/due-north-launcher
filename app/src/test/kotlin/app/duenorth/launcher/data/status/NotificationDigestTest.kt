@@ -89,4 +89,17 @@ class NotificationDigestTest {
     fun `other apps' events are not reminders`() {
         assertNull(NotificationDigest.from(listOf(n("com.other.calendar", "event", "x")), null).calendarReminder)
     }
+
+    @Test
+    fun `notifications are counted per app, without group summaries`() {
+        val counts = NotificationDigest.countByApp(
+            listOf(
+                n("spotify", null, "a"),
+                n("notion", null, "b"),
+                n("notion", null, "c", time = 1),
+                n("notion", null, "2 updates", summary = true),
+            ),
+        )
+        assertEquals(mapOf("spotify" to 1, "notion" to 2), counts)
+    }
 }

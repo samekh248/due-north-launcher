@@ -15,41 +15,11 @@ package app.duenorth.launcher.data.apps
  *   [signal]              messages opens signal
  *   [signal, whatsapp, …] messages unfolds them in place (first = top)
  *
- * Everything here is plain Kotlin with no Android calls, so it's unit-tested
- * on the JVM (see MessagingAppsTest).
+ * Saving, ordering and resolving the list is SavedList's job (shared with
+ * pinned apps); this file only knows which apps look like messengers.
  */
 object MessagingApps {
-    // There's no limit on how many: home's list unfolds and scrolls for as many as you add.
-
-    /** Adds [key] at the end, unless it's already there. */
-    fun add(list: List<String>, key: String): List<String> =
-        if (key in list) list else list + key
-
-    fun remove(list: List<String>, key: String): List<String> = list - key
-
-    /** Swaps [key] with the one above it. The first one stays put. */
-    fun moveUp(list: List<String>, key: String): List<String> {
-        val index = list.indexOf(key)
-        if (index <= 0) return list
-        return list.toMutableList().apply { add(index - 1, removeAt(index)) }
-    }
-
-    /** Saved as one comma-separated string (component names never contain commas). */
-    fun encode(list: List<String>): String = list.joinToString(",")
-
-    /** Reads [encode]'s output back; tolerates blanks and repeats. */
-    fun decode(text: String?): List<String> =
-        text.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).distinct()
-
-    /**
-     * Turns saved keys into installed apps, keeping the saved order. An app
-     * that's been uninstalled just drops out (its key stays saved, so it comes
-     * back if you reinstall it).
-     */
-    fun <T> resolve(keys: List<String>, installed: List<T>, keyOf: (T) -> String): List<T> {
-        val byKey = installed.associateBy(keyOf) // first match wins: the personal profile comes first
-        return keys.mapNotNull(byKey::get)
-    }
+    // The list rules (add, remove, move up, save) live in SavedList, shared with pinned apps.
 
     /**
      * Well-known messengers, suggested first in settings even though they

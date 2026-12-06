@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -46,24 +45,10 @@ import app.duenorth.launcher.core.util.toAndroidRect
 import app.duenorth.launcher.core.util.trackLaunchBounds
 import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.apps.LaunchableApp
-import app.duenorth.launcher.data.apps.MessagingApps
+import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.feature.allapps.AppIconView
 import app.duenorth.launcher.feature.music.rememberNowPlayingArt
-
-/**
- * The pinned rows on home (R7 mockup order). Each opens the user's *default*
- * app for that job (whatever dialer, camera, browser… they've chosen), so
- * Due North never needs to know package names.
- */
-enum class PinnedItem(val label: String, val icon: ImageVector) {
-    Music("music", DueNorthIcons.Music),
-    Phone("phone", DueNorthIcons.Phone),
-    Messages("messages", DueNorthIcons.Messages),
-    Camera("camera", DueNorthIcons.Camera),
-    Browser("browser", DueNorthIcons.Browser),
-    Calendar("calendar", DueNorthIcons.Calendar),
-    Maps("maps", DueNorthIcons.Maps),
-}
 
 @Composable
 fun HomeScreen(
@@ -88,11 +73,18 @@ fun HomeScreen(
     val hasMissedCalls by viewModel.hasMissedCalls.collectAsStateWithLifecycle()
     val playing by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val messengerStatuses by viewModel.messengerStatuses.collectAsStateWithLifecycle()
+    val appNotifications by viewModel.notificationsByApp.collectAsStateWithLifecycle()
 
     // Your messengers from settings › home › messaging apps, in order, that are still installed.
     val installed by container.appsRepository.apps.collectAsStateWithLifecycle()
     val messengers = remember(settings.messagingApps, installed) {
-        MessagingApps.resolve(settings.messagingApps, installed.orEmpty()) { it.settingsKey }
+        SavedList.resolve(settings.messagingApps, installed.orEmpty()) { it.settingsKey }
+    }
+    // The built-in rows you've left on (settings › home › rows on home)…
+    val rows = remember(settings.hiddenHomeRows) { HomeRow.visible(settings) }
+    // …and your pinned apps (settings › home › pinned apps), still installed, in order.
+    val pinned = remember(settings.pinnedApps, installed) {
+        SavedList.resolve(settings.pinnedApps, installed.orEmpty()) { it.settingsKey }
     }
     // Option A ("unfold in place"): with 2+ messengers, tapping messages unfolds them under it.
     // rememberSaveable keeps it open across a rotation; it folds away when you leave home.
@@ -121,7 +113,7 @@ fun HomeScreen(
 
     // A long list of messengers can push the row off screen: scroll so messages sits at the top.
     // (When everything fits, there's nothing to scroll and this does nothing.)
-    val messagesIndex = PinnedItem.entries.indexOf(PinnedItem.Messages)
+    val messagesIndex = rows.indexOf(HomeRow.Messages)
     LaunchedEffect(messagesOpen) {
         if (messagesOpen) listState.animateScrollToItem(messagesIndex)
     }
@@ -150,10 +142,11 @@ fun HomeScreen(
             bottom = DueNorthLayout.ContentPaddingBottom,
         ),
     ) {
-        PinnedItem.entries.forEachIndexed { index, pin ->
+        rows.forEachIndexed { index, pin ->
+            // animateItem (below) lets a row you switch back on fade in, and the rest slide aside.
             item(key = pin.name) {
                 val bounds = remember { LaunchBounds() }
-                val unfolds = pin == PinnedItem.Messages && messengers.size >= 2
+                val unfolds = pin == HomeRow.Messages && messengers.size >= 2
                 ListRow(
                     name = pin.label,
                     icon = pin.icon,
@@ -161,11 +154,11 @@ fun HomeScreen(
                     onClick = {
                         when {
                             // A tap on another row while messengers are open just folds them away.
-                            messagesOpen && pin != PinnedItem.Messages -> messagesOpen = false
-                            pin == PinnedItem.Music -> onOpenMusic()
+                            messagesOpen && pin != HomeRow.Messages -> messagesOpen = false
+                            pin == HomeRow.Music -> onOpenMusic()
                             unfolds -> messagesOpen = !messagesOpen
                             // Exactly one messenger picked: open it, no questions asked.
-                            pin == PinnedItem.Messages && messengers.size == 1 ->
+                            pin == HomeRow.Messages && messengers.size == 1 ->
                                 launchApp(context, container.appsRepository, view, bounds, messengers.first())
                             else -> openDefaultApp(context, view, bounds, pin, hasMissedCalls)
                         }
@@ -176,10 +169,11 @@ fun HomeScreen(
                         else -> "show messaging apps"
                     },
                     modifier = Modifier
+                        .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
                         .entrance(entrance, index)
-                        .graphicsLayer { alpha = if (pin == PinnedItem.Messages) 1f else othersAlpha }
+                        .graphicsLayer { alpha = if (pin == HomeRow.Messages) 1f else othersAlpha }
                         .trackLaunchBounds(bounds),
-                    leading = if (pin == PinnedItem.Music) {
+                    leading = if (pin == HomeRow.Music) {
                         { MusicRowLeading(showPlayer, art) }
                     } else {
                         null
@@ -188,7 +182,7 @@ fun HomeScreen(
                         unfolds -> {
                             { UnfoldChevron(open = messagesOpen) }
                         }
-                        pin == PinnedItem.Music -> {
+                        pin == HomeRow.Music -> {
                             {
                                 MusicRowControls(
                                     showPlayer = showPlayer,
@@ -209,7 +203,7 @@ fun HomeScreen(
             // Option A: the messengers unfold right under messages, one list item each,
             // so a long list scrolls like the rest of home. animateItem fades them in
             // and slides the rows above out of the way (fade only, with reduce motion).
-            if (pin == PinnedItem.Messages && messagesOpen) {
+            if (pin == HomeRow.Messages && messagesOpen) {
                 itemsIndexed(messengers, key = { _, app -> "messenger/${app.key}" }) { i, app ->
                     val bounds = remember { LaunchBounds() }
                     MessengerRow(
@@ -230,6 +224,26 @@ fun HomeScreen(
                 }
             }
         }
+        // Your pinned apps: real installed apps, each with its own row, above settings.
+        // The icon is the app's own, kept neutral and drawn at line-icon size so the names line up.
+        itemsIndexed(pinned, key = { _, app -> "pinned/${app.key}" }) { i, app ->
+            val bounds = remember { LaunchBounds() }
+            ListRow(
+                name = app.label.lowercase(),
+                status = HomeStatusText.appNotifications(appNotifications[app.componentName.packageName] ?: 0)
+                    .takeIf { settings.showStatusLines },
+                onClick = {
+                    if (messagesOpen) messagesOpen = false else launchApp(context, container.appsRepository, view, bounds, app)
+                },
+                onClickLabel = "open ${app.label.lowercase()}",
+                leading = { AppIconView(app, size = DueNorthLayout.IconSize) },
+                modifier = Modifier
+                    .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
+                    .entrance(entrance, rows.size + i)
+                    .graphicsLayer { alpha = othersAlpha }
+                    .trackLaunchBounds(bounds),
+            )
+        }
         // Settings is always the last row (it isn't a pin: it opens our own screen).
         item(key = "settings") {
             ListRow(
@@ -237,7 +251,8 @@ fun HomeScreen(
                 icon = DueNorthIcons.Settings,
                 onClick = { if (messagesOpen) messagesOpen = false else onOpenSettings() },
                 modifier = Modifier
-                    .entrance(entrance, PinnedItem.entries.size)
+                    .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
+                    .entrance(entrance, rows.size + pinned.size)
                     .graphicsLayer { alpha = othersAlpha },
             )
         }
@@ -245,26 +260,26 @@ fun HomeScreen(
 }
 
 /** Applies settings › home › status lines and settings › music › now playing on home. */
-private fun visibleStatus(item: PinnedItem, status: String?, settings: LauncherSettings): String? = when {
+private fun visibleStatus(item: HomeRow, status: String?, settings: LauncherSettings): String? = when {
     !settings.showStatusLines -> null
-    item == PinnedItem.Music && !settings.musicOnHome -> null
+    item == HomeRow.Music && !settings.musicOnHome -> null
     else -> status
 }
 
 /** Builds an "open the default X app" intent. No package names, no permissions. */
-private fun intentFor(item: PinnedItem, hasMissedCalls: Boolean): Intent = when (item) {
+private fun intentFor(item: HomeRow, hasMissedCalls: Boolean): Intent = when (item) {
     // With missed calls waiting, jump straight to the call log in the user's dialer.
-    PinnedItem.Phone -> if (hasMissedCalls) {
+    HomeRow.Phone -> if (hasMissedCalls) {
         Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE)
     } else {
         Intent(Intent.ACTION_DIAL)
     }
-    PinnedItem.Camera -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-    PinnedItem.Messages -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
-    PinnedItem.Browser -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
-    PinnedItem.Calendar -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
-    PinnedItem.Maps -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS)
-    PinnedItem.Music -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+    HomeRow.Camera -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+    HomeRow.Messages -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
+    HomeRow.Browser -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
+    HomeRow.Calendar -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+    HomeRow.Maps -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS)
+    HomeRow.Music -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
 }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** Opens one of your messengers, growing its window out of the tapped row. */
@@ -275,12 +290,12 @@ private fun launchApp(context: Context, apps: AppsRepository, view: View, bounds
 }
 
 /** Opens the app, growing its window out of the tapped row. */
-private fun openDefaultApp(context: Context, view: View, bounds: LaunchBounds, item: PinnedItem, hasMissedCalls: Boolean) {
+private fun openDefaultApp(context: Context, view: View, bounds: LaunchBounds, item: HomeRow, hasMissedCalls: Boolean) {
     val options = clipRevealOptions(view, bounds)
     try {
         context.startActivity(intentFor(item, hasMissedCalls), options)
     } catch (_: ActivityNotFoundException) {
-        if (item == PinnedItem.Phone && hasMissedCalls) {
+        if (item == HomeRow.Phone && hasMissedCalls) {
             // Some dialers don't handle the call-log intent: fall back to the keypad.
             openDefaultApp(context, view, bounds, item, hasMissedCalls = false)
         } else {

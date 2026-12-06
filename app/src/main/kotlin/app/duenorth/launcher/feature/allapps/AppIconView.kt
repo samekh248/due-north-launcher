@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
@@ -24,21 +25,25 @@ import app.duenorth.launcher.data.apps.LaunchableApp
  * name never jumps sideways.
  */
 @Composable
-fun AppIconView(app: LaunchableApp) {
+fun AppIconView(
+    app: LaunchableApp,
+    /** All apps uses 32dp; home's pinned apps use the 28dp line-icon size so names line up with built-in rows. */
+    size: Dp = DueNorthLayout.AppIcon,
+) {
     val loader = appContainer().appIcons
-    val sizePx = with(LocalDensity.current) { DueNorthLayout.AppIcon.roundToPx() }
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
     val icon by produceState<AppIcon?>(initialValue = loader.cached(app, sizePx), app.key, sizePx) {
         if (value == null) value = loader.load(app, sizePx)
     }
     val tint = DueNorthTheme.colors.text
     val greyscale = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
-    Box(Modifier.size(DueNorthLayout.AppIcon)) {
+    Box(Modifier.size(size)) {
         icon?.let {
             Image(
                 bitmap = it.image,
                 contentDescription = null, // decorative: the name says which app it is
                 colorFilter = if (it.monochrome) ColorFilter.tint(tint) else greyscale,
-                modifier = Modifier.size(DueNorthLayout.AppIcon),
+                modifier = Modifier.size(size),
             )
         }
     }

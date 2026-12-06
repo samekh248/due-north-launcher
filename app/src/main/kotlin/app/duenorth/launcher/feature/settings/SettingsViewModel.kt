@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.duenorth.launcher.data.apps.AppsRepository
-import app.duenorth.launcher.data.apps.MessagingApps
+import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.SettingsBackup
@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,32 +55,52 @@ class SettingsViewModel(
     val backgroundStatus: StateFlow<String?> = _backgroundStatus.asStateFlow()
 
     private val showAllApps = MutableStateFlow(false)
+    private val addingMessenger = MutableStateFlow(false)
+    private val addingPin = MutableStateFlow(false)
+
+    /** Installed apps, A–Z, each once (the same app can be in the personal and work profile). */
+    private val installedSorted = apps.apps.map { installed ->
+        installed.orEmpty().distinctBy { it.settingsKey }.sortedBy { it.label.lowercase() }
+    }
 
     /**
      * settings › home › messaging apps: your messengers plus the apps you could add.
      *
-     *   settings ─────────┐
-     *   installed apps ───┼──▶ combine ──▶ MessagingOptions
-     *   messenger pkgs ───┤
-     *   "show every app" ─┘
+     *   settings ──────────┐
+     *   installed apps ────┤
+     *   messenger pkgs ────┼──▶ combine ──▶ MessagingOptions
+     *   "add a messenger" ─┤
+     *   "show every app" ──┘
      *
-     * Any of the four changing (including an app being installed) rebuilds it.
+     * Any of them changing (including an app being installed) rebuilds it.
      */
     val messaging: StateFlow<MessagingOptions> =
-        combine(repository.settings, apps.apps, apps.messengerPackages, showAllApps) { settings, installed, messengers, showAll ->
-            // The same app can appear twice (personal + work profile): list it once.
-            val all = installed.orEmpty().distinctBy { it.settingsKey }.sortedBy { it.label.lowercase() }
-            val chosen = MessagingApps.resolve(settings?.messagingApps.orEmpty(), all) { it.settingsKey }
+        combine(repository.settings, installedSorted, apps.messengerPackages, addingMessenger, showAllApps) { settings, all, messengers, adding, showAll ->
+            val chosen = SavedList.resolve(settings?.messagingApps.orEmpty(), all) { it.settingsKey }
             val notChosen = all - chosen.toSet()
             val (suggested, others) = notChosen.partition { it.componentName.packageName in messengers }
             MessagingOptions(
                 chosen = chosen,
-                suggested = suggested,
-                others = if (showAll) others else emptyList(),
+                adding = adding,
+                onToggleAdding = { addingMessenger.update { !it } },
+                suggested = if (adding) suggested else emptyList(),
+                others = if (adding && showAll) others else emptyList(),
                 showingAll = showAll,
                 onToggleShowAll = { showAllApps.update { !it } },
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, MessagingOptions())
+
+    /** settings › home › pinned apps: your pins, plus every other app while "pin an app" is open. */
+    val pinned: StateFlow<PinnedOptions> =
+        combine(repository.settings, installedSorted, addingPin) { settings, all, adding ->
+            val chosen = SavedList.resolve(settings?.pinnedApps.orEmpty(), all) { it.settingsKey }
+            PinnedOptions(
+                chosen = chosen,
+                adding = adding,
+                onToggleAdding = { addingPin.update { !it } },
+                addable = if (adding) all - chosen.toSet() else emptyList(),
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, PinnedOptions())
 
     /** Copies the picked photo in, then switches to it. Takes a moment for a large photo. */
     fun setBackground(uri: Uri) {
