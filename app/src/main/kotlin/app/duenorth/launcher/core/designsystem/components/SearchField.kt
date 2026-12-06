@@ -69,25 +69,29 @@ fun SearchField(
  *   two-handed            one-handed
  *   ┌──────────────┐      ┌──────────────┐
  *   │ search…      │      │              │
- *   │ row          │      │ row          │  ← short lists hug the field
+ *   │ row          │      │ row          │  ← short lists sit at the bottom
  *   │ row          │      │ row          │
- *   │              │      │ search…      │  ← under your thumb, rides up with the keyboard
- *   └──────────────┘      └──────────────┘
+ *   │              │      │ search…  (→) │  ← in the arrow's strip (BottomStrip),
+ *   └──────────────┘      └──────────────┘     rides up with the keyboard
+ *
+ * [listAtBottom] pins a short list to the bottom in two-handed mode too
+ * (settings does this so its rows end on the same line as home's).
  */
 @Composable
 fun SearchWithList(
     search: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    listAtBottom: Boolean = false,
     list: @Composable BoxScope.() -> Unit,
 ) {
-    val atBottom = DueNorthTheme.hand.oneHanded
+    val oneHanded = DueNorthTheme.hand.oneHanded
+    if (oneHanded) BottomStrip(search)
     Column(modifier) {
-        if (!atBottom) search()
+        if (!oneHanded) search()
         Box(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentAlignment = if (atBottom) Alignment.BottomStart else Alignment.TopStart,
+            contentAlignment = if (oneHanded || listAtBottom) Alignment.BottomStart else Alignment.TopStart,
             content = list,
         )
-        if (atBottom) search()
     }
 }
