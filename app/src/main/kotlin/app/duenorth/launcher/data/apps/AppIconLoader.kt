@@ -3,30 +3,45 @@ package app.duenorth.launcher.data.apps
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Path
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.util.LruCache
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
 
-/** An app's icon, ready to draw, and whether it's the one-colour version. */
+/** An app's icon, ready to draw: full colour, already cut to a squircle. */
 @Immutable
-data class AppIcon(val image: ImageBitmap, val monochrome: Boolean)
+data class AppIcon(val image: ImageBitmap)
 
 /**
- * Loads app icons for the all apps list, in Due North's neutral style:
+ * Loads app icons for the all apps list, in their normal colours, each cut to
+ * the same squircle (a rounded square, softer than a rounded rectangle):
  *
- *   app ships a monochrome icon (Android 13+ "themed icons")
- *     → that shape alone, which the list tints with the text colour
- *   app doesn't
- *     → its normal icon, which the list draws in greyscale
+ *   adaptive icon (almost every app today)
+ *     → its background + foreground layers, clipped to the squircle
+ *   old-style icon (one flat picture)
+ *     → drawn smaller on a white squircle, so every icon has the same outline
+ *
+ *   ╭────────╮     A squircle is |x|⁴ + |y|⁴ = 1: flat sides like a square,
+ *   │        │     corners that curve smoothly into them. Android's own icon
+ *   │        │     mask follows the phone's theme (a circle on Pixel), so we
+ *   ╰────────╯     cut our own instead of using it.
  *
  * Icons come from [LauncherApps] (no permission needed) and are kept in a
  * memory cache, so scrolling back never reloads them.
@@ -55,17 +70,56 @@ class AppIconLoader(context: Context) {
     private fun loadNow(app: LaunchableApp, sizePx: Int): AppIcon? = runCatching {
         val info = launcherApps.resolveActivity(Intent().setComponent(app.componentName), app.user)
             ?: return null
-        val icon = info.getIcon(density)
-        val mono = (icon as? AdaptiveIconDrawable)?.monochrome
-        if (mono != null) {
-            // Wrapping the monochrome layer in an adaptive icon applies the
-            // system's icon shape and safe-zone scaling for us.
-            val shaped = AdaptiveIconDrawable(ColorDrawable(Color.TRANSPARENT), mono)
-            AppIcon(shaped.toBitmap(sizePx, sizePx).asImageBitmap(), monochrome = true)
-        } else {
-            AppIcon(icon.toBitmap(sizePx, sizePx).asImageBitmap(), monochrome = false)
-        }
+        AppIcon(squircleBitmap(info.getIcon(density), sizePx).asImageBitmap())
     }.getOrNull()
 
     private fun key(app: LaunchableApp, sizePx: Int) = "${app.key}@$sizePx"
 }
+
+/** Draws [icon] into a [size]×[size] bitmap, clipped to a squircle. */
+private fun squircleBitmap(icon: Drawable, size: Int): Bitmap {
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    canvas.clipPath(squirclePath(size.toFloat()))
+    if (icon is AdaptiveIconDrawable) {
+        // Adaptive layers are 108 units wide but only the middle 72 are meant to
+        // show: so each layer is drawn 1.5× the icon size, centred, and the clip trims the rest.
+        val bleed = size / 4
+        listOfNotNull(icon.background, icon.foreground).forEach { layer ->
+            layer.setBounds(-bleed, -bleed, size + bleed, size + bleed)
+            layer.draw(canvas)
+        }
+    } else {
+        canvas.drawColor(Color.WHITE)
+        val inset = (size * LEGACY_INSET).toInt()
+        icon.setBounds(inset, inset, size - inset, size - inset)
+        icon.draw(canvas)
+    }
+    return bitmap
+}
+
+/**
+ * The squircle outline, traced as points around the curve |x|ⁿ + |y|ⁿ = 1
+ * (n = [SQUIRCLE_EXPONENT]) and scaled to [size]. 2 would be a circle; higher is squarer.
+ */
+private fun squirclePath(size: Float): Path {
+    val r = size / 2
+    val path = Path()
+    for (i in 0..SQUIRCLE_POINTS) {
+        val t = 2 * PI * i / SQUIRCLE_POINTS
+        val c = cos(t)
+        val s = sin(t)
+        // Signed power keeps each point in its own quadrant.
+        val x = r + r * sign(c) * abs(c).pow(2.0 / SQUIRCLE_EXPONENT)
+        val y = r + r * sign(s) * abs(s).pow(2.0 / SQUIRCLE_EXPONENT)
+        if (i == 0) path.moveTo(x.toFloat(), y.toFloat()) else path.lineTo(x.toFloat(), y.toFloat())
+    }
+    path.close()
+    return path
+}
+
+private const val SQUIRCLE_EXPONENT = 4.0
+private const val SQUIRCLE_POINTS = 96
+
+/** How far an old-style icon sits in from the squircle's edge, as a share of the size. */
+private const val LEGACY_INSET = 0.14f
