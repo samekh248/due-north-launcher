@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.duenorth.launcher.data.apps.AppIconLoader
 import app.duenorth.launcher.data.apps.AppsRepository
+import app.duenorth.launcher.data.apps.DefaultLauncher
 import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.music.ArtworkLoader
 import app.duenorth.launcher.data.music.LibraryRepository
@@ -65,6 +66,7 @@ class AppContainer(app: Application) {
     val notificationStatus = NotificationStatusRepository(app)      // missed calls, messages (notification access)
     val nowPlaying = NowPlayingRepository(app, notificationStatus, musicPlayer, appScope) // our player, or other apps (notification access)
     val calendar = CalendarRepository(app)                          // today's events (READ_CALENDAR)
+    val defaultLauncher = DefaultLauncher(app)                      // are we the home app? (no permission)
 }
 
 /** Shortcut for composables: `val container = appContainer()`. */

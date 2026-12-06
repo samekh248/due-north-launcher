@@ -16,6 +16,9 @@ class SettingsItemsTest {
         override fun update(transform: (LauncherSettings) -> LauncherSettings) { settings = transform(settings) }
         override fun requestNotificationAccess() = Unit
         override fun requestCalendarAccess() = Unit
+        var askedForHome = 0
+        override fun requestDefaultHome() { askedForHome++ }
+        override fun chooseHomeApp() = Unit
         override fun backup() = Unit
         override fun restore() = Unit
         override fun chooseBackground() = Unit
@@ -63,11 +66,14 @@ class SettingsItemsTest {
     fun `summaries describe current values`() {
         val s = LauncherSettings()
         assertEquals("system · orange", SettingsCategory.Look.summary(s, AccessState()))
-        assertEquals("all rows on · status lines on", SettingsCategory.Home.summary(s, AccessState()))
+        val isHome = AccessState(defaultHome = true)
+        assertEquals("all rows on · status lines on", SettingsCategory.Home.summary(s, isHome))
         assertEquals(
             "5 of 7 rows on · 2 pinned · status lines on",
-            SettingsCategory.Home.summary(s.copy(hiddenHomeRows = setOf("Camera", "Maps"), pinnedApps = listOf("a/.A", "b/.B")), AccessState()),
+            SettingsCategory.Home.summary(s.copy(hiddenHomeRows = setOf("Camera", "Maps"), pinnedApps = listOf("a/.A", "b/.B")), isHome),
         )
+        // Until Due North is the home app, the home summary says so first.
+        assertEquals("not your home app yet · all rows on · status lines on", SettingsCategory.Home.summary(s, AccessState()))
         assertEquals("offline · notifications + calendar", SettingsCategory.Privacy.summary(s, AccessState(true, true)))
         assertEquals("system · orange · your photo", SettingsCategory.Look.summary(s.copy(backgroundImage = 1L), AccessState()))
     }
@@ -122,5 +128,18 @@ class SettingsItemsTest {
         assertTrue(home.none { it.key == "ghost_word" || it.key == "glow" })
         assertTrue(items(SettingsCategory.Look).any { it.key == "ghost_word" })
         assertTrue(items(SettingsCategory.Look).any { it.key == "glow" })
+    }
+
+    @Test
+    fun `home starts with the default home app row and a way to switch launchers`() {
+        val home = items(SettingsCategory.Home)
+        assertEquals(listOf("home_app_label", "default_home", "switch_home"), home.take(3).map { it.key })
+        val row = home.filterIsInstance<SettingItem.Access>().first { it.key == "default_home" }
+        assertTrue(!row.on)
+        row.onTap()
+        assertEquals(1, actions.askedForHome)
+        // Searching "launcher" finds both rows.
+        val hits = searchSettings("launcher", all()).map { it.item.key }
+        assertTrue("default_home" in hits && "switch_home" in hits)
     }
 }

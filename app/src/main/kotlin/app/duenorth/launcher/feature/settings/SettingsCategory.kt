@@ -54,15 +54,23 @@ data class PinnedOptions(
     val addable: List<LaunchableApp> = emptyList(),
 )
 
-/** Which optional data sources the user has allowed. Checked by the system, re-read on resume. */
-data class AccessState(val notifications: Boolean = false, val calendar: Boolean = false)
+/**
+ * Things the system decides, not us: which optional data sources the user has
+ * allowed, and whether Due North is the phone's home app. Re-read on resume.
+ */
+data class AccessState(
+    val notifications: Boolean = false,
+    val calendar: Boolean = false,
+    /** Pressing Home opens Due North (see data/apps/DefaultLauncher.kt). */
+    val defaultHome: Boolean = false,
+)
 
 /*
  * Every setting, as plain data. Screens draw these; search filters them.
  *
  *   SettingItem
  *   ├─ Toggle      status lines ............ on      (tap flips, instantly)
- *   ├─ Access      notification access ..... off     (tap asks the system)
+ *   ├─ Access      default home app ........ off     (tap asks the system)
  *   ├─ Locked      works offline ........... always  (a guarantee, not a switch)
  *   ├─ Choice      MODE   system  dark  light        (pick one word)
  *   ├─ Info        0 bytes sent                      (just a fact)
@@ -91,8 +99,15 @@ sealed interface SettingItem {
         override val searchText get() = "$sub $extraSearch"
     }
 
-    data class Access(override val key: String, override val title: String, val sub: String, val on: Boolean, val onTap: () -> Unit) : SettingItem {
-        override val searchText get() = sub
+    data class Access(
+        override val key: String,
+        override val title: String,
+        val sub: String,
+        val on: Boolean,
+        val onTap: () -> Unit,
+        val extraSearch: String = "",
+    ) : SettingItem {
+        override val searchText get() = "$sub $extraSearch"
     }
 
     data class Locked(override val key: String, override val title: String, val sub: String, val extraSearch: String = "") : SettingItem {
@@ -110,8 +125,14 @@ sealed interface SettingItem {
         override val searchText get() = sub
     }
 
-    data class Action(override val key: String, override val title: String, val sub: String, val onClick: () -> Unit) : SettingItem {
-        override val searchText get() = sub
+    data class Action(
+        override val key: String,
+        override val title: String,
+        val sub: String,
+        val onClick: () -> Unit,
+        val extraSearch: String = "",
+    ) : SettingItem {
+        override val searchText get() = "$sub $extraSearch"
     }
 
     data class Expandable(override val key: String, override val title: String, val sub: String, val lines: List<String>) : SettingItem {
@@ -159,6 +180,10 @@ interface SettingsActions {
     fun update(transform: (LauncherSettings) -> LauncherSettings)
     fun requestNotificationAccess()
     fun requestCalendarAccess()
+    /** Ask to become the home app (or, if we already are, open the page to change it). */
+    fun requestDefaultHome()
+    /** Open Android's home-app picker, to switch to any launcher. */
+    fun chooseHomeApp()
     fun backup()
     fun restore()
     fun chooseBackground()
@@ -177,6 +202,7 @@ val Licences = listOf(
 /** The accent status line under each category on the settings list. */
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
     SettingsCategory.Home -> listOfNotNull(
+        "not your home app yet".takeUnless { access.defaultHome },
         HomeRow.visible(s).size.let { on -> if (on == HomeRow.entries.size) "all rows on" else "$on of ${HomeRow.entries.size} rows on" },
         s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
         s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
@@ -224,7 +250,8 @@ fun settingItems(
         // What's on home, in the order it appears there: rows, then pins, then how messages opens.
         // (How home *looks*, like the ghost word and glow, lives in look.)
         SettingsCategory.Home ->
-            homeRowItems(s, messaging.chosen.size, update) +
+            homeAppItems(access, actions) +
+                homeRowItems(s, messaging.chosen.size, update) +
                 pinnedItems(pinned, update) +
                 messagingItems(messaging, update)
         SettingsCategory.Look -> listOfNotNull(
@@ -334,6 +361,9 @@ fun settingItems(
  * move an app up, the rows slide past each other (animateItem), and opening a
  * picker fades its apps in under the word you tapped.
  *
+ *   HOME APP                                (see homeAppItems)
+ *   default home app .............. on
+ *   switch home app ▸
  *   ROWS ON HOME
  *   music ......................... on      tap to hide it from home
  *   phone ......................... always  calls and texts can't be hidden
@@ -349,6 +379,35 @@ fun settingItems(
  *   1  signal           ↑  remove
  *   add a messenger ▸                       opens suggestions + "show every app"
  */
+
+/**
+ * The top of settings › home: is Due North what pressing Home opens?
+ *
+ *   HOME APP
+ *   default home app .............. on / off   off: asks Android to make it so
+ *   switch home app ▸                          Android's picker: any launcher
+ */
+private fun homeAppItems(access: AccessState, actions: SettingsActions): List<SettingItem> {
+    val words = "default launcher home screen app"
+    return listOf(
+        SettingItem.Label("home_app_label", "home app"),
+        SettingItem.Access(
+            "default_home",
+            "default home app",
+            if (access.defaultHome) "pressing home opens due north" else "pressing home opens another launcher · tap to switch",
+            access.defaultHome,
+            actions::requestDefaultHome,
+            extraSearch = words,
+        ),
+        SettingItem.Action(
+            "switch_home",
+            "switch home app",
+            "pick any launcher in android settings",
+            actions::chooseHomeApp,
+            extraSearch = words,
+        ),
+    )
+}
 
 /** Words that make search find a home row, whichever row it is. */
 private const val HOME_ROW_SEARCH = "rows on home show hide menu"

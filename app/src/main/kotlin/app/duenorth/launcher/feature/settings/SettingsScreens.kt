@@ -82,6 +82,7 @@ private fun settingsViewModel(): SettingsViewModel {
             container.backgroundImage,
             container.notificationStatus,
             container.calendar,
+            container.defaultLauncher,
             container.appsRepository,
         )
     }
@@ -384,6 +385,10 @@ private fun rememberSettingsActions(viewModel: SettingsViewModel): SettingsActio
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let(viewModel::setBackground)
     }
+    // The system's "make due north your home app?" dialog. Whatever the answer, re-read it.
+    val homeRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.onHomeRoleResult()
+    }
 
     return remember(viewModel, activity) {
         object : SettingsActions {
@@ -399,6 +404,25 @@ private fun rememberSettingsActions(viewModel: SettingsViewModel): SettingsActio
                     openAppDetails(context) // turning it off happens in Android settings
                 } else {
                     calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                }
+            }
+
+            override fun requestDefaultHome() {
+                val ask = viewModel.homeRoleRequestIntent()
+                when {
+                    // Already the home app: tapping "on" goes to where you'd turn it off, like calendar does.
+                    viewModel.access.value.defaultHome -> openHomeSettings()
+                    ask != null -> homeRole.launch(ask)
+                    else -> openHomeSettings()
+                }
+            }
+
+            override fun chooseHomeApp() = openHomeSettings()
+
+            /** Settings › Default apps › Home app, or the Default apps page if a phone lacks the first. */
+            private fun openHomeSettings() {
+                if (!startSafely(context, viewModel.homeSettingsIntent())) {
+                    startSafely(context, viewModel.defaultAppsIntent())
                 }
             }
 
@@ -420,10 +444,11 @@ private fun openAppDetails(context: Context) {
     startSafely(context, intent)
 }
 
-private fun startSafely(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        // Some phones lack a settings page; nothing sensible to do.
-    }
+/** Opens [intent]; false if this phone has no screen for it. */
+private fun startSafely(context: Context, intent: Intent): Boolean = try {
+    context.startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    // Some phones lack a settings page; the caller decides what to try next.
+    false
 }
