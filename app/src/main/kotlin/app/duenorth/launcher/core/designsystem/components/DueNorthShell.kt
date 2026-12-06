@@ -138,9 +138,9 @@ fun DueNorthShell(
 
     // Right ↔ left switches animate (HandFlip.kt): the shell lays itself out
     // for the hand currently *shown*, which catches up with the setting.
-    val flip = remember { HandFlipState(DueNorthTheme.hand) }
-    val flipShiftPx = with(LocalDensity.current) { DueNorthMotion.HandFlipShift.toPx() }
     val targetHand = DueNorthTheme.hand
+    val flip = remember { HandFlipState(targetHand) }
+    val flipShiftPx = with(LocalDensity.current) { DueNorthMotion.HandFlipShift.toPx() }
     LaunchedEffect(targetHand) { flip.flipTo(targetHand, fullMotion, flipShiftPx) }
     val hand = flip.shownHand
     // Read inside graphicsLayer blocks only, so each animation frame just

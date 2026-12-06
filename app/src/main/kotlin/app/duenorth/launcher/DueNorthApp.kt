@@ -5,13 +5,16 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -94,14 +97,23 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     )
     val backgroundImage = albumArt ?: photo
 
+    val settingsRepository = appContainer().settingsRepository
+
+    // Swiping left on home opens all apps with a sideways pan instead of the
+    // usual rise from below, so it continues the way your finger was going.
+    // Remembered until you're back home, so the way back pans too.
+    var openedBySwipe by remember { mutableStateOf(false) }
+    val current = backStack.last()
+    LaunchedEffect(current) { if (current !is AllAppsRoute) openedBySwipe = false }
+
     DueNorthShell(
         chrome = chrome,
         backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
         // Home only: double-tap beside the one-handed arrow → the other thumb.
         // Saved like any setting: it changes now and is written to disk in the background.
-        onSwitchHand = if (backStack.last() == HomeRoute) {
-            { appContainer().settingsRepository.update { it.copy(hand = it.hand.otherHand) } }
+        onSwitchHand = if (current == HomeRoute) {
+            { settingsRepository.update { it.copy(hand = it.hand.otherHand) } }
         } else {
             null
         },
@@ -116,9 +128,12 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                 rememberViewModelStoreNavEntryDecorator(),      // gives each screen its own ViewModels
             ),
             // Screens rise in from the bottom and sink away (see screenTransition below).
-            transitionSpec = { screenTransition(fullMotion) },
-            popTransitionSpec = { screenTransition(fullMotion) },
-            predictivePopTransitionSpec = { _ -> screenTransition(fullMotion) },
+            // (Unless all apps was opened by a swipe: then it pans sideways, see panTransition.)
+            transitionSpec = { if (openedBySwipe) panTransition(fullMotion, forward = true) else screenTransition(fullMotion) },
+            popTransitionSpec = { if (openedBySwipe) panTransition(fullMotion, forward = false) else screenTransition(fullMotion) },
+            predictivePopTransitionSpec = { _ ->
+                if (openedBySwipe) panTransition(fullMotion, forward = false) else screenTransition(fullMotion)
+            },
             entryProvider = entryProvider {
                 entry<HomeRoute> {
                     HomeScreen(
@@ -126,6 +141,10 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                         onOpenMusic = navigator::openMusic,
                         onOpenNowPlaying = navigator::openNowPlaying,
                         onOpenSettings = navigator::openSettings,
+                        onSwipeToAllApps = {
+                            openedBySwipe = true
+                            navigator.openAllApps()
+                        },
                     )
                 }
                 entry<AllAppsRoute> { route ->
@@ -198,6 +217,34 @@ private fun screenTransition(fullMotion: Boolean): ContentTransform {
     val exit = fadeOut(tween(DueNorthMotion.SCREEN_EXIT_MS)) +
         slideOutVertically(tween(DueNorthMotion.SCREEN_EXIT_MS)) { height ->
             (height * DueNorthMotion.SCREEN_SLIDE_FRACTION).toInt() // sinks down
+        }
+    return enter togetherWith exit
+}
+
+/**
+ * All apps opened by swiping left on home: the screens pan sideways, like
+ * one long panorama with all apps off to the right (where the arrow points).
+ *
+ *   forward  ◀  home carries on out to the left (from wherever your finger
+ *               left it), all apps glides in from the right
+ *   back     ▶  the same in reverse
+ *
+ * With reduce motion it is a plain cross-fade.
+ */
+private fun panTransition(fullMotion: Boolean, forward: Boolean): ContentTransform {
+    if (!fullMotion) {
+        return fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+    }
+    // +1: the new screen comes from the right. Slide offsets are screen
+    // pixels, so this holds in the mirrored right-hand layout too.
+    val from = if (forward) 1 else -1
+    val enter = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) +
+        slideInHorizontally(tween(DueNorthMotion.SCREEN_ENTER_MS, easing = DueNorthMotion.EaseOutExpo)) { width ->
+            (width * DueNorthMotion.PAN_SLIDE_FRACTION).toInt() * from
+        }
+    val exit = fadeOut(tween(DueNorthMotion.SCREEN_EXIT_MS)) +
+        slideOutHorizontally(tween(DueNorthMotion.SCREEN_EXIT_MS)) { width ->
+            -(width * DueNorthMotion.PAN_SLIDE_FRACTION).toInt() * from
         }
     return enter togetherWith exit
 }
