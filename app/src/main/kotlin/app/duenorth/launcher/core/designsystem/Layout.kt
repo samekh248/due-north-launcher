@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
  *   ┌──────────────────────────────────┐
  *   │ status bar (real inset)          │
  *   │  12 ─ title (not on home)        │
- *   │  22 ─ scrolling text (home only) │
+ *   │  12 ─ scrolling text (home only) │
  *   │  88 ─ ghost word (behind)        │
  *   │ 114 ─            (→) arrow       │
  *   │ 120 ─ section label              │
@@ -28,8 +28,17 @@ object DueNorthLayout {
     val TitleStart = 20.dp
     val GhostTop = 88.dp
     val GhostStart = 18.dp
-    /** Your scrolling text on home: a 60sp line that ends just where the ghost word begins. */
-    val MarqueeTop = 22.dp
+    /**
+     * Your scrolling text on home: a 120sp line, like the ghost word, set high
+     * enough that only its lowest strokes (the tails of g, y, p) dip into the
+     * tops of the day word's tall letters (d, t). A slight overlap, Metro style.
+     *
+     *    12 ┌ scrolling text line (120) ┐
+     *    88 │        ┌ ghost line (120) │ ← 44dp of the two line boxes overlap,
+     *   132 └────────│──────────────────┘   mostly empty space above lowercase letters
+     *   208          └
+     */
+    val MarqueeTop = 12.dp
     val SectionTop = 120.dp
     val SectionStart = 24.dp
     val ArrowTop = 114.dp
