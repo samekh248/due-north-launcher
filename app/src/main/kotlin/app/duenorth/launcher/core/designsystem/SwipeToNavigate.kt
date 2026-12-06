@@ -22,42 +22,56 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /*
- * Swipe left on home to pan over to all apps, the way the arrow points:
+ * Due North is one long panorama: home, with all apps (and settings) off to
+ * its right, where the arrow points. Swiping pans along it:
  *
- *   ┌──────────────┐  finger ◀──     ┌──────────────┐  let go      ┌──────────────┐
- *   │ phone        │                 │ phone ‹‹     │  past the    │ a            │
- *   │ messages     │  rows follow    │ messages ‹‹  │  line, or    │ alarms       │
- *   │ music     (→)│  your finger    │ music ‹‹  (→)│  flick  ──▶  │ b         (←)│
- *   └──────────────┘                 └──────────────┘              └──────────────┘
+ *              swipe left ◀──                        ──▶ swipe right
+ *   ┌──────────────┐         ┌──────────────┐         ┌──────────────┐
+ *   │ phone        │  ────▶  │ a            │  ────▶  │ phone        │
+ *   │ messages     │         │ alarms       │         │ messages     │
+ *   │ music     (→)│         │ b         (←)│         │ music     (→)│
+ *   └──────────────┘         └──────────────┘         └──────────────┘
+ *        home                 all apps/settings             home
  *
- * While you drag, the rows move with your finger 1:1 and fade a little.
+ * While you drag, the screen moves with your finger 1:1 and fades a little.
  * A light tick tells you when you've gone far enough. Let go past that line
- * (or flick quickly) and all apps pans in from the right; let go before it
- * and the rows spring back. Dragging right does nothing.
+ * (or flick quickly) and it navigates; let go before it and the screen
+ * springs back. Dragging the other way does nothing.
  *
- * Always leftward, in every hand mode: the arrow always points right, so
- * all apps is always "off to the right". Starting at the very screen edge
- * is Android's back gesture, so the swipe is for the middle of the screen.
+ * The directions are the same in every hand mode, because the arrow always
+ * points right. Starting at the very screen edge is Android's back gesture,
+ * so these swipes are for the middle of the screen.
  *
- * With reduce motion the rows don't slide, they only fade as you drag.
+ * With reduce motion the screen doesn't slide, it only fades as you drag.
  */
 
+/** Which way your finger moves across the screen. */
+enum class SwipeDirection(internal val sign: Float) {
+    /** Finger moves right to left (home → all apps). */
+    Left(-1f),
+    /** Finger moves left to right (all apps or settings → home). */
+    Right(1f),
+}
+
 /**
- * Makes this content follow a leftward swipe, and calls [onOpen] when the
- * swipe is long or fast enough. Vertical scrolling inside still works:
- * whichever direction your finger moves first wins (like a pager of lists).
+ * Makes this content follow a swipe [toward] one side, and calls [onNavigate]
+ * when the swipe is long or fast enough. Vertical scrolling inside still
+ * works: whichever direction your finger moves first wins (like a pager of
+ * lists). Anything inside that scrolls sideways itself keeps its own swipes.
  */
 @Composable
-fun Modifier.swipeLeftToOpen(onOpen: () -> Unit): Modifier {
+fun Modifier.swipeToNavigate(toward: SwipeDirection, onNavigate: () -> Unit): Modifier {
     val fullMotion = DueNorthTheme.motion.fullMotion
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val commitPx = with(density) { DueNorthMotion.SwipeOpenDistance.toPx() }
     val flingPx = with(density) { DueNorthMotion.SwipeOpenVelocity.toPx() }
-    val latestOnOpen by rememberUpdatedState(onOpen)
+    val latestOnNavigate by rememberUpdatedState(onNavigate)
     val scope = rememberCoroutineScope()
+    val sign = toward.sign
 
-    // How far the content has been dragged, in pixels. Always ≤ 0 (left).
+    // How far the content has been dragged, in pixels (negative = left).
+    // Only ever toward [toward]; the other way is clamped to 0.
     var offset by remember { mutableFloatStateOf(0f) }
     // True once past the line (so the tick plays once per crossing).
     var armed by remember { mutableStateOf(false) }
@@ -66,8 +80,10 @@ fun Modifier.swipeLeftToOpen(onOpen: () -> Unit): Modifier {
 
     // Called with each little finger movement (in pixels, negative = left).
     val dragState = rememberDraggableState { delta ->
-        offset = (offset + delta).coerceAtMost(0f)
-        val past = -offset >= commitPx
+        // "distance" is how far toward [toward] we are: always ≥ 0.
+        val distance = ((offset + delta) * sign).coerceAtLeast(0f)
+        offset = distance * sign
+        val past = distance >= commitPx
         if (past != armed) {
             armed = past
             if (past) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -80,13 +96,14 @@ fun Modifier.swipeLeftToOpen(onOpen: () -> Unit): Modifier {
             orientation = Orientation.Horizontal,
             onDragStarted = { settle?.cancel() },
             onDragStopped = { velocity ->
-                // Velocity is pixels per second; negative = flicked left.
-                if (armed || velocity <= -flingPx) {
+                // Velocity is pixels per second; the sign says which way it was flicked.
+                val flicked = velocity * sign >= flingPx
+                if (armed || flicked) {
                     if (!armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                     armed = false
-                    // Leave the rows where they are: the screen change carries
-                    // them on out to the left from here (see DueNorthApp).
-                    latestOnOpen()
+                    // Leave the content where it is: the screen change carries it
+                    // on out the same way from here (see panTransition in DueNorthApp).
+                    latestOnNavigate()
                 } else {
                     settle = scope.launch {
                         animate(offset, 0f, initialVelocity = velocity, animationSpec = spring()) { value, _ ->
@@ -98,7 +115,7 @@ fun Modifier.swipeLeftToOpen(onOpen: () -> Unit): Modifier {
         )
         // Read inside graphicsLayer: each frame of the drag only redraws.
         .graphicsLayer {
-            val progress = (-offset / commitPx).coerceIn(0f, 1f)
+            val progress = (offset * sign / commitPx).coerceIn(0f, 1f)
             if (fullMotion) translationX = offset
             alpha = 1f - progress * (1f - DueNorthMotion.SWIPE_OPEN_MIN_ALPHA)
         }

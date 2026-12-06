@@ -78,7 +78,8 @@ object DueNorthMotion {
     val HandFlipShift = 40.dp
 
     /**
-     * Swipe left on home to open all apps (SwipeToOpen.kt). Let go past
+     * Swipe left on home for all apps, right on all apps or settings for
+     * home (SwipeToNavigate.kt). Let go past
      * this distance, or flick faster than this speed, and it opens; the rows
      * fade toward MIN_ALPHA as you near the line. Then the screens pan
      * sideways by this fraction of the width.
