@@ -1,9 +1,11 @@
 package app.duenorth.launcher.feature.settings
 
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.duenorth.launcher.data.apps.AppsRepository
+import app.duenorth.launcher.data.apps.DefaultLauncher
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.settings.LauncherSettings
@@ -34,6 +36,7 @@ class SettingsViewModel(
     private val background: BackgroundImageRepository,
     private val notifications: NotificationStatusRepository,
     private val calendar: CalendarRepository,
+    private val defaultLauncher: DefaultLauncher,
     apps: AppsRepository,
 ) : ViewModel() {
 
@@ -41,7 +44,7 @@ class SettingsViewModel(
 
     private val _access = MutableStateFlow(readAccess())
 
-    /** Notification + calendar access. The system owns these, so we re-read them on resume. */
+    /** Notification + calendar access, and whether we're the home app. The system owns these, so we re-read them on resume. */
     val access: StateFlow<AccessState> = _access.asStateFlow()
 
     private val _backupStatus = MutableStateFlow<String?>(null)
@@ -132,6 +135,27 @@ class SettingsViewModel(
 
     fun notificationAccessIntent() = notifications.accessSettingsIntent()
 
+    /**
+     * True once the "make due north your home app?" dialog came back with no.
+     * Android stops showing that dialog after two no's, so from then on a tap
+     * opens the system's home-app page instead (where the user can always choose).
+     */
+    var homeRoleDeclined = false
+        private set
+
+    /** Called when the role dialog closes. */
+    fun onHomeRoleResult() {
+        refreshAccess()
+        if (!_access.value.defaultHome) homeRoleDeclined = true
+    }
+
+    /** The dialog to ask for, or null when we should open the system page instead. */
+    fun homeRoleRequestIntent(): Intent? = if (homeRoleDeclined) null else defaultLauncher.requestIntent()
+
+    fun homeSettingsIntent() = defaultLauncher.homeSettingsIntent()
+
+    fun defaultAppsIntent() = defaultLauncher.defaultAppsIntent()
+
     fun backupTo(uri: Uri) {
         val current = settings.value ?: return
         viewModelScope.launch {
@@ -154,7 +178,11 @@ class SettingsViewModel(
         }
     }
 
-    private fun readAccess() = AccessState(notifications = notifications.isAccessGranted(), calendar = calendar.hasPermission())
+    private fun readAccess() = AccessState(
+        notifications = notifications.isAccessGranted(),
+        calendar = calendar.hasPermission(),
+        defaultHome = defaultLauncher.isDefault(),
+    )
 
     private fun now(): String = LocalTime.now().format(DateTimeFormatter.ofPattern("H:mm"))
 }
