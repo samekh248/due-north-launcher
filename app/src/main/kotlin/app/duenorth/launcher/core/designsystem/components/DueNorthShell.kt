@@ -1,6 +1,10 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.ime
@@ -133,6 +137,10 @@ fun DueNorthShell(
     } else {
         0.dp
     }
+    // When the keyboard is up, the arrow hides behind it but a search field in
+    // the bottom strip rides up on top of it, so the list must stop above the field.
+    val stripZone = if (hand.oneHanded) DueNorthLayout.TapTarget + DueNorthLayout.ArrowGap else 0.dp
+    val bottomStrip = remember { BottomStripState() }
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         GlowBackdrop(backgroundImage, Modifier.fillMaxSize().hazeSource(hazeState))
@@ -148,16 +156,23 @@ fun DueNorthShell(
                     Modifier
                         .fillMaxSize()
                         .padding(top = DueNorthLayout.ContentTop)
-                        // Bottom padding = the larger of (gesture bar + arrow strip) and the
-                        // keyboard, so a search field at the bottom rides up with the keyboard.
+                        // Bottom padding = the larger of (gesture bar + arrow strip) and
+                        // (keyboard + bottom strip), so nothing ever hides behind either.
                         .windowInsetsPadding(
                             WindowInsets.navigationBars
                                 .add(WindowInsets(bottom = arrowZone))
-                                .union(WindowInsets.ime),
+                                .union(WindowInsets.ime.add(WindowInsets(bottom = stripZone))),
                         )
                         .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
                 ) {
-                    ScaledText(content)
+                    CompositionLocalProvider(LocalBottomStrip provides bottomStrip) {
+                        ScaledText(content)
+                    }
+                }
+                if (hand.oneHanded) {
+                    bottomStrip.content?.let { stripContent ->
+                        BottomStripSlot(hand) { ScaledText(stripContent) }
+                    }
                 }
                 CircledArrowButton(
                     pointsBack = chrome.arrowPointsBack,
@@ -203,6 +218,39 @@ private fun Modifier.arrowPosition(hand: Hand, navigationBars: WindowInsets): Mo
 /** Fills the shell and stops above the gesture bar, so the arrow can align to its bottom. */
 private fun Modifier.bottomArrowInsets(navigationBars: WindowInsets): Modifier =
     fillMaxSize().windowInsetsPadding(navigationBars)
+
+/**
+ * The one-handed bottom strip: a 60dp-tall lane level with the arrow, from the
+ * screen edge to just short of the arrow. It sits above the gesture bar, or
+ * on top of the keyboard while you type.
+ */
+@Composable
+private fun BottomStripSlot(hand: Hand, content: @Composable () -> Unit) {
+    val besideArrow = DueNorthLayout.ArrowEnd - tapSlack() + DueNorthLayout.TapTarget + DueNorthLayout.IconGap
+    val edge = DueNorthLayout.ContentPadding
+    Box(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(
+                WindowInsets.navigationBars
+                    .union(WindowInsets.ime)
+                    .add(WindowInsets(bottom = DueNorthLayout.ArrowBottom - tapSlack())),
+            ),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(DueNorthLayout.TapTarget)
+                // Absolute: the arrow's side is the screen's right (right hand) or left (left hand).
+                .absolutePadding(
+                    left = if (hand == Hand.Left) besideArrow else edge,
+                    right = if (hand == Hand.Left) edge else besideArrow,
+                ),
+            contentAlignment = Alignment.CenterStart,
+        ) { content() }
+    }
+}
 
 /** Half the difference between the tap target and the visible circle. */
 private fun tapSlack(): Dp = (DueNorthLayout.TapTarget - DueNorthLayout.ArrowCircle) / 2

@@ -102,6 +102,8 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
 
     SearchWithList(
         modifier = modifier,
+        // The rows end on the same line as home's, whatever the hand setting.
+        listAtBottom = true,
         search = {
             SearchField(
                 state = query,
