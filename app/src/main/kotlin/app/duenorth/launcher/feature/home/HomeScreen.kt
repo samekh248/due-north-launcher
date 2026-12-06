@@ -26,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,12 +47,12 @@ import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.allapps.AppIconView
-import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 
 @Composable
 fun HomeScreen(
     settings: LauncherSettings,
     onOpenMusic: () -> Unit,
+    onOpenNowPlaying: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -97,10 +96,6 @@ fun HomeScreen(
     var keepPlayerAfterPause by remember { mutableStateOf(false) }
     LaunchedEffect(playing == null) { if (playing == null) keepPlayerAfterPause = false }
     val showPlayer = settings.musicOnHome && playing.let { it != null && (it.isPlaying || keepPlayerAfterPause) }
-    val art = rememberNowPlayingArt(
-        playing.takeIf { showPlayer },
-        with(LocalDensity.current) { DueNorthLayout.HomeArt.roundToPx() },
-    )
 
     // Each time home comes to the front, re-check default apps and permissions.
     LifecycleResumeEffect(Unit) {
@@ -155,6 +150,8 @@ fun HomeScreen(
                         when {
                             // A tap on another row while messengers are open just folds them away.
                             messagesOpen && pin != HomeRow.Messages -> messagesOpen = false
+                            // While the player shows (music playing), straight to now playing.
+                            pin == HomeRow.Music && showPlayer -> onOpenNowPlaying()
                             pin == HomeRow.Music -> onOpenMusic()
                             unfolds -> messagesOpen = !messagesOpen
                             // Exactly one messenger picked: open it, no questions asked.
@@ -174,7 +171,7 @@ fun HomeScreen(
                         .graphicsLayer { alpha = if (pin == HomeRow.Messages) 1f else othersAlpha }
                         .trackLaunchBounds(bounds),
                     leading = if (pin == HomeRow.Music) {
-                        { MusicRowLeading(showPlayer, art) }
+                        { MusicRowLeading(showPlayer, isPlaying = playing?.isPlaying == true) }
                     } else {
                         null
                     },
