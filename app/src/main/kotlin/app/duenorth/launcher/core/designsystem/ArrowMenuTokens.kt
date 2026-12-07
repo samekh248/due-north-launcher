@@ -3,7 +3,7 @@ package app.duenorth.launcher.core.designsystem
 import androidx.compose.ui.unit.dp
 
 /*
- * Design tokens for the arrow shortcuts ("bloom on acrylic", mockup D).
+ * Design tokens for quick access, the arrow shortcuts ("bloom on acrylic", mockup D).
  * Press and hold the circled arrow on home, and your shortcuts grow out of
  * it in an arc while home slides behind frosted acrylic.
  *
@@ -95,6 +95,12 @@ object ArrowMenuTokens {
     const val LAUNCH_SCALE = 2.4f
     /** The bubble under your thumb lifts. */
     const val PICK_SCALE = 1.14f
+    /**
+     * Rest your thumb on one bubble this long (without letting go) and its
+     * options open instead (remove, move earlier, app info). A deliberate
+     * pause, longer than the hold that opened the menu.
+     */
+    const val DWELL_MS = 600L
     /** The arrow sinks a little while you hold, like a button pressed down. */
     const val HOLD_ARROW_SCALE = 0.9f
     /** The name's little rise as it appears (in dp, read through density). */

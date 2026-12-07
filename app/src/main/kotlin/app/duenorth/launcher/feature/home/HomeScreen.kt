@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,12 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,11 +37,13 @@ import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.SwipeDirection
+import app.duenorth.launcher.core.designsystem.components.ContextMenu
+import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.core.designsystem.SwipeDirection
 import app.duenorth.launcher.core.designsystem.swipeToNavigate
 import app.duenorth.launcher.core.util.LaunchBounds
 import app.duenorth.launcher.core.util.clipRevealOptions
@@ -48,8 +53,9 @@ import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.apps.DefaultAppResolver
 import app.duenorth.launcher.data.apps.DefaultAppResolver.Job
 import app.duenorth.launcher.data.apps.LaunchableApp
-import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.data.settings.SavedList
+import app.duenorth.launcher.feature.appmenu.AppContextMenu
 
 @Composable
 fun HomeScreen(
@@ -126,6 +132,10 @@ fun HomeScreen(
         label = "othersAlpha",
     )
 
+    // The row whose press-and-hold menu is open (by its list key), or null.
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val haptics = LocalHapticFeedback.current
+
     val entrance = rememberEntrance()
     LazyColumn(
         state = listState,
@@ -147,60 +157,85 @@ fun HomeScreen(
             item(key = pin.name) {
                 val bounds = remember { LaunchBounds() }
                 val unfolds = pin == HomeRow.Messages && messengers.size >= 2
-                ListRow(
-                    name = pin.label,
-                    icon = pin.icon,
-                    status = visibleStatus(pin, statuses[pin], settings),
-                    onClick = {
-                        when {
-                            // A tap on another row while messengers are open just folds them away.
-                            messagesOpen && pin != HomeRow.Messages -> messagesOpen = false
-                            // While the player shows (music playing), straight to now playing.
-                            pin == HomeRow.Music && showPlayer -> onOpenNowPlaying()
-                            pin == HomeRow.Music -> onOpenMusic()
-                            unfolds -> messagesOpen = !messagesOpen
-                            // Exactly one messenger picked: open it, no questions asked.
-                            pin == HomeRow.Messages && messengers.size == 1 ->
-                                launchApp(context, container.appsRepository, view, bounds, messengers.first())
-                            else -> openDefaultApp(context, view, bounds, pin, hasMissedCalls)
-                        }
-                    },
-                    onClickLabel = when {
-                        !unfolds -> null
-                        messagesOpen -> "fold messaging apps"
-                        else -> "show messaging apps"
-                    },
-                    modifier = Modifier
+                // A Box so the press-and-hold menu (a popup) can anchor to this row.
+                Box(
+                    Modifier
                         .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
                         .entrance(entrance, index)
                         .graphicsLayer { alpha = if (pin == HomeRow.Messages) 1f else othersAlpha }
                         .trackLaunchBounds(bounds),
-                    leading = if (pin == HomeRow.Music) {
-                        { MusicRowLeading(showPlayer, isPlaying = playing?.isPlaying == true) }
-                    } else {
-                        null
-                    },
-                    trailing = when {
-                        unfolds -> {
-                            { UnfoldChevron(open = messagesOpen) }
-                        }
-                        pin == HomeRow.Music -> {
-                            {
-                                MusicRowControls(
-                                    showPlayer = showPlayer,
-                                    isPlaying = playing?.isPlaying == true,
-                                    onPrevious = viewModel::skipPrevious,
-                                    onPlayPause = {
-                                        keepPlayerAfterPause = true
-                                        viewModel.togglePlayPause()
-                                    },
-                                    onNext = viewModel::skipNext,
-                                )
+                ) {
+                    ListRow(
+                        name = pin.label,
+                        icon = pin.icon,
+                        status = visibleStatus(pin, statuses[pin], settings),
+                        onClick = {
+                            when {
+                                // A tap on another row while messengers are open just folds them away.
+                                messagesOpen && pin != HomeRow.Messages -> messagesOpen = false
+                                // While the player shows (music playing), straight to now playing.
+                                pin == HomeRow.Music && showPlayer -> onOpenNowPlaying()
+                                pin == HomeRow.Music -> onOpenMusic()
+                                unfolds -> messagesOpen = !messagesOpen
+                                // Exactly one messenger picked: open it, no questions asked.
+                                pin == HomeRow.Messages && messengers.size == 1 ->
+                                    launchApp(context, container.appsRepository, view, bounds, messengers.first())
+                                else -> openDefaultApp(context, view, bounds, pin, hasMissedCalls)
                             }
-                        }
-                        else -> null
-                    },
-                )
+                        },
+                        onClickLabel = when {
+                            !unfolds -> null
+                            messagesOpen -> "fold messaging apps"
+                            else -> "show messaging apps"
+                        },
+                        // Rows you can switch off get a menu with "hide from home" (phone and messages can't be hidden).
+                        onLongClick = if (pin.alwaysOn) {
+                            null
+                        } else {
+                            {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menuFor = pin.name
+                            }
+                        },
+                        onLongClickLabel = if (pin.alwaysOn) null else "more options",
+                        leading = if (pin == HomeRow.Music) {
+                            { MusicRowLeading(showPlayer, isPlaying = playing?.isPlaying == true) }
+                        } else {
+                            null
+                        },
+                        trailing = when {
+                            unfolds -> {
+                                { UnfoldChevron(open = messagesOpen) }
+                            }
+                            pin == HomeRow.Music -> {
+                                {
+                                    MusicRowControls(
+                                        showPlayer = showPlayer,
+                                        isPlaying = playing?.isPlaying == true,
+                                        onPrevious = viewModel::skipPrevious,
+                                        onPlayPause = {
+                                            keepPlayerAfterPause = true
+                                            viewModel.togglePlayPause()
+                                        },
+                                        onNext = viewModel::skipNext,
+                                    )
+                                }
+                            }
+                            else -> null
+                        },
+                    )
+                    if (menuFor == pin.name) {
+                        ContextMenu(
+                            title = pin.label,
+                            items = listOf(
+                                ContextMenuItem("hide from home") {
+                                    container.settingsRepository.update { it.toggleHomeRow(pin) }
+                                },
+                            ),
+                            onDismiss = { menuFor = null },
+                        )
+                    }
+                }
             }
             // Option A: the messengers unfold right under messages, one list item each,
             // so a long list scrolls like the rest of home. animateItem fades them in
@@ -231,21 +266,32 @@ fun HomeScreen(
         // so they sit quietly beside the built-in rows. The name says which app it is.
         itemsIndexed(pinned, key = { _, app -> "pinned/${app.key}" }) { i, app ->
             val bounds = remember { LaunchBounds() }
-            ListRow(
-                name = app.label.lowercase(),
-                status = HomeStatusText.pinnedApp(appNotifications[app.componentName.packageName])
-                    .takeIf { settings.showStatusLines },
-                onClick = {
-                    if (messagesOpen) messagesOpen = false else launchApp(context, container.appsRepository, view, bounds, app)
-                },
-                onClickLabel = "open ${app.label.lowercase()}",
-                icon = DueNorthIcons.PinnedApp,
-                modifier = Modifier
+            val menuKey = "pinned/${app.key}"
+            Box(
+                Modifier
                     .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
                     .entrance(entrance, rows.size + i)
                     .graphicsLayer { alpha = othersAlpha }
                     .trackLaunchBounds(bounds),
-            )
+            ) {
+                ListRow(
+                    name = app.label.lowercase(),
+                    status = HomeStatusText.pinnedApp(appNotifications[app.componentName.packageName])
+                        .takeIf { settings.showStatusLines },
+                    onClick = {
+                        if (messagesOpen) messagesOpen = false else launchApp(context, container.appsRepository, view, bounds, app)
+                    },
+                    onClickLabel = "open ${app.label.lowercase()}",
+                    icon = DueNorthIcons.PinnedApp,
+                    // The same app menu as in all apps: unpin, quick access, app info.
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menuFor = menuKey
+                    },
+                    onLongClickLabel = "more options",
+                )
+                if (menuFor == menuKey) AppContextMenu(app, onDismiss = { menuFor = null })
+            }
         }
         // Settings is always the last row (it isn't a pin: it opens our own screen).
         item(key = "settings") {

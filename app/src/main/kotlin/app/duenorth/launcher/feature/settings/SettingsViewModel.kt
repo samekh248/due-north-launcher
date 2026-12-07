@@ -106,7 +106,7 @@ class SettingsViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, PinnedOptions())
 
-    /** settings › home › arrow shortcuts: your shortcuts, plus every other app while "add a shortcut" is open. */
+    /** settings › home › quick access: your shortcuts, plus every other app while "add an app" is open. */
     val arrowShortcuts: StateFlow<ArrowShortcutOptions> =
         combine(repository.settings, installedSorted, addingShortcut) { settings, all, adding ->
             val chosen = SavedList.resolve(settings?.arrowShortcuts.orEmpty(), all) { it.settingsKey }

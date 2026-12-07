@@ -6,6 +6,7 @@ import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.core.designsystem.ArrowMenuTokens
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.apps.LaunchableApp
+import app.duenorth.launcher.data.apps.QuickAccessList
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.GlassStrength
 import app.duenorth.launcher.data.settings.LauncherSettings
@@ -56,8 +57,8 @@ data class PinnedOptions(
 )
 
 /**
- * What settings › home › arrow shortcuts shows: your shortcuts (in order)
- * and, after "add a shortcut", every other installed app A–Z.
+ * What settings › home › quick access shows: your shortcuts (in order)
+ * and, after "add an app", every other installed app A–Z.
  */
 data class ArrowShortcutOptions(
     val chosen: List<LaunchableApp> = emptyList(),
@@ -233,7 +234,7 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
         "not your home app yet".takeUnless { access.defaultHome },
         HomeRow.visible(s).size.let { on -> if (on == HomeRow.entries.size) "all rows on" else "$on of ${HomeRow.entries.size} rows on" },
         s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
-        "arrow shortcuts off".takeUnless { s.arrowShortcutsOn },
+        "quick access off".takeUnless { s.arrowShortcutsOn },
         s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
         "status lines ${onOff(s.showStatusLines)}",
     ).joinToString(" · ")
@@ -419,10 +420,10 @@ fun settingItems(
  *   1  spotify          ↑  unpin
  *   2  notion           ↑  unpin
  *   pin an app ▸                            opens every app, A–Z, with "pin"
- *   ARROW SHORTCUTS · 3
+ *   QUICK ACCESS · 3 OF 6
  *   hold the arrow ................ on
  *   1  camera           ↑  remove
- *   add a shortcut ▸                        opens every app, A–Z, with "add"
+ *   add an app ▸                            opens every app, A–Z, with "add"
  *   MESSAGING APPS · 2
  *   1  signal           ↑  remove
  *   add a messenger ▸                       opens suggestions + "show every app"
@@ -564,28 +565,31 @@ private fun pinnedItems(
 }
 
 /**
- * settings › home › arrow shortcuts: hold the arrow on home and these bloom
- * out around it (ArrowMenu.kt). Slot 1 sits nearest your thumb.
+ * settings › home › quick access: hold the arrow on home and these bloom
+ * out around it (ArrowMenu.kt). Slot 1 sits nearest your thumb. The same
+ * list you change from any app's press-and-hold menu.
  */
 private fun arrowShortcutItems(
     s: LauncherSettings,
     shortcuts: ArrowShortcutOptions,
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ): List<SettingItem> = buildList {
-    val words = "arrow shortcuts hold press long radial menu quick launch"
+    val words = "quick access arrow shortcuts hold press long radial menu launch"
     val max = ArrowMenuTokens.MAX_SHORTCUTS
     val chosen = shortcuts.chosen
-    add(SettingItem.Label("arrow_label", if (chosen.isEmpty()) "arrow shortcuts" else "arrow shortcuts · ${chosen.size} of $max"))
+    add(SettingItem.Label("arrow_label", if (chosen.isEmpty()) "quick access" else "quick access · ${chosen.size} of $max"))
     add(
         SettingItem.Toggle(
             "arrow_on", "hold the arrow",
-            "press and hold the arrow on home, slide onto a shortcut, let go to open it",
+            "press and hold the arrow on home, slide onto an app, let go to open it. rest on one for its options",
             s.arrowShortcutsOn, words,
         ) { update { it.copy(arrowShortcutsOn = !it.arrowShortcutsOn) } },
     )
     if (!s.arrowShortcutsOn) return@buildList
-    if (chosen.isEmpty()) {
+    if (!QuickAccessList.isChosen(s.arrowShortcuts)) {
         add(SettingItem.Info("arrow_defaults", "your default apps for now", "camera, maps, calendar, browser and music, until you add your own"))
+    } else if (chosen.isEmpty()) {
+        add(SettingItem.Info("arrow_none", "nothing in quick access", "add apps here, or press and hold one in all apps"))
     }
     chosen.forEachIndexed { index, app ->
         val key = app.settingsKey
@@ -595,7 +599,7 @@ private fun arrowShortcutItems(
                 app = app,
                 position = index + 1,
                 onMoveUp = if (index == 0) null else ({ update { it.copy(arrowShortcuts = SavedList.moveUp(it.arrowShortcuts, key)) } }),
-                onRemove = { update { it.copy(arrowShortcuts = SavedList.remove(it.arrowShortcuts, key)) } },
+                onRemove = { update { it.copy(arrowShortcuts = QuickAccessList.remove(it.arrowShortcuts, key)) } },
                 searchWords = words,
             ),
         )
@@ -607,12 +611,12 @@ private fun arrowShortcutItems(
             when {
                 shortcuts.adding -> "done adding"
                 full -> "all $max in use"
-                else -> "add a shortcut"
+                else -> "add an app"
             },
             when {
                 shortcuts.adding -> "hide the list of apps"
                 full -> "remove one to add another"
-                else -> "up to $max, in the order they go round the arrow"
+                else -> "up to $max, in the order they go round the arrow. or press and hold any app"
             },
             shortcuts.onToggleAdding,
         ),
@@ -623,7 +627,7 @@ private fun arrowShortcutItems(
             SettingItem.AddApp(
                 key = "arrow_add/${app.settingsKey}",
                 app = app,
-                onAdd = { update { it.copy(arrowShortcuts = SavedList.addUpTo(it.arrowShortcuts, app.settingsKey, max)) } },
+                onAdd = { update { it.copy(arrowShortcuts = QuickAccessList.add(it.arrowShortcuts, app.settingsKey, max)) } },
                 searchWords = words,
             ),
         )

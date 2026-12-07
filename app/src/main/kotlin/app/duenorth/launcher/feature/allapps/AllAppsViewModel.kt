@@ -10,7 +10,6 @@ import app.duenorth.launcher.data.apps.AppGrouping
 import app.duenorth.launcher.data.apps.AppSection
 import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.apps.LaunchableApp
-import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,9 +62,6 @@ class AllAppsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     /** Press and hold in all apps: pins the app to home, or unpins it. Optimistic, like every setting. */
-    fun togglePinned(app: LaunchableApp) =
-        settingsRepository.update { it.copy(pinnedApps = SavedList.toggle(it.pinnedApps, app.settingsKey)) }
-
     fun launch(app: LaunchableApp, sourceBounds: Rect? = null, options: Bundle? = null): Boolean =
         appsRepository.launch(app, sourceBounds, options)
 }

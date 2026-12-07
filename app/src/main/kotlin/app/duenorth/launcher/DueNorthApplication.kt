@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.duenorth.launcher.data.apps.AppIconLoader
+import app.duenorth.launcher.data.apps.QuickAccessRepository
 import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.apps.DefaultLauncher
 import app.duenorth.launcher.data.background.BackgroundImageRepository
@@ -54,6 +55,7 @@ class AppContainer(app: Application) {
     val settingsBackup = SettingsBackup(app.contentResolver)
     val appsRepository = AppsRepository(app, appScope)
     val appIcons = AppIconLoader(app)                                // neutral app icons for all apps
+    val quickAccess = QuickAccessRepository(app, settingsRepository, appsRepository, appScope) // hold the arrow on home
     val backgroundImage = BackgroundImageRepository(app)
 
     // Music player (feature/music). See data/music/ for how the pieces fit.
