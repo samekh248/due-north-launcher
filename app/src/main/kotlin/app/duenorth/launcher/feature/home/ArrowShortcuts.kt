@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -57,6 +58,10 @@ fun rememberArrowShortcuts(settings: LauncherSettings, enabled: Boolean, onOpenS
     val apps by container.quickAccess.shortcuts.collectAsStateWithLifecycle()
     // rememberUpdatedState: the menu below is remembered, but should always call the latest lambda.
     val openSettings by rememberUpdatedState(onOpenSettings)
+    // Load the bubbles' icons ahead of time, so they're ready the moment you
+    // hold the arrow instead of popping in while the bubbles spring out.
+    val iconPx = with(LocalDensity.current) { ArrowMenuTokens.Icon.roundToPx() }
+    LaunchedEffect(apps, iconPx) { apps.forEach { container.appIcons.loadMonochrome(it, iconPx) } }
     if (!enabled || !settings.arrowShortcutsOn) return null
 
     return remember(apps) {

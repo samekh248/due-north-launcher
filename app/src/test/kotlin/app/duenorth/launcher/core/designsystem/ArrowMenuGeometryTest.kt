@@ -45,4 +45,34 @@ class ArrowMenuGeometryTest {
         assertNull(ArrowMenuGeometry.pick(Offset(50f, 300f), Offset.Zero, centers, reach = 48f, cancelZone = 36f))
         assertNull(ArrowMenuGeometry.pick(Offset(5f, 5f), Offset.Zero, listOf(Offset(10f, 10f)), reach = 48f, cancelZone = 36f))
     }
+
+    // Two bubbles 64px apart; the midpoint is x = 32.
+    private val pair = listOf(Offset(0f, 200f), Offset(64f, 200f))
+
+    @Test
+    fun `a thumb just past the midpoint keeps the bubble it was on`() {
+        val justPast = Offset(36f, 200f) // nearer B, but only by 8px
+        assertEquals(1, ArrowMenuGeometry.pick(justPast, Offset.Zero, pair, reach = 48f, cancelZone = 36f))
+        assertEquals(0, ArrowMenuGeometry.pick(justPast, Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
+    }
+
+    @Test
+    fun `the pick moves once the other bubble is clearly nearer`() {
+        val onB = Offset(50f, 200f)
+        assertEquals(1, ArrowMenuGeometry.pick(onB, Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
+    }
+
+    @Test
+    fun `the pick lets go when the thumb leaves it, and over the arrow`() {
+        val farAway = Offset(0f, 300f) // 100px from A: past reach + stick
+        assertNull(ArrowMenuGeometry.pick(farAway, Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
+        assertNull(ArrowMenuGeometry.pick(Offset(5f, 5f), Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
+    }
+
+    @Test
+    fun `crossing the gap just past a bubble's reach keeps it picked`() {
+        val inGap = Offset(-55f, 200f) // 55px from A: past reach 48, within 48 + 14
+        assertNull(ArrowMenuGeometry.pick(inGap, Offset.Zero, pair, reach = 48f, cancelZone = 36f))
+        assertEquals(0, ArrowMenuGeometry.pick(inGap, Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
+    }
 }

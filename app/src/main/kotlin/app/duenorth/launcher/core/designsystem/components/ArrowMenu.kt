@@ -207,6 +207,7 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     internal var bubblePx = 0f
     internal var reachPx = 0f
     internal var cancelPx = 0f
+    internal var stickPx = 0f
 
     /** The animation currently running. A new step cancels it and takes over from wherever things are. */
     private var job: Job? = null
@@ -269,7 +270,8 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     internal fun slide(fingerInArrow: Offset, haptics: HapticFeedback) {
         if (phase != Phase.Open) return
         val finger = arrowOrigin + fingerInArrow
-        val now = ArrowMenuGeometry.pick(finger, arrowCenter, centers, reachPx, cancelPx)
+        // current + stick: the picked bubble holds on, so a thumb between two doesn't flicker.
+        val now = ArrowMenuGeometry.pick(finger, arrowCenter, centers, reachPx, cancelPx, current = picked, stick = stickPx)
         if (now != picked) {
             picked = now
             // A light tick each time the pick changes, like moving between choices in settings.
@@ -493,11 +495,13 @@ internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Han
         // Hand the geometry to the state, so picking matches exactly what's drawn.
         val reach = bubblePx / 2 + ArrowMenuTokens.Reach.toPx()
         val cancel = ArrowMenuTokens.CancelZone.toPx()
+        val stick = ArrowMenuTokens.PickStick.toPx()
         SideEffect {
             state.centers = centers
             state.bubblePx = bubblePx
             state.reachPx = reach
             state.cancelPx = cancel
+            state.stickPx = stick
         }
     }
 
@@ -634,7 +638,8 @@ private fun Bubble(
     val colors = DueNorthTheme.colors
     val lift by animateFloatAsState(
         targetValue = if (picked && fullMotion) ArrowMenuTokens.PICK_SCALE else 1f,
-        animationSpec = spring(ArrowMenuTokens.BLOOM_DAMPING, ArrowMenuTokens.BLOOM_STIFFNESS),
+        // A firmer spring than the bloom: lifting shouldn't wobble as your thumb moves along.
+        animationSpec = spring(ArrowMenuTokens.LIFT_DAMPING, ArrowMenuTokens.LIFT_STIFFNESS),
         label = "bubbleLift",
     )
     // The reveal light, quick in and slow out (like rows on home).
@@ -706,14 +711,23 @@ private fun PickedLabel(label: Pair<String, String>?, centers: List<Offset>, bub
     AnimatedContent(
         targetState = label,
         transitionSpec = {
-            if (fullMotion) {
-                (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { risePx }) togetherWith
-                    fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
-            } else {
-                fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+            val appearing = initialState == null
+            val swap = when {
+                // First name: it rises into place.
+                fullMotion && appearing ->
+                    (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { risePx }) togetherWith
+                        fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+                // Sliding from one bubble to the next: a quick swap in place. Rising
+                // again every time made the label bob up and down as you moved.
+                else -> fadeIn(tween(ArrowMenuTokens.LABEL_SWAP_MS)) togetherWith fadeOut(tween(ArrowMenuTokens.LABEL_SWAP_MS))
             }
+            // using(null): no size animation. The label is lined up by its width,
+            // so a growing/shrinking box would slide it sideways while it swaps.
+            swap.using(null)
         },
         label = "arrowMenuLabel",
+        // Old and new names share an edge while they swap, so neither jumps.
+        contentAlignment = if (alignRight) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft,
         modifier = Modifier.layout { measurable, constraints ->
             val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             layout(constraints.maxWidth, constraints.maxHeight) {
