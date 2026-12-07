@@ -41,6 +41,25 @@ import java.util.UUID
 @Serializable
 data class PlexServer(val id: String, val name: String, val owned: Boolean)
 
+/**
+ * A playlist on your Plex server (the ones Plexamp and Plex show). Read-only
+ * here: edit it in Plexamp and it updates at the next sync.
+ */
+@Immutable
+@Serializable
+data class PlexPlaylist(
+    /** "plex-playlist:<ratingKey>", so it can't be mistaken for one of yours. */
+    val id: String,
+    val name: String,
+    val songIds: List<String>,
+    /** Smart playlists are rules on the server ("rated 5 stars"); we show their current songs. */
+    val smart: Boolean = false,
+) {
+    companion object {
+        const val ID_PREFIX = "plex-playlist:"
+    }
+}
+
 /** Where you are with Plex. Settings › music draws one row per state. */
 sealed interface PlexState {
     data object SignedOut : PlexState
@@ -82,6 +101,11 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
     private val json = Json { ignoreUnknownKeys = true }
     private val secrets = SecretStore(context, "plex-secrets")
     private val savedSongs = JsonFile(File(context.filesDir, "music/plex-library.json"), ListSerializer(Song.serializer()))
+    private val savedPlaylists = JsonFile(File(context.filesDir, "music/plex-playlists.json"), ListSerializer(PlexPlaylist.serializer()))
+
+    private val _playlists = MutableStateFlow<List<PlexPlaylist>>(emptyList())
+    /** Your server's music playlists, from the last sync (so they're there offline too). */
+    val playlists: StateFlow<List<PlexPlaylist>> = _playlists.asStateFlow()
     private val savedSetup = JsonFile(File(context.filesDir, "music/plex.json"), Setup.serializer())
 
     /** Not secret: which server, and how to reach it. */
@@ -125,6 +149,7 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
             tokens = withContext(Dispatchers.IO) { secrets.read() }?.let { runCatching { json.decodeFromString(Secrets.serializer(), it) }.getOrNull() }
             if (tokens != null) {
                 setSongs(savedSongs.read().orEmpty())
+                _playlists.value = savedPlaylists.read().orEmpty()
                 _state.value = signedIn()
                 // Fresh copy in the background; the saved one shows meanwhile.
                 if (setup.serverId != null) sync()
@@ -187,7 +212,9 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
             setup = Setup(clientId = setup.clientId)
             savedSetup.write(setup)
             savedSongs.delete()
+            savedPlaylists.delete()
             setSongs(emptyList())
+            _playlists.value = emptyList()
             _state.value = PlexState.SignedOut
         }
     }
@@ -210,6 +237,8 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
             savedSetup.write(setup)
             setSongs(emptyList())
             savedSongs.delete()
+            _playlists.value = emptyList()
+            savedPlaylists.delete()
             _state.value = signedIn()
             sync()
         }
@@ -283,6 +312,11 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
             }
             setSongs(songs)
             savedSongs.write(songs)
+            // Playlists are a bonus: if reading them fails, the songs still count as synced.
+            runCatching { fetchPlaylists() }.getOrNull()?.let {
+                _playlists.value = it
+                savedPlaylists.write(it)
+            }
             setup = setup.copy(syncedAtSec = System.currentTimeMillis() / 1000)
             savedSetup.write(setup)
             _state.value = signedIn()
@@ -325,6 +359,46 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
         }
         return songs
     }
+
+    /**
+     * Every music playlist on the server:
+     *   GET <server>/playlists?playlistType=audio          the list
+     *   GET <server>/playlists/<id>/items                   each one's tracks, in order
+     */
+    private suspend fun fetchPlaylists(): List<PlexPlaylist>? {
+        val base = setup.baseUrl ?: return null
+        val headers = plexHeaders(tokens?.serverToken ?: return null)
+        val list = OnlineHttp.get("$base/playlists?playlistType=audio", headers)
+        if (!list.ok) return null
+        return container(list.text)["Metadata"]?.jsonArray.orEmpty().mapNotNull { element ->
+            val p = element.jsonObject
+            val key = p.str("ratingKey") ?: return@mapNotNull null
+            val ids = ArrayList<String>()
+            var start = 0
+            while (true) {
+                val page = OnlineHttp.get("$base/playlists/$key/items?X-Plex-Container-Start=$start&X-Plex-Container-Size=$PAGE", headers)
+                if (!page.ok) break
+                val body = container(page.text)
+                val tracks = body["Metadata"]?.jsonArray.orEmpty()
+                tracks.mapNotNullTo(ids) { t -> t.jsonObject.str("ratingKey")?.let { Song.PLEX_ID_PREFIX + it } }
+                start += tracks.size
+                val total = body.int("totalSize") ?: body.int("size") ?: 0
+                if (tracks.isEmpty() || start >= total) break
+            }
+            PlexPlaylist(
+                id = PlexPlaylist.ID_PREFIX + key,
+                name = p.str("title") ?: "playlist",
+                songIds = ids,
+                smart = p.bool("smart") == true,
+            )
+        }
+    }
+
+    /** A Plex playlist's songs that we can play: the library's copy, or the Plex one if the phone's copy took its place. */
+    fun playlistSongs(playlist: PlexPlaylist, library: app.duenorth.launcher.data.music.MusicLibrary): List<Song> =
+        playlist.songIds.mapNotNull { library.song(it) ?: song(it) }
+
+    fun playlist(id: String): PlexPlaylist? = _playlists.value.firstOrNull { it.id == id }
 
     private fun toSong(t: JsonObject): Song? {
         val key = t.str("ratingKey") ?: return null
