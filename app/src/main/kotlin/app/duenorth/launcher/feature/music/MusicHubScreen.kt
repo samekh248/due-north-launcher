@@ -105,6 +105,7 @@ fun MusicHubScreen(
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (id: String, name: String) -> Unit,
+    onOpenDownloads: () -> Unit,
     onOpenNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,10 +124,15 @@ fun MusicHubScreen(
         LibraryState.Loading -> MusicMessage("reading your music…", modifier)
         is LibraryState.Ready ->
             if (state.library.isEmpty) {
-                MusicMessage("no songs found yet. copy some music onto the phone and it shows up here by itself.", modifier)
+                val offline = container.settingsRepository.settings.collectAsStateWithLifecycle().value?.plexOffline == true
+                MusicMessage(
+                    if (offline) "plex offline mode is on and nothing is downloaded yet. switch it off in settings › music."
+                    else "no songs found yet. copy some music onto the phone and it shows up here by itself.",
+                    modifier,
+                )
             } else {
                 Column(modifier.fillMaxSize()) {
-                    Hub(state.library, player, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, Modifier.weight(1f))
+                    Hub(state.library, player, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
                     MiniPlayer(
                         state = player,
                         onOpen = onOpenNowPlaying,
@@ -147,6 +153,7 @@ private fun Hub(
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (id: String, name: String) -> Unit,
+    onOpenDownloads: () -> Unit,
     modifier: Modifier,
 ) {
     val musicPlayer = appContainer().musicPlayer
@@ -186,7 +193,7 @@ private fun Hub(
                     MusicPivot.Songs -> SongsPage(library, player, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
                         musicPlayer.play(library.songs, index)
                     }
-                    MusicPivot.Playlists -> PlaylistsPage(library, onOpenPlaylist)
+                    MusicPivot.Playlists -> PlaylistsPage(library, onOpenPlaylist, onOpenDownloads)
                 }
             }
         }

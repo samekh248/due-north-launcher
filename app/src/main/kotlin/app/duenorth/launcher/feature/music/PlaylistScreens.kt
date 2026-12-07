@@ -44,6 +44,7 @@ import app.duenorth.launcher.data.music.Song
 import app.duenorth.launcher.data.music.formatLongDuration
 import app.duenorth.launcher.data.music.plex.PlexAccount
 import app.duenorth.launcher.data.music.plex.PlexPlaylist
+import app.duenorth.launcher.data.music.plex.PlexState
 import app.duenorth.launcher.data.music.songCount
 
 /*
@@ -99,13 +100,15 @@ private fun playlistStatus(songs: List<Song>): String =
 // ── The pivot ───────────────────────────────────────────────────────────────
 
 @Composable
-internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, name: String) -> Unit) {
+internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, name: String) -> Unit, onOpenDownloads: () -> Unit) {
     val container = appContainer()
     val store = container.playlists
     val player = container.musicPlayer
     val playlists by store.playlists.collectAsStateWithLifecycle()
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
     val plexPlaylists by container.plex.playlists.collectAsStateWithLifecycle()
+    val plexState by container.plex.state.collectAsStateWithLifecycle()
+    val downloadsStatus = downloadsSummary()
     val entrance = rememberEntrance()
     val menus = rememberMusicMenus()
     var naming by rememberSaveable { mutableStateOf(false) }
@@ -120,6 +123,18 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                 onClick = { naming = true },
                 modifier = Modifier.entrance(entrance, 0),
             )
+        }
+        // Plex: what's saved on the phone, and offline mode.
+        if (plexState is PlexState.SignedIn) {
+            item(key = "downloads") {
+                ListRow(
+                    name = "downloads",
+                    icon = MusicIcons.Download,
+                    status = downloadsStatus,
+                    onClick = onOpenDownloads,
+                    modifier = Modifier.entrance(entrance, 0),
+                )
+            }
         }
         if (plays.isNotEmpty()) {
             item(key = "most") {

@@ -40,6 +40,10 @@ fun shellChromeFor(
             title = "music", compactTitle = true, ghostWord = ghost(route.name),
             arrowPointsBack = true, arrowLabel = "back",
         )
+        is DownloadsRoute -> ShellChrome(
+            title = "music", compactTitle = true, ghostWord = ghost("downloads"),
+            arrowPointsBack = true, arrowLabel = "back",
+        )
         is PlaylistRoute -> ShellChrome(
             title = "music", compactTitle = true, ghostWord = ghost(route.name),
             arrowPointsBack = true, arrowLabel = "back",

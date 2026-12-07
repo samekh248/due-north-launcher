@@ -97,7 +97,12 @@ sealed interface PlexState {
  * What Plex receives: the app's name and version and a random id made on
  * this phone (Plex shows it under "authorized devices", where you can revoke it).
  */
-class PlexAccount(private val context: Context, private val scope: CoroutineScope) {
+class PlexAccount(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    /** settings › music › plex offline mode: no syncing, no streaming. */
+    private val offline: () -> Boolean,
+) {
     private val json = Json { ignoreUnknownKeys = true }
     private val secrets = SecretStore(context, "plex-secrets")
     private val savedSongs = JsonFile(File(context.filesDir, "music/plex-library.json"), ListSerializer(Song.serializer()))
@@ -301,6 +306,7 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
 
     /** Reads every track on the server. A few seconds for a big library; the old list stays up meanwhile. */
     fun sync() {
+        if (offline()) return
         val current = _state.value as? PlexState.SignedIn ?: return
         if (current.syncing) return
         _state.value = current.copy(syncing = true, problem = null)
@@ -429,6 +435,7 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
 
     /** The stream URL for a file path on the server ("/library/parts/…"). */
     fun streamUrl(remotePath: String): String? {
+        if (offline()) return null // offline mode: only downloads play
         val base = setup.baseUrl ?: return null
         val token = tokens?.serverToken ?: return null
         if (remotePath.isEmpty()) return null
@@ -440,6 +447,7 @@ class PlexAccount(private val context: Context, private val scope: CoroutineScop
 
     /** A square cover from the server, sized by Plex itself. Key: "plexart:/library/metadata/…/thumb/…". */
     fun artworkUrl(key: String, sizePx: Int): String? {
+        if (offline()) return null
         val base = setup.baseUrl ?: return null
         val token = tokens?.serverToken ?: return null
         val path = key.removePrefix(ART_PREFIX)

@@ -96,7 +96,7 @@ private fun settingsViewModel(): SettingsViewModel {
  * one without going into its category.
  */
 @Composable
-fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, onOpenDownloads: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel = settingsViewModel()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val access by viewModel.access.collectAsStateWithLifecycle()
@@ -105,7 +105,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
-    val music = rememberMusicOptions()
+    val music = rememberMusicOptions(onOpenDownloads)
     val actions = rememberSettingsActions(viewModel)
     LifecycleResumeEffect(Unit) {
         viewModel.refreshAccess()
@@ -169,7 +169,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
 
 /** settings › category: the settings themselves, as words. */
 @Composable
-fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modifier) {
+fun SettingsCategoryScreen(category: SettingsCategory, onOpenDownloads: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel = settingsViewModel()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val access by viewModel.access.collectAsStateWithLifecycle()
@@ -178,7 +178,7 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
-    val music = rememberMusicOptions()
+    val music = rememberMusicOptions(onOpenDownloads)
     val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
     val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music)

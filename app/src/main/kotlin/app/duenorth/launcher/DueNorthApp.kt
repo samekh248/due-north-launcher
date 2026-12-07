@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.duenorth.launcher.feature.music.LocalSharedTransitionScope
 import app.duenorth.launcher.feature.music.PlaylistScreen
 import app.duenorth.launcher.navigation.PlaylistRoute
+import app.duenorth.launcher.navigation.DownloadsRoute
+import app.duenorth.launcher.feature.music.DownloadsScreen
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -188,6 +190,13 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                 onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
                                 onOpenArtist = { navigator.open(ArtistRoute(it)) },
                                 onOpenPlaylist = { id, name -> navigator.open(PlaylistRoute(id, name)) },
+                                onOpenDownloads = { navigator.open(DownloadsRoute) },
+                                onOpenNowPlaying = navigator::openNowPlaying,
+                            )
+                        }
+                        entry<DownloadsRoute> {
+                            DownloadsScreen(
+                                onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
                                 onOpenNowPlaying = navigator::openNowPlaying,
                             )
                         }
@@ -226,10 +235,10 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                             QueueScreen(onOpenNowPlaying = navigator::back)
                         }
                         entry<SettingsRoute> {
-                            SwipeHome(swipeHome) { SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) }) }
+                            SwipeHome(swipeHome) { SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) }, onOpenDownloads = { navigator.open(DownloadsRoute) }) }
                         }
                         entry<SettingsCategoryRoute> { route ->
-                            SwipeHome(swipeHome) { SettingsCategoryScreen(category = route.category) }
+                            SwipeHome(swipeHome) { SettingsCategoryScreen(category = route.category, onOpenDownloads = { navigator.open(DownloadsRoute) }) }
                         }
                     },
                 )
