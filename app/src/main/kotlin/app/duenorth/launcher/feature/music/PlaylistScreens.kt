@@ -2,7 +2,6 @@ package app.duenorth.launcher.feature.music
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,11 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.albumTitle
 import app.duenorth.launcher.core.designsystem.components.ContextMenu
 import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
@@ -34,18 +34,18 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.Album
-import app.duenorth.launcher.data.music.LibraryState
-import app.duenorth.launcher.data.music.MusicLibrary
-import app.duenorth.launcher.data.music.PlayHistory
-import app.duenorth.launcher.data.music.PlayRecord
-import app.duenorth.launcher.data.music.Playlist
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.formatLongDuration
+import app.duenorth.launcher.data.music.library.Album
+import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.PlayHistory
+import app.duenorth.launcher.data.music.library.PlayRecord
+import app.duenorth.launcher.data.music.library.Playlist
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.formatLongDuration
+import app.duenorth.launcher.data.music.library.songCount
 import app.duenorth.launcher.data.music.plex.PlexAccount
 import app.duenorth.launcher.data.music.plex.PlexPlaylist
 import app.duenorth.launcher.data.music.plex.PlexState
-import app.duenorth.launcher.data.music.songCount
 
 /*
  * Playlists: the hub's fifth pivot, and one playlist's own screen.
@@ -276,7 +276,7 @@ fun PlaylistScreen(
                 }
             }
             item(key = "actions") {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 14.dp).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = MusicLayout.ActionRowPadding).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap)) {
                     if (songs.isNotEmpty()) {
                         ActionWord("play", DueNorthIcons.Play, ringed = true, onClick = {
                             musicPlayer.play(songs)

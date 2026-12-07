@@ -26,10 +26,10 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /*
  * Reveal light: Fluent Design's "Reveal", adapted for touch (concept B).

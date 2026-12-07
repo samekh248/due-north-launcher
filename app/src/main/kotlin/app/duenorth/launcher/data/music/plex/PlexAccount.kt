@@ -6,11 +6,14 @@ import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Immutable
 import app.duenorth.launcher.BuildConfig
-import app.duenorth.launcher.data.music.JsonFile
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.UNKNOWN_ALBUM
-import app.duenorth.launcher.data.music.UNKNOWN_ARTIST
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.UNKNOWN_ALBUM
+import app.duenorth.launcher.data.music.library.UNKNOWN_ARTIST
 import app.duenorth.launcher.data.music.online.OnlineHttp
+import app.duenorth.launcher.data.storage.JsonFile
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,9 +35,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import java.io.File
-import java.io.IOException
-import java.util.UUID
 
 /** A Plex Media Server you can reach with your account. */
 @Immutable
@@ -112,10 +112,19 @@ sealed interface PlexState {
  */
 class PlexAccount(
     private val context: Context,
-    private val scope: CoroutineScope,
+    appScope: CoroutineScope,
     /** settings › music › plex offline mode: no syncing, no streaming. */
     private val offline: () -> Boolean,
 ) {
+    /**
+     * Every change to this class's state runs here, one piece of code at a
+     * time (limitedParallelism(1) = a queue of one). Sign-in, sync and the
+     * library switches can then never trip over each other on two threads.
+     * Waiting on the network doesn't block the queue: a coroutine that's
+     * suspended lets the next one run.
+     */
+    private val scope = CoroutineScope(appScope.coroutineContext + Dispatchers.Default.limitedParallelism(1))
+
     private val json = Json { ignoreUnknownKeys = true }
     private val secrets = SecretStore(context, "plex-secrets")
     // v2: songs grouped by library (v1 was one flat list; it's re-synced once).
@@ -144,7 +153,11 @@ class PlexAccount(
     @Serializable
     private data class Secrets(val userToken: String, val serverToken: String? = null)
 
+    // Written only inside [scope]; @Volatile so the player service's thread
+    // (streamUrl, artworkUrl) always reads the latest values.
+    @Volatile
     private var setup = Setup()
+    @Volatile
     private var tokens: Secrets? = null
 
     private val _state = MutableStateFlow<PlexState>(PlexState.SignedOut)
@@ -204,7 +217,10 @@ class PlexAccount(
                 setLibraries(savedSongs.read().orEmpty())
                 _state.value = signedIn()
                 // Fresh copy in the background; the saved one shows meanwhile.
-                if (setup.serverId != null) sync()
+                // The launcher's process restarts often (Android reclaims memory),
+                // so a copy from the last hour is fresh enough: no re-download.
+                // settings › music › plex › sync now always reads the server.
+                if (setup.serverId != null && isStale()) sync()
             }
         }
     }
@@ -373,34 +389,39 @@ class PlexAccount(
 
     /** Reads every track on the server. A few seconds for a big library; the old list stays up meanwhile. */
     fun sync() {
+        scope.launch { syncNow() }
+    }
+
+    /** True when the last sync is older than [AUTO_SYNC_AFTER_SEC]. */
+    private fun isStale(): Boolean = System.currentTimeMillis() / 1000 - setup.syncedAtSec > AUTO_SYNC_AFTER_SEC
+
+    private suspend fun syncNow() {
         if (offline()) return
         val current = _state.value as? PlexState.SignedIn ?: return
         if (current.syncing) return
         _state.value = current.copy(syncing = true, problem = null)
-        scope.launch {
-            val libraries = runCatching { fetchSongs() ?: (if (connect()) fetchSongs() else null) }.getOrNull()
-            if (libraries == null) {
-                problem("can't reach your server. showing the last copy")
-                return@launch
-            }
-            // Playlists are a bonus: if reading them fails, the songs still count as synced.
-            runCatching { fetchPlaylists() }.getOrNull()?.let {
-                serverPlaylists = mergeDuplicates(it)
-                savedPlaylists.write(it)
-            }
-            setLibraries(libraries)
-            savedSongs.write(libraries)
-            setup = setup.copy(syncedAtSec = System.currentTimeMillis() / 1000)
-            savedSetup.write(setup)
-            _state.value = signedIn()
+        val libraries = runCatching { fetchSongs() ?: (if (connect()) fetchSongs() else null) }.getOrNull()
+        if (libraries == null) {
+            problem("can't reach your server. showing the last copy")
+            return
         }
+        // Playlists are a bonus: if reading them fails, the songs still count as synced.
+        runCatching { fetchPlaylists() }.getOrNull()?.let {
+            serverPlaylists = mergeDuplicates(it)
+            savedPlaylists.write(it)
+        }
+        setLibraries(libraries)
+        savedSongs.write(libraries)
+        setup = setup.copy(syncedAtSec = System.currentTimeMillis() / 1000)
+        savedSetup.write(setup)
+        _state.value = signedIn()
     }
 
-    /** Null when the saved address doesn't answer (we then look for another). */
     /**
      * Reads the server's music libraries, then the tracks of each one that's
      * switched on. Switched-off ones keep their last copy (so switching back
-     * on is instant) and aren't downloaded again.
+     * on is instant) and aren't downloaded again. Null when the saved
+     * address doesn't answer (we then look for another).
      */
     private suspend fun fetchSongs(): List<LibrarySongs>? {
         val base = setup.baseUrl ?: return null
@@ -501,7 +522,7 @@ class PlexAccount(
         }
 
     /** A Plex playlist's songs that we can play: the library's copy, or the Plex one if the phone's copy took its place. */
-    fun playlistSongs(playlist: PlexPlaylist, library: app.duenorth.launcher.data.music.MusicLibrary): List<Song> =
+    fun playlistSongs(playlist: PlexPlaylist, library: app.duenorth.launcher.data.music.library.MusicLibrary): List<Song> =
         playlist.songIds.mapNotNull { library.song(it) ?: song(it) }
 
     fun playlist(id: String): PlexPlaylist? = _playlists.value.firstOrNull { it.id == id }
@@ -595,6 +616,8 @@ class PlexAccount(
         const val ART_PREFIX = "plexart:"
         private const val PIN_CHECKS = 900 // 15 minutes at one a second
         private const val PAGE = 1_000
+        /** Plex is read again by itself at most this often (on app start, or after offline mode). */
+        private const val AUTO_SYNC_AFTER_SEC = 60 * 60L
     }
 }
 

@@ -1,4 +1,4 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.playback
 
 import android.app.PendingIntent
 import android.content.Intent
@@ -14,21 +14,23 @@ import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import androidx.media3.session.MediaSession
 import app.duenorth.launcher.DueNorthApplication
 import app.duenorth.launcher.MainActivity
+import app.duenorth.launcher.data.music.artwork.ArtworkLoader
+import app.duenorth.launcher.data.music.library.Song
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import java.io.IOException
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
  * The music player itself lives here, in a Service, not in a screen.

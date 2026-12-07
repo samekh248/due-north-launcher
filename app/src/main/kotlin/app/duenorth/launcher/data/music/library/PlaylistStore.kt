@@ -1,7 +1,10 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
+import app.duenorth.launcher.data.storage.JsonFile
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,8 +15,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import java.io.File
-import java.util.UUID
 
 /**
  * A playlist you made. It stores song ids only, so it stays tiny and a

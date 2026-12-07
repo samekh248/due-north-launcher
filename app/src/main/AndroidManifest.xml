@@ -148,7 +148,7 @@
         </service>
 
         <!--
-          The music player (data/music/PlaybackService.kt). Media3 runs it as a
+          The music player (data/music/playback/PlaybackService.kt). Media3 runs it as a
           "mediaPlayback" foreground service while music plays. exported="true"
           lets the system (lock screen, Bluetooth, watch) connect to control
           it. Android Auto browses it too (the two "browse" actions below);
@@ -156,7 +156,7 @@
           LibraryCallback).
         -->
         <service
-            android:name=".data.music.PlaybackService"
+            android:name=".data.music.playback.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
@@ -167,11 +167,11 @@
         </service>
 
         <!--
-          Album covers for Android Auto's browse lists (data/music/ArtworkProvider.kt).
+          Album covers for Android Auto's browse lists (data/music/artwork/ArtworkProvider.kt).
           Not exported: Auto gets a read grant per cover from LibraryCallback.
         -->
         <provider
-            android:name=".data.music.ArtworkProvider"
+            android:name=".data.music.artwork.ArtworkProvider"
             android:authorities="${applicationId}.artwork"
             android:exported="false"
             android:grantUriPermissions="true" />

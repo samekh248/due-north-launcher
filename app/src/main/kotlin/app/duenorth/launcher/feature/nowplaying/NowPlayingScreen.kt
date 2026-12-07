@@ -9,10 +9,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -70,11 +69,11 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.nowPlayingSong
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.MusicLibrary
-import app.duenorth.launcher.data.music.PlayerState
-import app.duenorth.launcher.data.music.RepeatMode
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.formatTrackTime
+import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.formatTrackTime
+import app.duenorth.launcher.data.music.playback.PlayerState
+import app.duenorth.launcher.data.music.playback.RepeatMode
 import app.duenorth.launcher.data.status.NowPlaying
 import app.duenorth.launcher.feature.music.AlbumArt
 import app.duenorth.launcher.feature.music.PlayPauseButton
@@ -83,8 +82,8 @@ import app.duenorth.launcher.feature.music.openMusicApp
 import app.duenorth.launcher.feature.music.rememberLivePosition
 import app.duenorth.launcher.feature.music.sharedArt
 import app.duenorth.launcher.feature.music.tabular
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /**
  * Now playing. Two modes:
@@ -147,7 +146,7 @@ private fun FullPlayer(
         modifier
             .fillMaxSize()
             .padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset)
-            .padding(top = DueNorthLayout.ContentPaddingTop, bottom = 8.dp),
+            .padding(top = DueNorthLayout.ContentPaddingTop, bottom = MusicLayout.NowPlayingBottom),
         // One-handed: everything gathers at the bottom, within thumb reach.
         verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
     ) {
@@ -163,7 +162,7 @@ private fun FullPlayer(
                     onOpenAlbum(MusicLibrary.albumId(song.albumArtist, song.album), song.album, song.albumArtist)
                 },
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(MusicLayout.NowPlayingAlbumGap))
         Box(
             Modifier
                 .weight(1f, fill = false)
@@ -189,7 +188,7 @@ private fun FullPlayer(
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(MusicLayout.NowPlayingArtGap))
         Column(Modifier.entrance(entrance, 2)) {
             AnimatedContent(
                 targetState = song.title.lowercase(),
@@ -212,9 +211,9 @@ private fun FullPlayer(
                 color = colors.accentText,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(MusicLayout.NowPlayingScrubberGap))
         Scrubber(state, onSeek = player::seekTo, modifier = Modifier.entrance(entrance, 3))
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(MusicLayout.NowPlayingControlsGap))
         Controls(
             playing = state.playWhenReady,
             onPrevious = player::previous,
@@ -224,7 +223,7 @@ private fun FullPlayer(
         )
         Row(
             Modifier.horizontalScroll(rememberScrollState()).entrance(entrance, 5),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(MusicLayout.SwitchRowGap),
         ) {
             SwitchWord("shuffle", if (state.shuffle) "on" else "off", on = state.shuffle, onClick = player::toggleShuffle)
             SwitchWord(
@@ -361,7 +360,7 @@ private fun Controls(playing: Boolean, onPrevious: () -> Unit, onPlayPause: () -
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier,
-            horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(MusicLayout.ControlsGap, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ControlButton(DueNorthIcons.Previous, "previous", onPrevious)
@@ -392,10 +391,10 @@ private fun UpNextPeek(next: Song?, onOpenQueue: () -> Unit, modifier: Modifier)
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = MusicLayout.PeekHeight)
             .clickable(onClickLabel = "open the queue", role = Role.Button, onClick = onOpenQueue),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.PeekGap),
     ) {
         Text("UP NEXT", style = DueNorthTheme.type.label, color = colors.textSecondary)
         Text(
@@ -406,7 +405,7 @@ private fun UpNextPeek(next: Song?, onOpenQueue: () -> Unit, modifier: Modifier)
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        LineIcon(DueNorthIcons.ArrowRight, contentDescription = null, size = 18.dp, modifier = Modifier.rotate(-90f))
+        LineIcon(DueNorthIcons.ArrowRight, contentDescription = null, size = MusicLayout.PeekGlyph, modifier = Modifier.rotate(-90f))
     }
 }
 

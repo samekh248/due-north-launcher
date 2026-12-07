@@ -1,4 +1,4 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.artwork
 
 import android.content.ContentUris
 import android.content.Context
@@ -11,12 +11,12 @@ import android.util.Size
 import app.duenorth.launcher.data.music.online.OnlineArtwork
 import app.duenorth.launcher.data.music.plex.PlexAccount
 import app.duenorth.launcher.data.music.plex.PlexArtwork
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * Loads album art, fully offline, from the files themselves. No image

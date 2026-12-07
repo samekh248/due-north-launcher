@@ -41,7 +41,7 @@ object HomeStatusText {
         if (summary == null || summary.count == 0) return null
         val words = listOfNotNull(summary.latestTitle, summary.latestText)
             .joinToString(": ")
-            .replace(Regex("\\s+"), " ") // a multi-line message becomes one line
+            .replace(Whitespace, " ") // a multi-line message becomes one line
             .lowercase()
         return if (words.isEmpty()) "${summary.count} new" else "${summary.count} new · $words"
     }
@@ -129,3 +129,6 @@ object HomeStatusText {
     private fun String?.unlessSameAs(rowName: String): String? =
         this?.takeUnless { it.equals(rowName, ignoreCase = true) }
 }
+
+/** Compiled once: pinned app lines are rebuilt on every notification. */
+private val Whitespace = Regex("\\s+")

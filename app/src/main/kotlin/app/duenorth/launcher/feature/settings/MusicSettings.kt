@@ -1,5 +1,6 @@
 package app.duenorth.launcher.feature.settings
 
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,15 +12,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
-import app.duenorth.launcher.data.music.LibraryState
-import app.duenorth.launcher.data.music.formatLongDuration
-import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.formatLongDuration
+import app.duenorth.launcher.data.music.library.songCount
 import app.duenorth.launcher.data.music.plex.PlexServer
 import app.duenorth.launcher.data.music.plex.PlexState
 import app.duenorth.launcher.data.settings.LauncherSettings
-import android.text.format.DateUtils
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import kotlinx.coroutines.launch
 
 /**
  * What settings › music shows besides switches: a summary of your library,

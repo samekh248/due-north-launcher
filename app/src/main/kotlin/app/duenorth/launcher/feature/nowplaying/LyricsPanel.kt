@@ -25,10 +25,10 @@ import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
-import app.duenorth.launcher.data.music.PlayerState
-import app.duenorth.launcher.data.music.Song
+import app.duenorth.launcher.data.music.library.Song
 import app.duenorth.launcher.data.music.online.Lyrics
 import app.duenorth.launcher.data.music.online.LyricsResult
+import app.duenorth.launcher.data.music.playback.PlayerState
 import app.duenorth.launcher.feature.music.rememberLivePosition
 
 /**

@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -61,9 +60,10 @@ import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
-import app.duenorth.launcher.data.music.PlayerState
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.formatTrackTime
+import app.duenorth.launcher.core.designsystem.switchWordSmall
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.formatTrackTime
+import app.duenorth.launcher.data.music.playback.PlayerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -78,7 +78,7 @@ import kotlinx.coroutines.isActive
  * has none) it shows a faint square with the album's initials, like the
  * mockups, and the picture fades in over it when ready.
  *
- * Loading happens off the main thread in [app.duenorth.launcher.data.music.ArtworkLoader];
+ * Loading happens off the main thread in [app.duenorth.launcher.data.music.artwork.ArtworkLoader];
  * a picture already in its memory cache shows on the very first frame.
  */
 @Composable
@@ -87,7 +87,7 @@ fun AlbumArt(artworkKey: String, title: String, modifier: Modifier = Modifier, l
     val colors = DueNorthTheme.colors
     BoxWithConstraints(modifier) {
         val side = minOf(maxWidth, maxHeight)
-        val px = with(LocalDensity.current) { (if (large) side.coerceAtLeast(320.dp) else side).roundToPx() }
+        val px = with(LocalDensity.current) { (if (large) side.coerceAtLeast(MusicLayout.LargeArtMinDecode) else side).roundToPx() }
         val shape = RoundedCornerShape(side * MusicLayout.ArtCornerFraction)
         val picture by produceState<ImageBitmap?>(
             initialValue = loader.cached(artworkKey, px)?.asImageBitmap(),
@@ -173,13 +173,13 @@ fun SongRow(
             )
             .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical / 2),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.SongRowGap),
     ) {
         when {
             showArt -> AlbumArt(song.artworkKey, song.album, Modifier.size(MusicLayout.ArtTiny))
-            leadingNumber != null -> Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) {
+            leadingNumber != null -> Box(Modifier.width(MusicLayout.TrackNumberWidth), contentAlignment = Alignment.Center) {
                 if (isCurrent) {
-                    LineIcon(MusicIcons.Playing, contentDescription = "playing", size = 16.dp, tint = colors.accentText)
+                    LineIcon(MusicIcons.Playing, contentDescription = "playing", size = MusicLayout.PlayingGlyph, tint = colors.accentText)
                 } else {
                     Text(leadingNumber.toString(), style = type.status.tabular(), color = colors.textSecondary)
                 }
@@ -205,7 +205,7 @@ fun LetterTile(letter: Char, onClick: () -> Unit, modifier: Modifier = Modifier)
     val colors = DueNorthTheme.colors
     Box(
         modifier
-            .padding(start = DueNorthLayout.RowInset, top = 12.dp, bottom = 4.dp)
+            .padding(start = DueNorthLayout.RowInset, top = MusicLayout.LetterTileTop, bottom = MusicLayout.LetterTileBottom)
             .size(MusicLayout.LetterTile)
             .clip(RoundedCornerShape(MusicLayout.LetterTileRadius))
             .border(MusicLayout.LetterTileStroke, colors.text, RoundedCornerShape(MusicLayout.LetterTileRadius))
@@ -225,15 +225,18 @@ fun ActionWord(label: String, icon: ImageVector, onClick: () -> Unit, modifier: 
     val colors = DueNorthTheme.colors
     Row(
         modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .then(if (ringed) Modifier.border(DueNorthLayout.ArrowStroke, colors.text, RoundedCornerShape(24.dp)) else Modifier)
+            .heightIn(min = MusicLayout.ActionHeight)
+            .clip(RoundedCornerShape(MusicLayout.ActionRadius))
+            .then(if (ringed) Modifier.border(DueNorthLayout.ArrowStroke, colors.text, RoundedCornerShape(MusicLayout.ActionRadius)) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = if (ringed) 14.dp else 2.dp, end = if (ringed) 18.dp else 2.dp),
+            .padding(
+                start = if (ringed) MusicLayout.ActionPaddingStart else MusicLayout.ActionPaddingBare,
+                end = if (ringed) MusicLayout.ActionPaddingEnd else MusicLayout.ActionPaddingBare,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionGap),
     ) {
-        LineIcon(icon, contentDescription = null, size = if (ringed) 18.dp else 22.dp)
+        LineIcon(icon, contentDescription = null, size = if (ringed) MusicLayout.ActionGlyphRinged else MusicLayout.ActionGlyph)
         Text(label, style = DueNorthTheme.type.itemNameSmall, color = colors.text)
     }
 }
@@ -247,14 +250,14 @@ fun SwitchWord(name: String, value: String, on: Boolean, onClick: () -> Unit, mo
     val colors = DueNorthTheme.colors
     Row(
         modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = MusicLayout.ActionHeight)
             .clickable(onClickLabel = "change $name", role = Role.Switch, onClick = onClick)
-            .padding(horizontal = 2.dp),
+            .padding(horizontal = MusicLayout.ActionPaddingBare),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.SwitchWordGap),
     ) {
-        Text(name, style = DueNorthTheme.type.status.copy(fontSize = 15.sp), color = colors.text)
-        Text(value, style = DueNorthTheme.type.status.copy(fontSize = 15.sp), color = if (on) colors.accentText else colors.textSecondary)
+        Text(name, style = DueNorthTheme.type.switchWordSmall, color = colors.text)
+        Text(value, style = DueNorthTheme.type.switchWordSmall, color = if (on) colors.accentText else colors.textSecondary)
     }
 }
 
@@ -343,7 +346,7 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, onToggle: () -> Unit, mod
                 .clickable(onClickLabel = "open now playing", role = Role.Button, onClick = onOpen)
                 .padding(horizontal = DueNorthLayout.RowInset),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(MusicLayout.ArtTextGap),
         ) {
             // sharedArt: this little cover grows into now playing's big one (SharedArt.kt).
             AlbumArt(song.artworkKey, song.album, Modifier.sharedArt().size(MusicLayout.ArtTiny))
@@ -351,7 +354,7 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, onToggle: () -> Unit, mod
                 Text(song.title.lowercase(), style = DueNorthTheme.type.itemNameSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(miniStatus(state, position), style = DueNorthTheme.type.status.tabular(), color = colors.accentText, maxLines = 1)
             }
-            PlayPauseButton(state.playWhenReady, onToggle, size = MusicLayout.MiniPlayButton, glyph = 20.dp)
+            PlayPauseButton(state.playWhenReady, onToggle, size = MusicLayout.MiniPlayButton, glyph = DueNorthLayout.MiniGlyph)
         }
     }
 }

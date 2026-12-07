@@ -1,5 +1,6 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
+import app.duenorth.launcher.data.music.playback.PlayerState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -75,5 +76,35 @@ class MusicLibraryTest {
         assertEquals(11_500, playing.livePositionMs(nowMs = 2_500))
         assertEquals(12_000, playing.livePositionMs(nowMs = 60_000)) // never past the end
         assertEquals(10_000, playing.copy(isPlaying = false).livePositionMs(nowMs = 60_000))
+    }
+
+    @Test
+    fun `an artist's albums are newest first, and same-year albums stay a to z`() {
+        val library = MusicLibrary.from(
+            listOf(
+                song("1", "vela", "zephyr").copy(year = 2020),
+                song("2", "vela", "aurora").copy(year = 2020),
+                song("3", "vela", "nova").copy(year = 2024),
+                song("4", "marlow", "elsewhere"),
+            ),
+        )
+        assertEquals(listOf("nova", "aurora", "zephyr"), library.artist("vela")!!.albums.map { it.title })
+    }
+
+    @Test
+    fun `songs can be found by id and by position`() {
+        val library = MusicLibrary.from(listOf(song("b", "x", "y"), song("a", "x", "y")))
+        assertEquals(0, library.indexOf("content://media/a"))
+        assertEquals(1, library.indexOf("content://media/b"))
+        assertEquals(-1, library.indexOf("nope"))
+        assertEquals("b", library.song("content://media/b")!!.title)
+    }
+
+    @Test
+    fun `newest songs come first`() {
+        val library = MusicLibrary.from(
+            listOf(song("old", "x", "y").copy(addedAtSec = 1), song("new", "x", "y").copy(addedAtSec = 9)),
+        )
+        assertEquals(listOf("new", "old"), library.newestSongs.map { it.title })
     }
 }

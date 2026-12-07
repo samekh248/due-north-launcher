@@ -6,12 +6,12 @@ import androidx.compose.runtime.produceState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** "saturday": the day name, lowercase like everything else in Due North. Pure, so it's unit-tested. */
 fun dayWord(date: LocalDate, locale: Locale = Locale.getDefault()): String =

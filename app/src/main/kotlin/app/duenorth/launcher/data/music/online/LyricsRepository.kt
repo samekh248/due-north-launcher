@@ -1,8 +1,12 @@
 package app.duenorth.launcher.data.music.online
 
 import android.content.Context
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.UNKNOWN_ARTIST
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.UNKNOWN_ARTIST
+import app.duenorth.launcher.data.storage.JsonFile
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -10,12 +14,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** What the lyrics view can show for a song. */
 sealed interface LyricsResult {
@@ -45,7 +46,7 @@ class LyricsRepository(context: Context, private val enabled: () -> Boolean) {
     private data class Saved(val synced: String? = null, val plain: String? = null, val instrumental: Boolean = false)
 
     suspend fun lyrics(song: Song): LyricsResult {
-        val file = File(dir, OnlineHttp.cacheName(song.artist, song.title, song.album) + ".json")
+        val file = JsonFile(File(dir, OnlineHttp.cacheName(song.artist, song.title, song.album) + ".json"), Saved.serializer())
         readSaved(file)?.let { (saved, age) ->
             val nothing = saved.synced == null && saved.plain == null && !saved.instrumental
             if (!nothing || age < TimeUnit.DAYS.toMillis(RETRY_DAYS) || !enabled()) return saved.toResult()
@@ -58,7 +59,7 @@ class LyricsRepository(context: Context, private val enabled: () -> Boolean) {
         } catch (_: kotlinx.serialization.SerializationException) {
             return LyricsResult.NotFound
         }
-        write(file, saved)
+        file.write(saved)
         return saved.toResult()
     }
 
@@ -109,18 +110,10 @@ class LyricsRepository(context: Context, private val enabled: () -> Boolean) {
         else -> LyricsResult.NotFound
     }
 
-    private suspend fun readSaved(file: File): Pair<Saved, Long>? = withContext(Dispatchers.IO) {
-        if (!file.isFile) return@withContext null
-        runCatching { json.decodeFromString(Saved.serializer(), file.readText()) to (System.currentTimeMillis() - file.lastModified()) }.getOrNull()
-    }
-
-    private suspend fun write(file: File, saved: Saved) = withContext(Dispatchers.IO) {
-        runCatching {
-            dir.mkdirs()
-            val tmp = File(dir, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(Saved.serializer(), saved))
-            tmp.renameTo(file)
-        }
+    /** The saved answer and how old it is (ms), or null if this song was never looked up. */
+    private suspend fun readSaved(file: JsonFile<Saved>): Pair<Saved, Long>? {
+        val saved = file.read() ?: return null
+        return saved to (System.currentTimeMillis() - file.file.lastModified())
     }
 
     /** Deletes every saved lyric (settings › music). */

@@ -1,8 +1,8 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
 import androidx.compose.runtime.Immutable
-import kotlinx.serialization.Serializable
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 /*
  * The music library as plain data. No Android types in here, so the grouping
@@ -12,6 +12,10 @@ import java.util.Locale
  *   Album ── songs that share an album title + album artist
  *   Artist── albums and songs that share an artist name
  */
+
+/** What a song shows when its file doesn't name an artist or album (from any source). */
+const val UNKNOWN_ARTIST = "unknown artist"
+const val UNKNOWN_ALBUM = "unknown album"
 
 /** One playable audio file. Everything the UI and the player need, nothing more. */
 @Immutable
@@ -59,9 +63,11 @@ data class Album(
     val songs: List<Song>,
     val artworkKey: String,
 ) {
-    val durationMs: Long get() = songs.sumOf { it.durationMs }
+    // Worked out once when the album is built (not on every read): the
+    // "recently added" sort reads addedAtSec thousands of times.
+    val durationMs: Long = songs.sumOf { it.durationMs }
     /** Newest file on the album: its "added" date. */
-    val addedAtSec: Long get() = songs.maxOf { it.addedAtSec }
+    val addedAtSec: Long = songs.maxOfOrNull { it.addedAtSec } ?: 0
 }
 
 @Immutable
@@ -76,8 +82,9 @@ data class Artist(
 data class LetterSection<T>(val letter: Char, val items: List<T>)
 
 /**
- * The whole library, already grouped and sorted, built once per scan. Lists
- * are pre-sorted here (not in the UI) so scrolling never sorts anything.
+ * The whole library, already grouped and sorted, built once per scan on a
+ * background thread. Everything a screen might need is worked out here (not
+ * in the UI), so opening a screen or scrolling never sorts anything.
  */
 @Immutable
 data class MusicLibrary(
@@ -91,11 +98,17 @@ data class MusicLibrary(
     /** The 12 most recently added albums, newest first. */
     val recentlyAdded: List<Album> = albums.sortedByDescending { it.addedAtSec }.take(12)
 
+    /** The newest songs, newest first (the recent pivot's "newest songs"). */
+    val newestSongs: List<Song> = songs.sortedByDescending { it.addedAtSec }.take(NEWEST_SONGS)
+
     val songSections: List<LetterSection<Song>> = songs.groupIntoSections { it.title }
     val artistSections: List<LetterSection<Artist>> = artists.groupIntoSections { it.name }
 
     private val albumsById = albums.associateBy { it.id }
-    private val songsById = songs.associateBy { it.id }
+    /** Song id → its position in [songs]. Answers both song(id) and indexOf(id). */
+    private val songIndexById: Map<String, Int> = HashMap<String, Int>(songs.size * 2).also { map ->
+        songs.forEachIndexed { i, song -> map[song.id] = i }
+    }
     private val artistsByName = artists.associateBy { it.name.lowercase() }
 
     /** Songs whose title, artist or album contain every word of [query] (voice and car search). */
@@ -109,15 +122,28 @@ data class MusicLibrary(
     }
 
     fun album(id: String): Album? = albumsById[id]
-    fun song(id: String): Song? = songsById[id]
+    fun song(id: String): Song? = songIndexById[id]?.let(songs::get)
     fun artist(name: String): Artist? = artistsByName[name.lowercase()]
+
+    /** Where a song sits in [songs] (for "play from here"), or -1. */
+    fun indexOf(songId: String): Int = songIndexById[songId] ?: -1
 
     companion object {
         val Empty = MusicLibrary(emptyList(), emptyList(), emptyList())
 
-        /** Groups raw songs into albums and artists, everything sorted A–Z. */
+        /** How many songs "newest songs" shows. */
+        const val NEWEST_SONGS = 20
+
+        /**
+         * Groups raw songs into albums and artists, everything sorted A–Z.
+         *
+         * Built to stay fast with big (Plex) libraries of tens of thousands
+         * of songs: every sort key is worked out once per item (not once per
+         * comparison), and each artist's albums come from one pass over the
+         * albums instead of searching all of them per artist.
+         */
         fun from(songs: List<Song>): MusicLibrary {
-            val sortedSongs = songs.sortedWith(compareBy(SortKey) { it.title })
+            val sortedSongs = songs.sortedByName { it.title }
 
             val albums = songs
                 .groupBy { albumId(it.albumArtist, it.album) }
@@ -133,21 +159,27 @@ data class MusicLibrary(
                         artworkKey = first.artworkKey,
                     )
                 }
-                .sortedWith(compareBy(SortKey) { it.title })
+                .sortedByName { it.title }
+
+            // Artist (lowercased) → every album holding one of their songs, in A–Z album order.
+            val albumsByArtist = HashMap<String, MutableList<Album>>()
+            for (album in albums) {
+                album.songs.mapTo(HashSet()) { it.artist.lowercase() }.forEach { artist ->
+                    albumsByArtist.getOrPut(artist) { ArrayList() }.add(album)
+                }
+            }
 
             val artists = songs
                 .groupBy { it.artist.lowercase() }
-                .map { (_, tracks) ->
-                    val name = tracks.first().artist
+                .map { (key, tracks) ->
                     Artist(
-                        name = name,
-                        // An artist's albums: every album holding one of their songs, newest first.
-                        albums = albums.filter { album -> album.songs.any { it.artist.equals(name, ignoreCase = true) } }
-                            .sortedByDescending { it.year },
-                        songs = tracks.sortedWith(compareBy(SortKey) { it.title }),
+                        name = tracks.first().artist,
+                        // Newest first. sortedBy is stable, so same-year albums stay A–Z.
+                        albums = albumsByArtist[key].orEmpty().sortedByDescending { it.year },
+                        songs = tracks.sortedByName { it.title },
                     )
                 }
-                .sortedWith(compareBy(SortKey) { it.name })
+                .sortedByName { it.name }
 
             return MusicLibrary(sortedSongs, albums, artists)
         }
@@ -155,6 +187,16 @@ data class MusicLibrary(
         fun albumId(albumArtist: String, album: String): String = "${albumArtist.lowercase()}\u0000${album.lowercase()}"
     }
 }
+
+/**
+ * Sorts by [SortKey], working out each item's key once. (sortedWith(SortKey)
+ * would rebuild both keys on every comparison: hundreds of thousands of
+ * throwaway strings for a big library.)
+ */
+private inline fun <T> List<T>.sortedByName(crossinline name: (T) -> String): List<T> =
+    map { SortKey.key(name(it)) to it }
+        .sortedBy { it.first }
+        .map { it.second }
 
 /**
  * How names sort: case-insensitive, and a leading "the " is ignored, so

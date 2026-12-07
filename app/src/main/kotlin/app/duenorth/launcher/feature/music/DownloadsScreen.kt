@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -41,9 +40,9 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.MusicLibrary
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.songCount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -128,7 +127,7 @@ fun DownloadsScreen(
                 }
             }
             item(key = "offline") {
-                Column(Modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = 10.dp).entrance(entrance, 1)) {
+                Column(Modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = MusicLayout.OfflineBlockPaddingY).entrance(entrance, 1)) {
                     SwitchWord("offline mode", if (offline) "on" else "off", on = offline, onClick = {
                         container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) }
                     })
@@ -142,8 +141,8 @@ fun DownloadsScreen(
             if (allSaved.isNotEmpty()) {
                 item(key = "actions") {
                     Row(
-                        Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp).entrance(entrance, 2),
-                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        Modifier.horizontalScroll(rememberScrollState()).padding(vertical = MusicLayout.ActionRowPaddingCompact).entrance(entrance, 2),
+                        horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap),
                     ) {
                         ActionWord("play all", DueNorthIcons.Play, ringed = true, onClick = {
                             musicPlayer.play(allSaved)

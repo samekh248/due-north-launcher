@@ -1,4 +1,4 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.playback
 
 import android.content.ComponentName
 import android.content.Context
@@ -8,8 +8,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.duenorth.launcher.data.music.artwork.ArtworkLoader
+import app.duenorth.launcher.data.music.library.PlayHistory
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.UNKNOWN_ALBUM
+import app.duenorth.launcher.data.music.library.UNKNOWN_ARTIST
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -308,22 +314,15 @@ class MusicPlayer(
             _state.value = PlayerState()
             return
         }
-        val upNext = ArrayList<QueueEntry>()
-        var i = c.currentMediaItemIndex
-        // Walk forward in PLAY order (which differs from list order when shuffled).
-        while (upNext.size < MAX_UP_NEXT) {
-            i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
-            if (i == C.INDEX_UNSET) break
-            upNext += QueueEntry(songFor(c.getMediaItemAt(i)), i)
-        }
+        val current = c.currentMediaItem?.let(::songFor)
         _state.value = PlayerState(
-            current = c.currentMediaItem?.let(::songFor),
+            current = current,
             playWhenReady = c.playWhenReady,
             isPlaying = c.isPlaying,
             positionMs = c.currentPosition,
             sampledAtMs = SystemClock.elapsedRealtime(),
-            durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: c.currentMediaItem?.let(::songFor)?.durationMs ?: 0,
-            upNext = upNext,
+            durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: current?.durationMs ?: 0,
+            upNext = upNext(c, timeline),
             queueSize = c.mediaItemCount,
             shuffle = c.shuffleModeEnabled,
             repeat = when (c.repeatMode) {
@@ -334,6 +333,37 @@ class MusicPlayer(
             problem = c.playerError?.let { "can't play this one right now" },
         )
     }
+
+    /**
+     * The songs after the current one, in PLAY order (which differs from
+     * list order when shuffled). Up to 300 of them, so it's worth not
+     * rebuilding on every play/pause: the list is reused until the queue,
+     * the current song or shuffle actually changes. (Media3 hands out a new
+     * Timeline object whenever the queue changes, so "same object" means
+     * "same queue".)
+     */
+    private fun upNext(c: MediaController, timeline: Timeline): List<QueueEntry> {
+        val key = UpNextKey(timeline, c.currentMediaItemIndex, c.shuffleModeEnabled)
+        upNextCache?.let { (cachedKey, list) -> if (cachedKey == key) return list }
+        val list = ArrayList<QueueEntry>()
+        var i = key.index
+        while (list.size < MAX_UP_NEXT) {
+            i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, key.shuffle)
+            if (i == C.INDEX_UNSET) break
+            list += QueueEntry(songFor(c.getMediaItemAt(i)), i)
+        }
+        upNextCache = key to list
+        return list
+    }
+
+    /** What [upNext] depends on. The timeline is compared by identity (see above). */
+    private class UpNextKey(val timeline: Timeline, val index: Int, val shuffle: Boolean) {
+        override fun equals(other: Any?) =
+            other is UpNextKey && other.timeline === timeline && other.index == index && other.shuffle == shuffle
+        override fun hashCode() = System.identityHashCode(timeline) * 31 + index * 2 + if (shuffle) 1 else 0
+    }
+
+    private var upNextCache: Pair<UpNextKey, List<QueueEntry>>? = null
 
     private fun save(c: MediaController) {
         val queue = (0 until c.mediaItemCount).map { songFor(c.getMediaItemAt(it)) }

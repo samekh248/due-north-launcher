@@ -6,24 +6,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.apps.DefaultLauncher
-import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.SettingsBackup
 import app.duenorth.launcher.data.settings.SettingsRepository
 import app.duenorth.launcher.data.status.CalendarRepository
 import app.duenorth.launcher.data.status.NotificationStatusRepository
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 /**
  * Shared by the settings list, each category, and settings search.

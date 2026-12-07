@@ -1,12 +1,13 @@
 package app.duenorth.launcher.feature.home
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
@@ -52,7 +53,7 @@ fun UnfoldChevron(open: Boolean) {
     val angle by animateFloatAsState(
         targetValue = if (open) 180f else 0f,
         // Reduce motion: no turning, it just flips.
-        animationSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else tween(0),
+        animationSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
         label = "chevron",
     )
     LineIcon(
@@ -60,6 +61,7 @@ fun UnfoldChevron(open: Boolean) {
         contentDescription = null, // the row's click label already says "show" or "fold"
         size = DueNorthLayout.MiniGlyph,
         tint = DueNorthTheme.colors.textSecondary,
-        modifier = Modifier.rotate(angle),
+        // Read in graphicsLayer: the turn only redraws, it never recomposes.
+        modifier = Modifier.graphicsLayer { rotationZ = angle },
     )
 }

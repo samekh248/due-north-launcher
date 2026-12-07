@@ -3,7 +3,6 @@ package app.duenorth.launcher.feature.music
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -36,11 +35,11 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.Album
-import app.duenorth.launcher.data.music.LibraryState
-import app.duenorth.launcher.data.music.formatLongDuration
-import app.duenorth.launcher.data.music.formatTrackTime
-import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.library.Album
+import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.formatLongDuration
+import app.duenorth.launcher.data.music.library.formatTrackTime
+import app.duenorth.launcher.data.music.library.songCount
 
 /**
  * One album:
@@ -74,7 +73,7 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
             item(key = "header") {
                 Column(Modifier.padding(horizontal = DueNorthLayout.RowInset).entrance(entrance, 0)) {
                     AlbumArt(album.artworkKey, album.title, Modifier.size(MusicLayout.ArtAlbum), large = true)
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(MusicLayout.HeaderArtGap))
                     Text(album.title.lowercase(), style = type.albumTitle, color = colors.text, modifier = Modifier.semantics { heading() })
                     Text(
                         album.artist.lowercase(),
@@ -87,14 +86,14 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
                         listOfNotNull(albumStatus(album), plex).joinToString(" · "),
                         style = type.status.tabular(),
                         color = colors.accentText,
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(top = MusicLayout.HeaderStatusGap),
                     )
                 }
             }
             item(key = "actions") {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 14.dp).entrance(entrance, 1),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(vertical = MusicLayout.ActionRowPadding).entrance(entrance, 1),
+                    horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap),
                 ) {
                     ActionWord("play", DueNorthIcons.Play, ringed = true, onClick = {
                         musicPlayer.play(album.songs)
@@ -165,7 +164,7 @@ fun ArtistScreen(name: String, onOpenAlbum: (Album) -> Unit, onOpenNowPlaying: (
                 }
             }
             item(key = "actions") {
-                Row(Modifier.padding(vertical = 14.dp).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                Row(Modifier.padding(vertical = MusicLayout.ActionRowPadding).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap)) {
                     ActionWord("play all", DueNorthIcons.Play, ringed = true, onClick = {
                         musicPlayer.play(artist.songs)
                         onOpenNowPlaying()
@@ -180,8 +179,8 @@ fun ArtistScreen(name: String, onOpenAlbum: (Album) -> Unit, onOpenNowPlaying: (
                 item(key = "albums-label") { SectionLabel("albums", Modifier.entrance(entrance, 2)) }
                 item(key = "albums") {
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(MusicLayout.StripGap),
+                        contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = MusicLayout.StripPaddingY),
                         modifier = Modifier.entrance(entrance, 3),
                     ) {
                         items(artist.albums, key = { it.id }) { album ->
