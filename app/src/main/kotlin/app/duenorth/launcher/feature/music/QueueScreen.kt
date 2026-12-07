@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -84,12 +83,12 @@ fun QueueScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
                 Modifier
                     .fillMaxWidth()
                     .clickable(onClickLabel = "open now playing", role = Role.Button, onClick = onOpenNowPlaying)
-                    .padding(horizontal = DueNorthLayout.RowInset, vertical = 6.dp)
+                    .padding(horizontal = DueNorthLayout.RowInset, vertical = MusicLayout.StripPaddingY)
                     .entrance(entrance, 0),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(MusicLayout.ArtTextGap),
             ) {
-                AlbumArt(current.artworkKey, current.album, Modifier.size(64.dp))
+                AlbumArt(current.artworkKey, current.album, Modifier.size(MusicLayout.QueueHeaderArt))
                 Column {
                     Text(current.title.lowercase(), style = type.itemNameSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(miniStatus(state, position), style = type.status.tabular(), color = colors.accentText)
@@ -98,7 +97,7 @@ fun QueueScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
         }
         item(key = "label") {
             Row(
-                Modifier.fillMaxWidth().padding(start = DueNorthLayout.RowInset, top = 14.dp).entrance(entrance, 1),
+                Modifier.fillMaxWidth().padding(start = DueNorthLayout.RowInset, top = MusicLayout.ActionRowPadding).entrance(entrance, 1),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -113,9 +112,9 @@ fun QueueScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
                         style = type.status,
                         color = colors.textSecondary,
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = MusicLayout.SmallTapHeight)
                             .clickable(onClickLabel = "clear the queue", role = Role.Button, onClick = player::clearUpNext)
-                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                            .padding(horizontal = MusicLayout.SmallTapPaddingX, vertical = MusicLayout.SmallTapPaddingY),
                     )
                 }
             }
@@ -126,7 +125,7 @@ fun QueueScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
                     "shuffle is on: the order is random. turn it off to reorder.",
                     style = type.status,
                     color = colors.textSecondary,
-                    modifier = Modifier.padding(start = DueNorthLayout.RowInset, bottom = 6.dp),
+                    modifier = Modifier.padding(start = DueNorthLayout.RowInset, bottom = MusicLayout.StripPaddingY),
                 )
             }
         }
@@ -243,7 +242,7 @@ private fun QueueRow(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                LineIcon(MusicIcons.Grip, contentDescription = null, size = 22.dp, tint = colors.textSecondary)
+                LineIcon(MusicIcons.Grip, contentDescription = null, size = MusicLayout.GripGlyph, tint = colors.textSecondary)
             }
         }
     }

@@ -24,11 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
@@ -81,14 +81,14 @@ fun MusicFirstRun(accessLost: Boolean, modifier: Modifier = Modifier) {
                 style = DueNorthTheme.type.section,
                 color = colors.text,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(MusicLayout.FirstRunTextGap))
             Text(
                 text = "due north plays the songs saved on your phone, and music from your plex server if you have one.",
                 style = type.status,
                 color = colors.textSecondary,
             )
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(MusicLayout.FirstRunChoicesGap))
         ListRow(
             name = "allow music files",
             icon = DueNorthIcons.Music,

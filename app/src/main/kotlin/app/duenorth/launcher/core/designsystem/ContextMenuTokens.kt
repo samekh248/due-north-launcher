@@ -14,6 +14,7 @@ object ContextMenuTokens {
     val PaddingY = 12.dp
     val SheetPaddingY = 8.dp
     val TitleGap = 4.dp
-    /** The sheet's 1dp edge, as an opacity of the text colour. */
+    /** The sheet's hairline edge, and its opacity of the text colour. */
+    val Edge = 1.dp
     const val EDGE_ALPHA = 0.14f
 }

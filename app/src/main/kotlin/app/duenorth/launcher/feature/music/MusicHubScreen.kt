@@ -57,13 +57,13 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
+import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.entrance
@@ -347,8 +347,8 @@ private fun AlbumStrip(
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.StripGap),
+        contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = MusicLayout.StripPaddingY),
         modifier = modifier,
     ) {
         items(albums, key = { it.id }) { album ->
@@ -367,8 +367,8 @@ private fun AlbumsPage(albums: List<Album>, menus: MusicMenus, onOpenAlbum: (Alb
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         contentPadding = listPadding(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.GridGapX),
+        verticalArrangement = Arrangement.spacedBy(MusicLayout.GridGapY),
     ) {
         itemsIndexed(albums, key = { _, album -> album.id }) { index, album ->
             Box {
@@ -452,7 +452,7 @@ fun AlbumTile(
             album.title,
             if (artSize != null) Modifier.size(artSize) else Modifier.fillMaxWidth().aspectRatio(1f),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(MusicLayout.TileTextGap))
         Text(album.title.lowercase(), style = DueNorthTheme.type.tileName, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(album.artist.lowercase(), style = DueNorthTheme.type.status, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -468,7 +468,7 @@ fun AlbumTile(
 private fun JumpGrid(visible: Boolean, available: Set<Char>, onPick: (Char) -> Unit, onDismiss: () -> Unit) {
     BackHandler(enabled = visible, onBack = onDismiss)
     val colors = DueNorthTheme.colors
-    AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(110))) {
+    AnimatedVisibility(visible, enter = fadeIn(tween(MusicMotion.JUMP_GRID_IN_MS)), exit = fadeOut(tween(MusicMotion.JUMP_GRID_OUT_MS))) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(MusicLayout.JumpColumns),
             modifier = Modifier
@@ -485,8 +485,8 @@ private fun JumpGrid(visible: Boolean, available: Set<Char>, onPick: (Char) -> U
                 Box(
                     Modifier
                         .height(MusicLayout.JumpCell)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(MusicLayout.LetterTileStroke, tint, RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(MusicLayout.JumpCellRadius))
+                        .border(MusicLayout.LetterTileStroke, tint, RoundedCornerShape(MusicLayout.JumpCellRadius))
                         .clickable(enabled = enabled, onClickLabel = "jump to $letter", role = Role.Button) { onPick(letter) },
                     contentAlignment = Alignment.Center,
                 ) {

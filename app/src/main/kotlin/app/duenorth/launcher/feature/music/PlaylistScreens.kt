@@ -20,11 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.albumTitle
 import app.duenorth.launcher.core.designsystem.components.ContextMenu
 import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
@@ -276,7 +276,7 @@ fun PlaylistScreen(
                 }
             }
             item(key = "actions") {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 14.dp).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = MusicLayout.ActionRowPadding).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap)) {
                     if (songs.isNotEmpty()) {
                         ActionWord("play", DueNorthIcons.Play, ringed = true, onClick = {
                             musicPlayer.play(songs)

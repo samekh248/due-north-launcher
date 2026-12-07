@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
@@ -217,7 +216,7 @@ private fun AddToPlaylistDialog(songs: List<Song>, onDismiss: () -> Unit) {
                         }
                         .padding(horizontal = ContextMenuTokens.PaddingX),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MusicLayout.PickerRowGap),
                 ) {
                     Text(
                         playlist.name.lowercase(),
@@ -266,7 +265,7 @@ private fun MusicDialog(title: String, onDismiss: () -> Unit, content: @Composab
                 .fillMaxWidth()
                 .clip(shape)
                 .background(colors.wellFallback.compositeOver(colors.background))
-                .border(1.dp, colors.text.copy(alpha = ContextMenuTokens.EDGE_ALPHA), shape)
+                .border(ContextMenuTokens.Edge, colors.text.copy(alpha = ContextMenuTokens.EDGE_ALPHA), shape)
                 .padding(vertical = ContextMenuTokens.SheetPaddingY),
         ) {
             Text(

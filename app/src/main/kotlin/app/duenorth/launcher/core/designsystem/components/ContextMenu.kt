@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -103,7 +102,7 @@ fun ContextMenu(
                 .widthIn(min = ContextMenuTokens.MinWidth)
                 .clip(shape)
                 .background(colors.wellFallback.compositeOver(colors.background))
-                .border(1.dp, colors.text.copy(alpha = ContextMenuTokens.EDGE_ALPHA), shape)
+                .border(ContextMenuTokens.Edge, colors.text.copy(alpha = ContextMenuTokens.EDGE_ALPHA), shape)
                 .padding(vertical = ContextMenuTokens.SheetPaddingY),
         ) {
             Text(

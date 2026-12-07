@@ -64,6 +64,97 @@ object MusicLayout {
     val QueueRowHeight = 58.dp
     /** Swipe a queue row this far (fraction of its width) to remove it. */
     const val SwipeRemoveFraction = 0.4f
+    /** The song at the top of up next, and the drag handle on each row. */
+    val QueueHeaderArt = 64.dp
+    val GripGlyph = 22.dp
+    /** "clear" beside the up next label: a small word with a full-size touch area. */
+    val SmallTapHeight = 44.dp
+    val SmallTapPaddingX = 8.dp
+    val SmallTapPaddingY = 12.dp
+
+    /** Big art is decoded at least this large, so it stays sharp when it grows into now playing. */
+    val LargeArtMinDecode = 320.dp
+
+    /**
+     * Gaps between things in a row:
+     *   [art] ←ArtTextGap→ title      (mini player, queue header, album strips)
+     *   [art] ←SongRowGap→ title      (song rows: a touch roomier)
+     */
+    val ArtTextGap = 14.dp
+    val SongRowGap = 16.dp
+    /** Song rows on the album screen: the track number column, and the "playing" glyph in it. */
+    val TrackNumberWidth = 22.dp
+    val PlayingGlyph = 16.dp
+
+    /** Space above and below each A–Z letter tile. */
+    val LetterTileTop = 12.dp
+    val LetterTileBottom = 4.dp
+    /** The jump grid's letter cells. */
+    val JumpCellRadius = 14.dp
+
+    /**
+     * Action words ("play", "shuffle"). The main one gets a ring:
+     *
+     *   ( ▶ play )   shuffle   queue
+     *   ←ActionRowGap→
+     */
+    val ActionHeight = 48.dp
+    val ActionRadius = 24.dp
+    val ActionPaddingStart = 14.dp
+    val ActionPaddingEnd = 18.dp
+    /** Unringed action words and switch words: just enough to keep the ripple off the letters. */
+    val ActionPaddingBare = 2.dp
+    val ActionGap = 10.dp
+    val ActionGlyphRinged = 18.dp
+    val ActionGlyph = 22.dp
+    val SwitchWordGap = 6.dp
+    /** A row of action words under a header, and the space above and below it. */
+    val ActionRowGap = 22.dp
+    val ActionRowPadding = 14.dp
+    val ActionRowPaddingCompact = 8.dp
+
+    /** Sideways strips of album tiles, and the albums grid. */
+    val StripGap = 14.dp
+    val StripPaddingY = 6.dp
+    val GridGapX = 16.dp
+    val GridGapY = 20.dp
+    /** Between an album tile's art and its name. */
+    val TileTextGap = 8.dp
+
+    /** Album and artist screens: art → title, and title → status line. */
+    val HeaderArtGap = 18.dp
+    val HeaderStatusGap = 4.dp
+
+    /** First run: heading → explanation, and explanation → the choices. */
+    val FirstRunTextGap = 10.dp
+    val FirstRunChoicesGap = 24.dp
+
+    /** Downloads: the offline mode block. */
+    val OfflineBlockPaddingY = 10.dp
+
+    /** Playlist picker rows: name ←→ song count. */
+    val PickerRowGap = 12.dp
+
+    /**
+     * Now playing, top to bottom:
+     *   from <album>            ↕ NowPlayingAlbumGap
+     *   [ art ]                 ↕ NowPlayingArtGap
+     *   title / artist / status ↕ NowPlayingScrubberGap
+     *   ━━━━━●━━━━━             ↕ NowPlayingControlsGap
+     *   ⏮  ( ▶ )  ⏭             ← ControlsGap between buttons
+     *   shuffle off  repeat off ← SwitchRowGap
+     *   UP NEXT …               ↕ NowPlayingBottom
+     */
+    val NowPlayingAlbumGap = 12.dp
+    val NowPlayingArtGap = 18.dp
+    val NowPlayingScrubberGap = 10.dp
+    val NowPlayingControlsGap = 6.dp
+    val NowPlayingBottom = 8.dp
+    val ControlsGap = 36.dp
+    val SwitchRowGap = 24.dp
+    val PeekGap = 10.dp
+    val PeekHeight = 48.dp
+    val PeekGlyph = 18.dp
 }
 
 /**
@@ -84,6 +175,9 @@ object Waveform {
 }
 
 object MusicMotion {
+    /** The A–Z jump grid fading in over the list, and away again. */
+    const val JUMP_GRID_IN_MS = 160
+    const val JUMP_GRID_OUT_MS = 110
     /** The artist name drifts across behind now playing, there and back (Zune homage). */
     const val GHOST_DRIFT_MS = 38_000
     /** How long a skipped song's art takes to slide out / in. */
@@ -115,6 +209,9 @@ val DueNorthTypography.byline: TextStyle get() = switchWord.copy(fontWeight = it
 
 /** Album names under grid tiles: 18sp Light. */
 val DueNorthTypography.tileName: TextStyle get() = itemNameSmall.copy(fontSize = 18.sp, lineHeight = 22.sp)
+
+/** Switch words under the player ("shuffle on"): the status style at 15sp. */
+val DueNorthTypography.switchWordSmall: TextStyle get() = status.copy(fontSize = 15.sp)
 
 /** Letters in the jump grid: 32sp Light. */
 val DueNorthTypography.jumpLetter: TextStyle get() = itemNameSmall.copy(fontSize = 32.sp, lineHeight = 36.sp)
