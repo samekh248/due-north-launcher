@@ -42,6 +42,7 @@ data class MusicOptions(
     val onPlexCancel: () -> Unit = {},
     val onPlexSync: () -> Unit = {},
     val onPlexServer: (PlexServer) -> Unit = {},
+    val onPlexLibrary: (key: String, show: Boolean) -> Unit = { _, _ -> },
     val onPlexSignOut: () -> Unit = {},
     val onRemoveDownloads: () -> Unit = {},
     val onOpenDownloads: () -> Unit = {},
@@ -87,6 +88,7 @@ fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}): MusicOptions {
         onPlexCancel = container.plex::cancelSignIn,
         onPlexSync = container.plex::sync,
         onPlexServer = container.plex::chooseServer,
+        onPlexLibrary = container.plex::showLibrary,
         onPlexSignOut = {
             container.plex.signOut()
             scope.launch {
@@ -106,6 +108,7 @@ fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}): MusicOptions {
  *   signing in   finish signing in        approve in the browser tab · tap to cancel
  *   signed in    plex · basement nas      4,210 songs · synced 5 min ago · tap to sync
  *                plex server              basement nas  dads server      (2+ servers)
+ *                music · audiobooks       one switch per library            (2+ libraries)
  *                plex offline mode        only downloaded songs show and play
  *                manage downloads         1.2 gb saved for offline ▸ downloads screen
  *                sign out of plex
@@ -154,6 +157,20 @@ private fun plexItems(
                 },
             )
         },
+    ) + p.libraries.takeIf { it.size > 1 }.orEmpty().map { library ->
+        val shown = library.key !in p.hiddenLibraries
+        val lastOne = shown && p.libraries.count { it.key !in p.hiddenLibraries } == 1
+        SettingItem.Toggle(
+            "plex_library_${library.key}",
+            "library · ${library.name.lowercase()}",
+            when {
+                lastOne -> "your only library switched on. turn another on first"
+                shown -> "its songs, albums and playlists show in music"
+                else -> "hidden from music. downloads from it stay saved"
+            },
+            shown, extraSearch = "plex library section audiobooks",
+        ) { music.onPlexLibrary(library.key, !shown) }
+    } + listOfNotNull(
         SettingItem.Toggle(
             "plex_offline", "plex offline mode",
             "only downloaded plex songs show and play. nothing streams or syncs",

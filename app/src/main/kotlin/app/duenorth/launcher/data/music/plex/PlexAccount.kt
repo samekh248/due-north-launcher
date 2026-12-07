@@ -41,6 +41,15 @@ import java.util.UUID
 @Serializable
 data class PlexServer(val id: String, val name: String, val owned: Boolean)
 
+/** One music library on the server ("music", "audiobooks"). [key] is Plex's section id. */
+@Immutable
+@Serializable
+data class PlexLibrary(val key: String, val name: String)
+
+/** A library's songs, kept apart so hiding a library works offline without a re-sync. */
+@Serializable
+private data class LibrarySongs(val key: String, val songs: List<Song>)
+
 /**
  * A playlist on your Plex server (the ones Plexamp and Plex show). Read-only
  * here: edit it in Plexamp and it updates at the next sync.
@@ -73,6 +82,10 @@ sealed interface PlexState {
         val syncing: Boolean = false,
         val songCount: Int = 0,
         val syncedAtSec: Long = 0,
+        /** Every music library on the chosen server (known after the first sync). */
+        val libraries: List<PlexLibrary> = emptyList(),
+        /** Keys of the libraries you switched off. New libraries start on. */
+        val hiddenLibraries: Set<String> = emptySet(),
         /** Something went wrong last time ("can't reach your server"), or null. */
         val problem: String? = null,
     ) : PlexState
@@ -105,7 +118,8 @@ class PlexAccount(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val secrets = SecretStore(context, "plex-secrets")
-    private val savedSongs = JsonFile(File(context.filesDir, "music/plex-library.json"), ListSerializer(Song.serializer()))
+    // v2: songs grouped by library (v1 was one flat list; it's re-synced once).
+    private val savedSongs = JsonFile(File(context.filesDir, "music/plex-library-v2.json"), ListSerializer(LibrarySongs.serializer()))
     private val savedPlaylists = JsonFile(File(context.filesDir, "music/plex-playlists.json"), ListSerializer(PlexPlaylist.serializer()))
 
     private val _playlists = MutableStateFlow<List<PlexPlaylist>>(emptyList())
@@ -121,6 +135,9 @@ class PlexAccount(
         val serverId: String? = null,
         val baseUrl: String? = null,
         val syncedAtSec: Long = 0,
+        val libraries: List<PlexLibrary> = emptyList(),
+        /** Stored as "switched off" so a library added on the server shows up on its own. */
+        val hiddenLibraries: Set<String> = emptySet(),
     )
 
     /** Secret: your account token, and the chosen server's own token. */
@@ -137,13 +154,42 @@ class PlexAccount(
     /** Every track on the chosen server (from the last sync, so it's there offline too). */
     val songs: StateFlow<List<Song>> = _songs.asStateFlow()
 
-    /** The same songs by id, for quick look-ups from the player service. */
+    /**
+     * Songs by id, for quick look-ups from the player service and downloads.
+     * Includes switched-off libraries, so a download from one still plays.
+     */
     @Volatile
     private var songsById: Map<String, Song> = emptyMap()
 
-    private fun setSongs(list: List<Song>) {
-        songsById = list.associateBy { it.id }
-        _songs.value = list
+    /** Every synced library's songs, shown or not. */
+    private var byLibrary: List<LibrarySongs> = emptyList()
+
+    /** Playlists as the server sent them, before hiding songs from switched-off libraries. */
+    private var serverPlaylists: List<PlexPlaylist> = emptyList()
+
+    private fun setLibraries(list: List<LibrarySongs>) {
+        byLibrary = list
+        songsById = list.flatMap { it.songs }.associateBy { it.id }
+        publish()
+    }
+
+    private fun setPlaylists(list: List<PlexPlaylist>) {
+        serverPlaylists = mergeDuplicates(list)
+        publish()
+    }
+
+    /**
+     * Works out what the rest of the app sees: songs from the libraries
+     * you've left on, and playlists trimmed to those songs (a playlist with
+     * nothing left disappears).
+     */
+    private fun publish() {
+        val visible = byLibrary.filter { it.key !in setup.hiddenLibraries }.flatMap { it.songs }.distinctBy { it.id }
+        _songs.value = visible
+        val ids = visible.mapTo(HashSet()) { it.id }
+        _playlists.value = serverPlaylists
+            .map { p -> p.copy(songIds = p.songIds.filter { it in ids }) }
+            .filter { it.songIds.isNotEmpty() }
     }
 
     private var signIn: Job? = null
@@ -153,8 +199,9 @@ class PlexAccount(
             setup = savedSetup.read() ?: Setup().also { savedSetup.write(it) }
             tokens = withContext(Dispatchers.IO) { secrets.read() }?.let { runCatching { json.decodeFromString(Secrets.serializer(), it) }.getOrNull() }
             if (tokens != null) {
-                setSongs(savedSongs.read().orEmpty())
-                _playlists.value = mergeDuplicates(savedPlaylists.read().orEmpty())
+                File(context.filesDir, "music/plex-library.json").delete() // the old v1 copy
+                serverPlaylists = mergeDuplicates(savedPlaylists.read().orEmpty())
+                setLibraries(savedSongs.read().orEmpty())
                 _state.value = signedIn()
                 // Fresh copy in the background; the saved one shows meanwhile.
                 if (setup.serverId != null) sync()
@@ -218,8 +265,8 @@ class PlexAccount(
             savedSetup.write(setup)
             savedSongs.delete()
             savedPlaylists.delete()
-            setSongs(emptyList())
-            _playlists.value = emptyList()
+            serverPlaylists = emptyList()
+            setLibraries(emptyList())
             _state.value = PlexState.SignedOut
         }
     }
@@ -238,14 +285,34 @@ class PlexAccount(
     /** Picks which server's music to show, then syncs it. */
     fun chooseServer(server: PlexServer) {
         scope.launch {
-            setup = setup.copy(serverId = server.id, baseUrl = null)
+            // Library keys belong to a server, so the choices start fresh.
+            setup = setup.copy(serverId = server.id, baseUrl = null, libraries = emptyList(), hiddenLibraries = emptySet())
             savedSetup.write(setup)
-            setSongs(emptyList())
+            serverPlaylists = emptyList()
+            setLibraries(emptyList())
             savedSongs.delete()
-            _playlists.value = emptyList()
             savedPlaylists.delete()
             _state.value = signedIn()
             sync()
+        }
+    }
+
+    /**
+     * Switches one library on or off. Off takes effect at once (even
+     * offline); on shows its songs right away if we have them, and a sync
+     * fetches them fresh.
+     */
+    fun showLibrary(key: String, show: Boolean) {
+        scope.launch {
+            val hidden = if (show) setup.hiddenLibraries - key else setup.hiddenLibraries + key
+            // Keep at least one library on, or there'd be nothing to show.
+            if (setup.libraries.isNotEmpty() && setup.libraries.all { it.key in hidden }) return@launch
+            setup = setup.copy(hiddenLibraries = hidden)
+            savedSetup.write(setup)
+            publish()
+            val current = _state.value as? PlexState.SignedIn
+            _state.value = signedIn().copy(syncing = current?.syncing == true)
+            if (show) sync()
         }
     }
 
@@ -311,18 +378,18 @@ class PlexAccount(
         if (current.syncing) return
         _state.value = current.copy(syncing = true, problem = null)
         scope.launch {
-            val songs = runCatching { fetchSongs() ?: (if (connect()) fetchSongs() else null) }.getOrNull()
-            if (songs == null) {
+            val libraries = runCatching { fetchSongs() ?: (if (connect()) fetchSongs() else null) }.getOrNull()
+            if (libraries == null) {
                 problem("can't reach your server. showing the last copy")
                 return@launch
             }
-            setSongs(songs)
-            savedSongs.write(songs)
             // Playlists are a bonus: if reading them fails, the songs still count as synced.
-            runCatching { fetchPlaylists() }.getOrNull()?.let(::mergeDuplicates)?.let {
-                _playlists.value = it
+            runCatching { fetchPlaylists() }.getOrNull()?.let {
+                serverPlaylists = mergeDuplicates(it)
                 savedPlaylists.write(it)
             }
+            setLibraries(libraries)
+            savedSongs.write(libraries)
             setup = setup.copy(syncedAtSec = System.currentTimeMillis() / 1000)
             savedSetup.write(setup)
             _state.value = signedIn()
@@ -330,7 +397,12 @@ class PlexAccount(
     }
 
     /** Null when the saved address doesn't answer (we then look for another). */
-    private suspend fun fetchSongs(): List<Song>? {
+    /**
+     * Reads the server's music libraries, then the tracks of each one that's
+     * switched on. Switched-off ones keep their last copy (so switching back
+     * on is instant) and aren't downloaded again.
+     */
+    private suspend fun fetchSongs(): List<LibrarySongs>? {
         val base = setup.baseUrl ?: return null
         val token = tokens?.serverToken ?: return null
         val headers = plexHeaders(token)
@@ -340,13 +412,22 @@ class PlexAccount(
             return null
         }
         if (!sections.ok) return null
+        // type "artist" = a music library (Plex names library types after their top level).
         val musicSections = container(sections.text)["Directory"]?.jsonArray.orEmpty()
             .map { it.jsonObject }
             .filter { it.str("type") == "artist" }
-            .mapNotNull { it.str("key") }
+            .mapNotNull { d -> d.str("key")?.let { PlexLibrary(it, d.str("title") ?: "music") } }
+        setup = setup.copy(libraries = musicSections)
+        savedSetup.write(setup)
 
-        val songs = ArrayList<Song>()
-        for (section in musicSections) {
+        val result = ArrayList<LibrarySongs>()
+        for (library in musicSections) {
+            val section = library.key
+            if (section in setup.hiddenLibraries) {
+                byLibrary.firstOrNull { it.key == section }?.let(result::add)
+                continue
+            }
+            val songs = ArrayList<Song>()
             var start = 0
             while (true) {
                 // type=10 means "tracks"; read in pages so no single answer gets huge.
@@ -362,8 +443,9 @@ class PlexAccount(
                 val total = body.int("totalSize") ?: body.int("size") ?: 0
                 if (tracks.isEmpty() || start >= total) break
             }
+            result += LibrarySongs(section, songs)
         }
-        return songs
+        return result
     }
 
     /**
@@ -480,6 +562,8 @@ class PlexAccount(
         server = setup.servers.firstOrNull { it.id == setup.serverId },
         songCount = _songs.value.size,
         syncedAtSec = setup.syncedAtSec,
+        libraries = setup.libraries,
+        hiddenLibraries = setup.hiddenLibraries,
     )
 
     private fun problem(text: String) {
