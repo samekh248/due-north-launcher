@@ -2,9 +2,11 @@ package app.duenorth.launcher.data.music
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -39,6 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Voice ("play harbor & pine on due north") arrives as a search, handled by
  * [onSetMediaItems].
  */
+@OptIn(UnstableApi::class) // onSetMediaItems is marked "unstable" (its API may still change)
 internal class LibraryCallback(
     private val context: Context,
     private val container: AppContainer,
