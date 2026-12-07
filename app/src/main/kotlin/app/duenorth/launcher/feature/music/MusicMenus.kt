@@ -112,7 +112,8 @@ fun SongMenu(
 ) {
     val container = appContainer()
     val player = container.musicPlayer
-    val library = (container.musicLibrary.state.value as? LibraryState.Ready)?.library
+    val libraryState by container.musicLibrary.state.collectAsStateWithLifecycle()
+    val library = (libraryState as? LibraryState.Ready)?.library
     val album = library?.album(MusicLibrary.albumId(song.albumArtist, song.album))
     val items = buildList {
         add(ContextMenuItem("play next") { player.playNext(listOf(song)) })
