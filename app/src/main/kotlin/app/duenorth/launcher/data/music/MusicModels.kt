@@ -98,6 +98,16 @@ data class MusicLibrary(
     private val songsById = songs.associateBy { it.id }
     private val artistsByName = artists.associateBy { it.name.lowercase() }
 
+    /** Songs whose title, artist or album contain every word of [query] (voice and car search). */
+    fun search(query: String, limit: Int = 100): List<Song> {
+        val words = query.lowercase().split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        return songs.asSequence()
+            .filter { s -> "${s.title} ${s.artist} ${s.album}".lowercase().let { text -> words.all { it in text } } }
+            .take(limit)
+            .toList()
+    }
+
     fun album(id: String): Album? = albumsById[id]
     fun song(id: String): Song? = songsById[id]
     fun artist(name: String): Artist? = artistsByName[name.lowercase()]

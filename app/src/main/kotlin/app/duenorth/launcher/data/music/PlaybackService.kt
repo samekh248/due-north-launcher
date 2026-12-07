@@ -15,7 +15,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import app.duenorth.launcher.DueNorthApplication
 import app.duenorth.launcher.MainActivity
 import com.google.common.util.concurrent.Futures
@@ -27,6 +32,9 @@ import java.util.concurrent.Executors
 
 /**
  * The music player itself lives here, in a Service, not in a screen.
+ *
+ * (A MediaLibraryService is a MediaSessionService that can also be browsed,
+ * which is what Android Auto needs: see LibraryCallback.)
  *
  * Why a Service? An Activity (our UI) can be paused or destroyed whenever you
  * leave it. A Service is how Android lets work continue in the background.
@@ -45,9 +53,12 @@ import java.util.concurrent.Executors
  * (Manifest: FOREGROUND_SERVICE + FOREGROUND_SERVICE_MEDIA_PLAYBACK.)
  */
 @OptIn(UnstableApi::class) // setBitmapLoader is marked "unstable" (its API may still change)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
+
+    /** For the library callback's look-ups. Cancelled with the service. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
         super.onCreate()
@@ -74,9 +85,11 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        val artwork = (application as DueNorthApplication).container.artwork
-        session = MediaSession.Builder(this, player)
-            .setCallback(SessionCallback(ownPackage = packageName, resolve = ::playableUri))
+        val container = (application as DueNorthApplication).container
+        val artwork = container.artwork
+        // A *library* session: besides playing, it can be browsed (Android Auto,
+        // watches). The callback serves the library and vets what gets queued.
+        session = MediaLibrarySession.Builder(this, player, LibraryCallback(this, container, scope, packageName, ::playableUri))
             .setSessionActivity(openNowPlaying)
             .setBitmapLoader(ArtworkBitmapLoader(artwork, DataSourceBitmapLoader(this)))
             .build()
@@ -101,40 +114,16 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** Called when a controller (our UI, or the system) wants to connect. */
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
+        scope.cancel()
         session?.run {
             player.release()
             release()
         }
         session = null
         super.onDestroy()
-    }
-
-    /**
-     * Songs arrive from controllers as ids only (Media3 strips file locations
-     * for safety when items cross from a controller to the session), and
-     * [resolve] turns each id back into something ExoPlayer can read.
-     *
-     * Only Due North itself may add songs. Other apps (the system UI, a watch)
-     * can still play, pause and skip, but can't make us open arbitrary files.
-     */
-    private class SessionCallback(
-        private val ownPackage: String,
-        private val resolve: (MediaItem) -> Uri?,
-    ) : MediaSession.Callback {
-        override fun onAddMediaItems(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> {
-            if (controller.packageName != ownPackage) return Futures.immediateFuture(mutableListOf())
-            val playable = mediaItems
-                .mapNotNull { item -> resolve(item)?.let { item.buildUpon().setUri(it).build() } }
-                .toMutableList()
-            return Futures.immediateFuture(playable)
-        }
     }
 
     companion object {

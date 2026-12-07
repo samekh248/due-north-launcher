@@ -380,7 +380,7 @@ class MusicPlayer(
 }
 
 /** A Song as a Media3 item. The id is the file's URI (or "plex:…"); the service turns it back into one. */
-private fun toMediaItem(song: Song): MediaItem =
+internal fun toMediaItem(song: Song): MediaItem =
     MediaItem.Builder()
         .setMediaId(song.id)
         // Plex songs carry their server path along, in case the service hasn't loaded the Plex library yet.

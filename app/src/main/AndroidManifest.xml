@@ -100,6 +100,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- "Hey Google, play harbor & pine on due north": the assistant sends
+                 the words here, and we play what matches (MainActivity). -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!--
@@ -144,7 +151,9 @@
           The music player (data/music/PlaybackService.kt). Media3 runs it as a
           "mediaPlayback" foreground service while music plays. exported="true"
           lets the system (lock screen, Bluetooth, watch) connect to control
-          it; only Due North itself can add songs (see SessionCallback).
+          it. Android Auto browses it too (the two "browse" actions below);
+          other apps can only queue songs that are in the library (see
+          LibraryCallback).
         -->
         <service
             android:name=".data.music.PlaybackService"
@@ -152,7 +161,24 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!--
+          Album covers for Android Auto's browse lists (data/music/ArtworkProvider.kt).
+          Not exported: Auto gets a read grant per cover from LibraryCallback.
+        -->
+        <provider
+            android:name=".data.music.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- Android Auto: Due North is a media app (res/xml/automotive_app_desc.xml). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
     </application>
 </manifest>
