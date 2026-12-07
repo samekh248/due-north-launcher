@@ -17,9 +17,16 @@ import java.util.Locale
  */
 object HomeStatusText {
 
+    /**
+     *   playing   arooj aftab · last night
+     *   paused    last night · paused
+     *   nothing   youtube music              (your music app, unless it's just "music")
+     */
     fun music(nowPlaying: NowPlaying?, defaultApp: String?): String? = when {
-        nowPlaying != null -> "${nowPlaying.title.lowercase()} · ${if (nowPlaying.isPlaying) "playing" else "paused"}"
-        else -> defaultApp.unlessSameAs("music")
+        nowPlaying == null -> defaultApp.unlessSameAs("music")
+        nowPlaying.isPlaying -> listOfNotNull(nowPlaying.artist?.takeIf { it.isNotBlank() }, nowPlaying.title)
+            .joinToString(" · ").lowercase()
+        else -> "${nowPlaying.title.lowercase()} · paused"
     }
 
     /**
