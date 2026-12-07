@@ -16,7 +16,8 @@ class NotificationDigestTest {
         conversation: String? = null,
         text: String? = null,
         time: Long = 0,
-    ) = NotificationFacts("$pkg/$title/$time", pkg, category, summary, number, title, conversation, messages, text, time)
+        ongoing: Boolean = false,
+    ) = NotificationFacts("$pkg/$title/$time", pkg, category, summary, number, title, conversation, messages, text, time, ongoing)
 
     @Test
     fun `missed calls are counted and group summaries skipped`() {
@@ -108,5 +109,35 @@ class NotificationDigestTest {
     fun `an app that only shows a group summary still counts`() {
         val byApp = NotificationDigest.byApp(listOf(n("gmail", null, "3 new emails", summary = true, text = "from ana")))
         assertEquals(NotificationDigest.AppSummary(1, "3 new emails", "from ana"), byApp["gmail"])
+    }
+
+    @Test
+    fun `messengers that don't label their notifications still count, but status and ongoing ones don't`() {
+        val digest = NotificationDigest.from(
+            listOf(
+                n("telegram", null, "Ana", time = 3), // no category: counts
+                n("telegram", "service", "Connecting…"), // a status, not a message
+                n("telegram", null, "Telegram is running", ongoing = true), // ongoing: never
+                n("signal", "msg", "Sam", time = 2),
+            ),
+            messagingPackages = setOf("telegram", "signal"),
+        )
+        assertEquals(2, digest.messages?.count)
+        assertEquals(listOf("Ana", "Sam"), digest.messages?.senders)
+    }
+
+    @Test
+    fun `a messenger that only shows a group summary still counts`() {
+        val digest = NotificationDigest.from(
+            listOf(n("sms", "msg", "2 new messages", summary = true, number = 2)),
+            messagingPackage = "sms",
+        )
+        assertEquals(2, digest.messages?.count)
+    }
+
+    @Test
+    fun `pinned apps leave out ongoing notifications`() {
+        val byApp = NotificationDigest.byApp(listOf(n("spotify", "transport", "Song", ongoing = true)))
+        assertNull(byApp["spotify"])
     }
 }

@@ -87,5 +87,6 @@ private fun StatusBarNotification.toFacts(): NotificationFacts {
         messageCount = extras.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable::class.java)?.size ?: 0,
         text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
         postTime = postTime,
+        isOngoing = isOngoing,
     )
 }

@@ -22,6 +22,8 @@ data class NotificationFacts(
     val messageCount: Int,
     val text: String?,
     val postTime: Long,
+    /** "Signal is running"-style notifications that stay until the app stops: never a new message. */
+    val isOngoing: Boolean = false,
 )
 
 /** What home's status lines need from notifications, already counted. */
@@ -70,9 +72,12 @@ data class NotificationDigest(
                 .filter { it.category == CATEGORY_MISSED_CALL }
                 .sumOf { it.number.coerceAtLeast(1) }
 
-            val messageItems = items.filter {
-                it.packageName in messagingPackages && it.category == CATEGORY_MESSAGE
-            }
+            // From your messengers, anything that looks like a message counts. Group
+            // summaries are only used for a messenger that shows nothing but a summary.
+            val messageItems = facts
+                .filter { it.packageName in messagingPackages && looksLikeMessage(it) }
+                .groupBy { it.packageName }
+                .flatMap { (_, list) -> list.filterNot { it.isGroupSummary }.ifEmpty { list } }
             val messages = summarize(messageItems)
             val messagesByApp = messageItems.groupBy { it.packageName }.mapValues { (_, list) -> summarize(list)!! }
 
@@ -93,7 +98,8 @@ data class NotificationDigest(
          * The newest notification supplies the words.
          */
         fun byApp(facts: List<NotificationFacts>): Map<String, AppSummary> =
-            facts.groupBy { it.packageName }.mapValues { (_, all) ->
+            // Ongoing ones ("playing", "syncing…") aren't news, so they're left out.
+            facts.filterNot { it.isOngoing }.groupBy { it.packageName }.mapValues { (_, all) ->
                 val list = all.filterNot { it.isGroupSummary }.ifEmpty { all }
                 val newest = list.maxBy { it.postTime }
                 AppSummary(
@@ -102,6 +108,21 @@ data class NotificationDigest(
                     latestText = newest.text?.trim()?.takeIf(String::isNotEmpty),
                 )
             }
+
+        /**
+         * Is this notification (from one of your messengers) a message?
+         *
+         *   says it's a message (category "msg")          → yes
+         *   holds a conversation (MessagingStyle)         → yes
+         *   says nothing about itself (no category)       → yes: many messengers never set one
+         *   anything else ("service", "progress", "call") → no: "connected", "sending…", calls
+         *   ongoing ("signal is running")                 → never
+         */
+        internal fun looksLikeMessage(f: NotificationFacts): Boolean = when {
+            f.isOngoing -> false
+            f.category == CATEGORY_MESSAGE || f.messageCount > 0 -> true
+            else -> f.category == null
+        }
 
         /** Counts messages and lists who they're from, newest first. Null for none. */
         private fun summarize(messageItems: List<NotificationFacts>): MessageSummary? {
