@@ -28,6 +28,8 @@ fun rememberNowPlayingArt(playing: NowPlaying?, sizePx: Int): ImageBitmap? {
         key2 = published,
         key3 = sizePx,
     ) {
+        // Keys changed (a new song): drop the old cover first, so it never lingers.
+        value = key?.let { loader.cached(it, sizePx)?.asImageBitmap() } ?: published?.asImageBitmap()
         value = when {
             key != null -> loader.load(key, sizePx)?.asImageBitmap()
             published != null -> published.asImageBitmap()

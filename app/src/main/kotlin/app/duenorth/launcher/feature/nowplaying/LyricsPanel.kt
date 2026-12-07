@@ -46,7 +46,10 @@ import app.duenorth.launcher.feature.music.rememberLivePosition
 internal fun LyricsPanel(song: Song, state: PlayerState, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
     val repository = appContainer().lyrics
     // Read from disk if saved, otherwise looked up once. Re-runs when the song changes.
-    val result by produceState<LyricsResult?>(initialValue = null, song.id) { value = repository.lyrics(song) }
+    val result by produceState<LyricsResult?>(initialValue = null, song.id) {
+        value = null // a new song: show "looking…" rather than the last song's words
+        value = repository.lyrics(song)
+    }
 
     Box(modifier, contentAlignment = Alignment.CenterStart) {
         when (val r = result) {
