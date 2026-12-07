@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -77,13 +78,17 @@ class AppContainer(app: Application) {
         appScope.launch {
             settingsRepository.settings.map { it?.onlineAlbumArt }.distinctUntilChanged().collect { artwork.forgetMissing() }
         }
-        // Plex offline mode switched off: catch up with the server.
+        // Plex offline mode switched off: catch up with the server. Only on a
+        // real on → off switch, not when settings first load at app start
+        // (PlexAccount already decides by itself whether a start-up sync is due).
         appScope.launch {
-            settingsRepository.settings.map { it?.plexOffline }.distinctUntilChanged().collect { offline ->
-                if (offline == false) {
+            var wasOffline = false
+            settingsRepository.settings.filterNotNull().map { it.plexOffline }.distinctUntilChanged().collect { offline ->
+                if (wasOffline && !offline) {
                     artwork.forgetMissing()
                     plex.sync()
                 }
+                wasOffline = offline
             }
         }
     }

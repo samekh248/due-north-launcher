@@ -79,6 +79,9 @@ class LibraryRepository(
             combine(plex.songs, downloads.downloaded, plexOffline.distinctUntilChanged()) { songs, saved, offline ->
                 if (offline) songs.filter { it.id in saved } else songs
             }
+                // A finished download changes `saved`, but online the song list is the
+                // same: skip it, so the whole library isn't rebuilt for nothing.
+                .distinctUntilChanged()
         }
         return combine(local ?: flowOf(emptyList()), remote) { phone, server ->
             val library = MusicLibrary.from(merge(phone, server))
