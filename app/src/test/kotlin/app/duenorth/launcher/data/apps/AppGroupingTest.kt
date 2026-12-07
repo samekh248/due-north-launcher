@@ -1,8 +1,8 @@
 package app.duenorth.launcher.data.apps
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.util.Locale
 
 /** Plain JVM tests: run in a second with `./gradlew testDebugUnitTest`, no device needed. */
 class AppGroupingTest {

@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,11 +49,11 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.components.ContextMenu
 import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
-import app.duenorth.launcher.data.music.Album
-import app.duenorth.launcher.data.music.LibraryState
-import app.duenorth.launcher.data.music.MusicLibrary
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.library.Album
+import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.songCount
 
 /*
  * Press and hold a song or an album for its menu:

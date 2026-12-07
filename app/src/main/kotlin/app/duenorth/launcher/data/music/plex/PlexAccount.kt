@@ -6,11 +6,14 @@ import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Immutable
 import app.duenorth.launcher.BuildConfig
-import app.duenorth.launcher.data.music.JsonFile
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.UNKNOWN_ALBUM
-import app.duenorth.launcher.data.music.UNKNOWN_ARTIST
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.UNKNOWN_ALBUM
+import app.duenorth.launcher.data.music.library.UNKNOWN_ARTIST
 import app.duenorth.launcher.data.music.online.OnlineHttp
+import app.duenorth.launcher.data.storage.JsonFile
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,9 +35,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import java.io.File
-import java.io.IOException
-import java.util.UUID
 
 /** A Plex Media Server you can reach with your account. */
 @Immutable
@@ -501,7 +501,7 @@ class PlexAccount(
         }
 
     /** A Plex playlist's songs that we can play: the library's copy, or the Plex one if the phone's copy took its place. */
-    fun playlistSongs(playlist: PlexPlaylist, library: app.duenorth.launcher.data.music.MusicLibrary): List<Song> =
+    fun playlistSongs(playlist: PlexPlaylist, library: app.duenorth.launcher.data.music.library.MusicLibrary): List<Song> =
         playlist.songIds.mapNotNull { library.song(it) ?: song(it) }
 
     fun playlist(id: String): PlexPlaylist? = _playlists.value.firstOrNull { it.id == id }

@@ -41,9 +41,9 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.MusicLibrary
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.songCount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

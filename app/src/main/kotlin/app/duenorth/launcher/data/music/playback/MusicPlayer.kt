@@ -1,4 +1,4 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.playback
 
 import android.content.ComponentName
 import android.content.Context
@@ -10,6 +10,11 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.duenorth.launcher.data.music.artwork.ArtworkLoader
+import app.duenorth.launcher.data.music.library.PlayHistory
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.UNKNOWN_ALBUM
+import app.duenorth.launcher.data.music.library.UNKNOWN_ARTIST
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

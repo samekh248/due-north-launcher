@@ -1,4 +1,4 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.artwork
 
 import android.content.ContentProvider
 import android.content.ContentValues

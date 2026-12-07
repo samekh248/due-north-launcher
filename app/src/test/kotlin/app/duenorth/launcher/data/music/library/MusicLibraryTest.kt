@@ -1,5 +1,6 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
+import app.duenorth.launcher.data.music.playback.PlayerState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test

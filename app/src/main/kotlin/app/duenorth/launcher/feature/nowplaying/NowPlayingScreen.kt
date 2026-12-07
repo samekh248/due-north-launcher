@@ -9,10 +9,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,11 +70,11 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.nowPlayingSong
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.MusicLibrary
-import app.duenorth.launcher.data.music.PlayerState
-import app.duenorth.launcher.data.music.RepeatMode
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.formatTrackTime
+import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.formatTrackTime
+import app.duenorth.launcher.data.music.playback.PlayerState
+import app.duenorth.launcher.data.music.playback.RepeatMode
 import app.duenorth.launcher.data.status.NowPlaying
 import app.duenorth.launcher.feature.music.AlbumArt
 import app.duenorth.launcher.feature.music.PlayPauseButton
@@ -83,8 +83,8 @@ import app.duenorth.launcher.feature.music.openMusicApp
 import app.duenorth.launcher.feature.music.rememberLivePosition
 import app.duenorth.launcher.feature.music.sharedArt
 import app.duenorth.launcher.feature.music.tabular
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /**
  * Now playing. Two modes:

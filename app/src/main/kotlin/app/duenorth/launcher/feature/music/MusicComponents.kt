@@ -61,9 +61,9 @@ import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
-import app.duenorth.launcher.data.music.PlayerState
-import app.duenorth.launcher.data.music.Song
-import app.duenorth.launcher.data.music.formatTrackTime
+import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.formatTrackTime
+import app.duenorth.launcher.data.music.playback.PlayerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -78,7 +78,7 @@ import kotlinx.coroutines.isActive
  * has none) it shows a faint square with the album's initials, like the
  * mockups, and the picture fades in over it when ready.
  *
- * Loading happens off the main thread in [app.duenorth.launcher.data.music.ArtworkLoader];
+ * Loading happens off the main thread in [app.duenorth.launcher.data.music.artwork.ArtworkLoader];
  * a picture already in its memory cache shows on the very first frame.
  */
 @Composable

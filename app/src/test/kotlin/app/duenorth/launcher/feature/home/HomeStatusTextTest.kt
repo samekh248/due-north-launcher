@@ -4,11 +4,11 @@ import app.duenorth.launcher.data.status.CalendarEvent
 import app.duenorth.launcher.data.status.CameraState
 import app.duenorth.launcher.data.status.NotificationDigest
 import app.duenorth.launcher.data.status.NowPlaying
+import java.time.LocalDateTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDateTime
-import java.util.Locale
 
 class HomeStatusTextTest {
 

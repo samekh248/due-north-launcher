@@ -3,7 +3,6 @@ package app.duenorth.launcher.feature.music
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,11 +36,11 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.Album
-import app.duenorth.launcher.data.music.LibraryState
-import app.duenorth.launcher.data.music.formatLongDuration
-import app.duenorth.launcher.data.music.formatTrackTime
-import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.library.Album
+import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.formatLongDuration
+import app.duenorth.launcher.data.music.library.formatTrackTime
+import app.duenorth.launcher.data.music.library.songCount
 
 /**
  * One album:

@@ -47,10 +47,10 @@ import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
-import app.duenorth.launcher.data.music.QueueEntry
-import kotlinx.coroutines.launch
+import app.duenorth.launcher.data.music.playback.QueueEntry
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Up next: what plays after this song.

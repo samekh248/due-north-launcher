@@ -1,14 +1,14 @@
 package app.duenorth.launcher.data.status
 
-import android.graphics.Bitmap
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
-import app.duenorth.launcher.data.music.MusicPlayer
+import app.duenorth.launcher.data.music.playback.MusicPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,7 +35,7 @@ data class NowPlaying(
     val album: String?,
     val isPlaying: Boolean,
     val packageName: String,
-    /** Due North's own player: which cover to load ([app.duenorth.launcher.data.music.ArtworkLoader]). */
+    /** Due North's own player: which cover to load ([app.duenorth.launcher.data.music.artwork.ArtworkLoader]). */
     val artworkKey: String? = null,
     /** Another app's player: the cover it published with the song, if any. */
     val art: Bitmap? = null,

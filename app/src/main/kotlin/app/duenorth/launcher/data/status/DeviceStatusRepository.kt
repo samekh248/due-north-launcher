@@ -14,6 +14,11 @@ import android.text.format.DateFormat
 import androidx.core.content.ContextCompat
 import app.duenorth.launcher.data.apps.DefaultAppResolver
 import app.duenorth.launcher.data.apps.DefaultAppResolver.Job
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -23,11 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Camera availability, as the system reports it to everyone (no permission needed). */
 data class CameraState(val cameraCount: Int = 0, val unavailable: Int = 0, val torchOn: Boolean = false)

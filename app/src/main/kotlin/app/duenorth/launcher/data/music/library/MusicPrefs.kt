@@ -1,4 +1,4 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
 import android.content.Context
 import androidx.datastore.core.DataStore

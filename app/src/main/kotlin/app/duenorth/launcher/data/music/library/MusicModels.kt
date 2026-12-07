@@ -1,8 +1,8 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
 import androidx.compose.runtime.Immutable
-import kotlinx.serialization.Serializable
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 /*
  * The music library as plain data. No Android types in here, so the grouping
@@ -12,6 +12,10 @@ import java.util.Locale
  *   Album ── songs that share an album title + album artist
  *   Artist── albums and songs that share an artist name
  */
+
+/** What a song shows when its file doesn't name an artist or album (from any source). */
+const val UNKNOWN_ARTIST = "unknown artist"
+const val UNKNOWN_ALBUM = "unknown album"
 
 /** One playable audio file. Everything the UI and the player need, nothing more. */
 @Immutable

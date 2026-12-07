@@ -25,9 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import app.duenorth.launcher.appContainer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.duenorth.launcher.data.music.plex.PlexState
+import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.ListRow
@@ -35,6 +34,7 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
+import app.duenorth.launcher.data.music.plex.PlexState
 
 /**
  * First run (or access lost): where does your music live?

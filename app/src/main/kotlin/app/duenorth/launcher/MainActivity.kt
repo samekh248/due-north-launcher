@@ -2,8 +2,8 @@ package app.duenorth.launcher
 
 import android.app.SearchManager
 import android.content.Intent
-import android.provider.MediaStore
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -12,10 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.duenorth.launcher.core.designsystem.DueNorthTheme
-import app.duenorth.launcher.data.music.LibraryState
-import app.duenorth.launcher.data.music.PlaybackService
 import androidx.lifecycle.lifecycleScope
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.playback.PlaybackService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull

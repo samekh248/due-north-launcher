@@ -1,7 +1,11 @@
 package app.duenorth.launcher.data.music.online
 
 import android.content.Context
-import app.duenorth.launcher.data.music.UNKNOWN_ALBUM
+import app.duenorth.launcher.data.music.library.UNKNOWN_ALBUM
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,10 +14,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /**
  * Finds a cover for an album whose files carry none, then keeps it on the

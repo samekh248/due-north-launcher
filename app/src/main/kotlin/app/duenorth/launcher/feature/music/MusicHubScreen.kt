@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -52,9 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,14 +72,14 @@ import app.duenorth.launcher.core.designsystem.jumpLetter
 import app.duenorth.launcher.core.designsystem.pivot
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.core.designsystem.tileName
-import app.duenorth.launcher.data.music.Album
-import app.duenorth.launcher.data.music.LetterSection
-import app.duenorth.launcher.data.music.LibraryState
-import app.duenorth.launcher.data.music.MusicLibrary
-import app.duenorth.launcher.data.music.PlayHistory
-import app.duenorth.launcher.data.music.PlayerState
-import app.duenorth.launcher.data.music.formatLongDuration
-import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.library.Album
+import app.duenorth.launcher.data.music.library.LetterSection
+import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.PlayHistory
+import app.duenorth.launcher.data.music.library.formatLongDuration
+import app.duenorth.launcher.data.music.library.songCount
+import app.duenorth.launcher.data.music.playback.PlayerState
 import kotlinx.coroutines.launch
 
 /** The hub's sections, in swipe order. Their labels are the pivot words and the ghost word. */

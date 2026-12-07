@@ -7,10 +7,10 @@ import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.apps.QuickAccessList
 import app.duenorth.launcher.data.apps.QuickAccessRepository
-import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.GlassStrength
-import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.Hand
+import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.TextSize
 import app.duenorth.launcher.data.settings.ThemeMode
 import app.duenorth.launcher.feature.home.HomeRow

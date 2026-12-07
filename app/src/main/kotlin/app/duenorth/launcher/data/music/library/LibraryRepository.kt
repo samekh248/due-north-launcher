@@ -1,8 +1,12 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import app.duenorth.launcher.data.music.artwork.ArtworkLoader
+import app.duenorth.launcher.data.music.plex.PlexAccount
+import app.duenorth.launcher.data.music.plex.PlexDownloads
+import app.duenorth.launcher.data.music.plex.PlexState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -16,9 +20,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import app.duenorth.launcher.data.music.plex.PlexAccount
-import app.duenorth.launcher.data.music.plex.PlexDownloads
-import app.duenorth.launcher.data.music.plex.PlexState
 
 /** What the music screens should show. */
 sealed interface LibraryState {

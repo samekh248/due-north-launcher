@@ -1,4 +1,4 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -6,7 +6,9 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import app.duenorth.launcher.data.music.artwork.ArtworkLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -15,7 +17,6 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 /**
  * Reads songs from MediaStore: Android's own index of every media file on the
@@ -105,9 +106,6 @@ class MediaStoreSource(private val resolver: ContentResolver) {
         const val RESCAN_DEBOUNCE_MS = 400L
     }
 }
-
-const val UNKNOWN_ARTIST = "unknown artist"
-const val UNKNOWN_ALBUM = "unknown album"
 
 /** MediaStore writes "<unknown>" for missing tags; treat that and blanks as missing. */
 internal fun String?.cleanTag(): String? = this?.trim()?.takeIf { it.isNotEmpty() && it != "<unknown>" }

@@ -1,6 +1,8 @@
-package app.duenorth.launcher.data.music
+package app.duenorth.launcher.data.music.library
 
 import android.content.Context
+import app.duenorth.launcher.data.storage.JsonFile
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +14,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import java.io.File
 
 /** How often a song was played, and when last. */
 @Serializable

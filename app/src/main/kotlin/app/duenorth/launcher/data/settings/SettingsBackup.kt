@@ -3,12 +3,12 @@ package app.duenorth.launcher.data.settings
 import android.content.ContentResolver
 import android.net.Uri
 import app.duenorth.launcher.core.designsystem.AccentColor
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.StringReader
 import java.io.StringWriter
 import java.util.Properties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * settings › about › backup layout: saves settings to a small text file the
