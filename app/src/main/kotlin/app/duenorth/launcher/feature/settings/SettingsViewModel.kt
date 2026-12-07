@@ -60,6 +60,7 @@ class SettingsViewModel(
     private val showAllApps = MutableStateFlow(false)
     private val addingMessenger = MutableStateFlow(false)
     private val addingPin = MutableStateFlow(false)
+    private val addingShortcut = MutableStateFlow(false)
 
     /** Installed apps, A–Z, each once (the same app can be in the personal and work profile). */
     private val installedSorted = apps.apps.map { installed ->
@@ -104,6 +105,18 @@ class SettingsViewModel(
                 addable = if (adding) all - chosen.toSet() else emptyList(),
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, PinnedOptions())
+
+    /** settings › home › arrow shortcuts: your shortcuts, plus every other app while "add a shortcut" is open. */
+    val arrowShortcuts: StateFlow<ArrowShortcutOptions> =
+        combine(repository.settings, installedSorted, addingShortcut) { settings, all, adding ->
+            val chosen = SavedList.resolve(settings?.arrowShortcuts.orEmpty(), all) { it.settingsKey }
+            ArrowShortcutOptions(
+                chosen = chosen,
+                adding = adding,
+                onToggleAdding = { addingShortcut.update { !it } },
+                addable = if (adding) all - chosen.toSet() else emptyList(),
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, ArrowShortcutOptions())
 
     /** Copies the picked photo in, then switches to it. Takes a moment for a large photo. */
     fun setBackground(uri: Uri) {

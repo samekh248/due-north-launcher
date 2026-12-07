@@ -131,6 +131,8 @@ fun DueNorthShell(
     modifier: Modifier = Modifier,
     /** Home only: double-tapping beside the one-handed arrow switches thumbs. null = no lane. */
     onSwitchHand: (() -> Unit)? = null,
+    /** Home only: press and hold the arrow for these shortcuts (ArrowMenu.kt). null = holding does nothing. */
+    arrowMenu: ArrowMenu? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = DueNorthTheme.colors
@@ -182,20 +184,26 @@ fun DueNorthShell(
     val stripZone = if (hand.oneHanded) DueNorthLayout.TapTarget + DueNorthLayout.ArrowGap else 0.dp
     val bottomStrip = remember { BottomStripState() }
 
+    // The arrow shortcuts. If home goes away mid-gesture (a call comes in, say), close them.
+    val menuState = rememberArrowMenuState()
+    LaunchedEffect(arrowMenu == null) { if (arrowMenu == null) menuState.reset() }
+    // While the shortcuts are open, home is drawn through acrylic (blurred, evened out).
+    val menuFrost = Modifier.arrowMenuFrost(menuState)
+
     Box(modifier.fillMaxSize().background(colors.background)) {
         GlowBackdrop(backgroundImage, Modifier.fillMaxSize().hazeSource(hazeState))
 
         // The frosted well covers the whole screen, edge to edge.
         GlassWell(hazeState, Modifier.matchParentSize())
         CompositionLocalProvider(LocalLayoutDirection provides direction, LocalReveal provides reveal) {
-            Box(Modifier.fillMaxSize().then(flipLayer)) {
+            Box(Modifier.fillMaxSize().then(flipLayer).then(menuFrost)) {
                 Marquee(chrome.marquee)
                 chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
             }
             // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
                 // Everything that mirrors fades and slides together during a hand switch.
-                Box(Modifier.fillMaxSize().then(flipLayer)) {
+                Box(Modifier.fillMaxSize().then(flipLayer).then(menuFrost)) {
                     ShellTitle(chrome)
                     SectionWord(chrome.section)
                     Box(
@@ -225,10 +233,14 @@ fun DueNorthShell(
                 if (hand.oneHanded && onSwitchHand != null && bottomStrip.content == null) {
                     SwitchHandLane(hand, onSwitchHand)
                 }
+                // The acrylic, bubbles and name: over home, under the arrow (which stays sharp as the hub).
+                ArrowMenuOverlay(menuState, arrowMenu, hand)
                 CircledArrowButton(
                     pointsBack = chrome.arrowPointsBack,
                     contentDescription = chrome.arrowLabel,
                     onClick = onArrowClick,
+                    menu = arrowMenu,
+                    menuState = menuState,
                     modifier = Modifier
                         .arrowPosition(hand, { flip.arrowSide.value }, WindowInsets.navigationBars)
                         // Reduce motion: the arrow doesn't glide, it cross-fades with the rows.

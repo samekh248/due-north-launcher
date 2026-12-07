@@ -25,6 +25,10 @@ object SavedList {
     fun add(list: List<String>, key: String): List<String> =
         if (key in list) list else list + key
 
+    /** Like [add], but stops at [max] (the arrow's arc only has room for so many). */
+    fun addUpTo(list: List<String>, key: String, max: Int): List<String> =
+        if (list.size >= max) list else add(list, key)
+
     fun remove(list: List<String>, key: String): List<String> = list - key
 
     /** Adds [key] if it's missing, removes it if it's there. */

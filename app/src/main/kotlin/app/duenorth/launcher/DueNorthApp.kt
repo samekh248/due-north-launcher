@@ -37,6 +37,7 @@ import app.duenorth.launcher.data.background.rememberBackgroundImage
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.allapps.AllAppsScreen
 import app.duenorth.launcher.feature.home.HomeScreen
+import app.duenorth.launcher.feature.home.rememberArrowShortcuts
 import app.duenorth.launcher.feature.music.AlbumScreen
 import app.duenorth.launcher.feature.music.ArtistScreen
 import app.duenorth.launcher.feature.music.MusicHubScreen
@@ -118,8 +119,12 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         navigator.goHome()
     }
 
+    // Press and hold the arrow on home: your shortcuts bloom out around it.
+    val arrowMenu = rememberArrowShortcuts(settings, enabled = current == HomeRoute)
+
     DueNorthShell(
         chrome = chrome,
+        arrowMenu = arrowMenu,
         backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
         // Home only: double-tap beside the one-handed arrow → the other thumb.

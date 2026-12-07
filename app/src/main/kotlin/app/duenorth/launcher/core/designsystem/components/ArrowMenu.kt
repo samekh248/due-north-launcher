@@ -1,0 +1,616 @@
+package app.duenorth.launcher.core.designsystem.components
+
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import app.duenorth.launcher.core.designsystem.ArcSide
+import app.duenorth.launcher.core.designsystem.ArrowMenuGeometry
+import app.duenorth.launcher.core.designsystem.ArrowMenuTokens
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.DueNorthMotion
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.luminosityMatrix
+import app.duenorth.launcher.core.designsystem.then
+import app.duenorth.launcher.data.settings.Hand
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+/*
+ * The arrow shortcuts: press and hold the arrow on home, slide onto a
+ * shortcut, let go to open it ("bloom on acrylic", mockup D).
+ *
+ *   phase      what you see                                   how long
+ *   ────────   ─────────────────────────────────────────────  ───────────────
+ *   Closed     just home
+ *   Holding    a ring draws round the arrow; it sinks a bit   long-press time
+ *              (lift now = a normal tap: all apps)            (≈400 ms)
+ *   Open       home slides behind frosted acrylic; bubbles     280 ms frost,
+ *              spring out of the arrow, 22 ms apart            springy bubbles
+ *              slide: the bubble under your thumb lifts,
+ *              lights its edge, and its name appears
+ *   Leaving    let go on a bubble: it swells into the app      300 ms
+ *              let go anywhere else: everything shrinks back   200 ms
+ *
+ * Who does what:
+ *
+ *   CircledArrowButton ──(press / hold / slide / let go)──▶ ArrowMenuState
+ *                                                              │ animations
+ *   DueNorthShell ── Modifier.arrowMenuFrost ◀── frost ────────┤ (Animatables)
+ *               └── ArrowMenuOverlay        ◀── bubbles, ring ─┘
+ *
+ * The state only knows positions and numbers. What a shortcut *is* (an app)
+ * lives in feature/home/ArrowShortcuts.kt, so this file stays reusable.
+ */
+
+/** One shortcut in the arc. [icon] draws inside the bubble. */
+@Immutable
+data class ArrowMenuItem(
+    val key: String,
+    val label: String,
+    val icon: @Composable () -> Unit,
+)
+
+/**
+ * The shortcuts and what opening one does. [onOpen] gets the shortcut's
+ * index and its bubble's rectangle on screen (window pixels), so the app can
+ * grow out of it; the rectangle is null when TalkBack opened it.
+ */
+@Immutable
+data class ArrowMenu(
+    val items: List<ArrowMenuItem>,
+    val onOpen: (index: Int, bounds: Rect?) -> Unit,
+)
+
+/** Everything the menu animates. One per shell; see [rememberArrowMenuState]. */
+@Stable
+class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
+
+    enum class Phase { Closed, Holding, Open, Leaving }
+
+    var phase by mutableStateOf(Phase.Closed)
+        private set
+
+    /** The bubble under your thumb, or null. */
+    var picked by mutableStateOf<Int?>(null)
+        private set
+
+    /** The bubble swelling into its app while you let go, or null. */
+    var launching by mutableStateOf<Int?>(null)
+        private set
+
+    /** The hold ring: 0 → 1 over the long-press time. */
+    val ring = Animatable(0f)
+
+    /** 0 = home clear, 1 = home fully behind the acrylic. */
+    val frost = Animatable(0f)
+
+    /** 0 → 1 while the picked bubble swells away into its app. */
+    val swell = Animatable(0f)
+
+    /**
+     * One grow value per bubble: 0 = tucked inside the arrow, 1 = in its place.
+     * A list of Animatables so each one can spring on its own, a little after
+     * the one before (the stagger).
+     */
+    private val bubbles = mutableStateListOf<Animatable<Float, AnimationVector1D>>()
+
+    /** How far bubble [index] has grown. Read it in draw/layer blocks so frames don't recompose. */
+    fun grow(index: Int): Float = bubbles.getOrNull(index)?.value ?: 0f
+
+    // ----- geometry, in window pixels; filled in by the arrow and the overlay -----
+
+    /** The arrow's centre. */
+    var arrowCenter by mutableStateOf(Offset.Unspecified)
+        internal set
+
+    /** The arrow's top-left: your finger arrives relative to it. */
+    internal var arrowOrigin = Offset.Zero
+    internal var centers: List<Offset> = emptyList()
+    internal var bubblePx = 0f
+    internal var reachPx = 0f
+    internal var cancelPx = 0f
+
+    /** The animation currently running. A new step cancels it and takes over from wherever things are. */
+    private var job: Job? = null
+
+    /** Finger down on the arrow: start drawing the hold ring. */
+    internal fun press(ringMillis: Long) {
+        phase = Phase.Holding
+        picked = null
+        animate {
+            ring.snapTo(0f)
+            ring.animateTo(1f, tween(ringMillis.toInt(), easing = LinearEasing))
+        }
+    }
+
+    /** It was a tap (or the finger wandered off): put the ring away. */
+    internal fun cancelPress() {
+        if (phase != Phase.Holding) return
+        phase = Phase.Closed
+        animate { ring.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
+    }
+
+    /** Held long enough: frost home and let the bubbles out. */
+    internal fun open(count: Int, fullMotion: Boolean, haptics: HapticFeedback) {
+        phase = Phase.Open
+        picked = null
+        launching = null
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        while (bubbles.size < count) bubbles += Animatable(0f)
+        while (bubbles.size > count) bubbles.removeAt(bubbles.lastIndex)
+        animate {
+            ring.snapTo(0f) // the bubbles take over from the ring
+            swell.snapTo(0f)
+            launch { frost.animateTo(1f, tween(ArrowMenuTokens.FROST_IN_MS, easing = DueNorthMotion.EaseOutExpo)) }
+            bubbles.forEachIndexed { i, bubble ->
+                launch {
+                    if (fullMotion) {
+                        delay(i * ArrowMenuTokens.STAGGER_MS)
+                        bubble.animateTo(1f, spring(ArrowMenuTokens.BLOOM_DAMPING, ArrowMenuTokens.BLOOM_STIFFNESS))
+                    } else {
+                        // Reduce motion: they fade in where they are, all together.
+                        bubble.animateTo(1f, tween(DueNorthMotion.CROSSFADE_MS))
+                    }
+                }
+            }
+        }
+    }
+
+    /** Your finger moved, [fingerInArrow] relative to the arrow's top-left. */
+    internal fun slide(fingerInArrow: Offset, haptics: HapticFeedback) {
+        if (phase != Phase.Open) return
+        val finger = arrowOrigin + fingerInArrow
+        val now = ArrowMenuGeometry.pick(finger, arrowCenter, centers, reachPx, cancelPx)
+        if (now != picked) {
+            picked = now
+            // A light tick each time the pick changes, like moving between choices in settings.
+            if (now != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+    }
+
+    /** Finger up. On a bubble: open it. Anywhere else: put everything away. */
+    internal fun release(menu: ArrowMenu, haptics: HapticFeedback) {
+        when (phase) {
+            Phase.Holding -> cancelPress()
+            Phase.Open -> picked?.let { openItem(it, menu, haptics) } ?: dismiss()
+            else -> Unit
+        }
+    }
+
+    /** Close without opening anything (finger lifted elsewhere, or the system took the touch). */
+    internal fun dismiss() {
+        if (phase == Phase.Closed) return
+        phase = Phase.Leaving
+        picked = null
+        animate(onDone = ::finish) {
+            launch { ring.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
+            launch { frost.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
+            bubbles.forEach { launch { it.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) } }
+        }
+    }
+
+    private fun openItem(index: Int, menu: ArrowMenu, haptics: HapticFeedback) {
+        phase = Phase.Leaving
+        launching = index
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        // Optimistic: ask Android to open the app right now, and let the
+        // swell play while its window grows out of the bubble.
+        menu.onOpen(index, bubbleBounds(index))
+        animate(onDone = ::finish) {
+            launch { swell.animateTo(1f, tween(ArrowMenuTokens.LAUNCH_MS, easing = DueNorthMotion.EaseOutExpo)) }
+            launch { frost.animateTo(0f, tween(ArrowMenuTokens.LAUNCH_MS)) }
+            bubbles.forEachIndexed { i, bubble ->
+                if (i != index) launch { bubble.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
+            }
+        }
+    }
+
+    /** Back to closed, everything at rest. Also used if home goes away mid-gesture. */
+    internal fun reset() {
+        job?.cancel()
+        phase = Phase.Closed
+        picked = null
+        launching = null
+        scope.launch {
+            ring.snapTo(0f)
+            frost.snapTo(0f)
+            swell.snapTo(0f)
+            bubbles.forEach { it.snapTo(0f) }
+        }
+    }
+
+    private fun finish() {
+        if (phase != Phase.Leaving && phase != Phase.Open) return
+        phase = Phase.Closed
+        picked = null
+        launching = null
+    }
+
+    private fun bubbleBounds(index: Int): Rect? {
+        val c = centers.getOrNull(index) ?: return null
+        return Rect(c, bubblePx / 2)
+    }
+
+    /**
+     * Cancels whatever was animating and starts [block]. [onDone] runs only
+     * if [block] finished on its own (not when a newer step took over).
+     */
+    private fun animate(onDone: (() -> Unit)? = null, block: suspend CoroutineScope.() -> Unit) {
+        job?.cancel()
+        job = scope.launch {
+            coroutineScope { block() }
+            onDone?.invoke()
+        }
+    }
+}
+
+@Composable
+fun rememberArrowMenuState(): ArrowMenuState {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { ArrowMenuState(scope) }
+}
+
+/** Which arc fits where the arrow is. */
+internal fun Hand.arcSide(): ArcSide = when (this) {
+    Hand.Both -> ArcSide.TopRight
+    Hand.Right -> ArcSide.BottomRight
+    Hand.Left -> ArcSide.BottomLeft
+}
+
+/*
+ * Home behind acrylic. While the menu is open, everything on home (title,
+ * rows, ghost word) is drawn through the same recipe as the glass well:
+ *
+ *   home ──▶ blur (up to 26dp) ──▶ saturate 140% + luminosity ──▶ screen
+ *
+ * then ArrowMenuOverlay lays the tint, grain and light pool on top. It's a
+ * RenderEffect on the layer, so it runs on the GPU, and when the menu is
+ * closed the effect is removed entirely (no cost while you're not using it).
+ * High contrast skips the blur: the overlay draws a solid sheet instead.
+ */
+@Composable
+internal fun Modifier.arrowMenuFrost(state: ArrowMenuState): Modifier {
+    val colors = DueNorthTheme.colors
+    val blurPx = with(LocalDensity.current) { ArrowMenuTokens.FrostBlur.toPx() }
+    val solid = colors.solidSurfaces
+    // The colour half of the recipe never changes while the menu is open, so build it once per theme.
+    val colourFilter = remember(colors.glassLuminance) {
+        val saturate = ColorMatrix().apply { setToSaturation(1.4f) }
+        ColorMatrixColorFilter(saturate.then(luminosityMatrix(DueNorthLayout.GlassLuminosity, colors.glassLuminance)).values)
+    }
+    return graphicsLayer {
+        val f = state.frost.value
+        renderEffect = if (solid || f < 0.01f) {
+            null
+        } else {
+            val radius = blurPx * f
+            RenderEffect.createChainEffect(
+                RenderEffect.createColorFilterEffect(colourFilter), // outer: applied second
+                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP), // inner: applied first
+            ).asComposeRenderEffect()
+        }
+    }
+}
+
+/**
+ * The acrylic sheet, the hold ring, the bubbles and the picked name.
+ * Draws over the whole screen (status bar included) but never takes touches:
+ * your finger stays with the arrow from press to release.
+ */
+@Composable
+internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Hand) {
+    if (menu == null || menu.items.isEmpty() || state.phase == ArrowMenuState.Phase.Closed) return
+    val center = state.arrowCenter
+    if (!center.isSpecified) return
+
+    val density = LocalDensity.current
+    val colors = DueNorthTheme.colors
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val side = hand.arcSide()
+    val count = menu.items.size
+
+    val bubblePx: Float
+    val centers: List<Offset>
+    with(density) {
+        bubblePx = ArrowMenuTokens.Bubble.toPx()
+        centers = remember(center, count, side, density) {
+            ArrowMenuGeometry.centers(
+                count, center, side,
+                bubble = bubblePx,
+                gap = ArrowMenuTokens.Gap.toPx(),
+                minRadius = (if (side == ArcSide.TopRight) ArrowMenuTokens.Radius else ArrowMenuTokens.CornerRadius).toPx(),
+            )
+        }
+        // Hand the geometry to the state, so picking matches exactly what's drawn.
+        val reach = bubblePx / 2 + ArrowMenuTokens.Reach.toPx()
+        val cancel = ArrowMenuTokens.CancelZone.toPx()
+        SideEffect {
+            state.centers = centers
+            state.bubblePx = bubblePx
+            state.reachPx = reach
+            state.cancelPx = cancel
+        }
+    }
+
+    // Where this overlay starts on screen, so window positions can be turned into ours.
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val grain = rememberGrainBrush()
+    val tint = colors.glassTint.compositeOver(colors.wellFill)
+    val ringColor = colors.text.copy(alpha = ArrowMenuTokens.RING_ALPHA)
+    val poolColor = colors.text.copy(alpha = ArrowMenuTokens.LIGHT_POOL_ALPHA)
+    val statusBarPx = WindowInsets.statusBars.getTop(density)
+
+    Box(
+        contentAlignment = AbsoluteAlignment.TopLeft, // screen-left even in the mirrored right-hand layout
+        modifier = Modifier
+            .fillMaxSize()
+            // Reach up under the status bar too, so the frost covers the whole screen.
+            .layout { measurable, constraints ->
+                val tall = constraints.copy(minHeight = constraints.maxHeight + statusBarPx, maxHeight = constraints.maxHeight + statusBarPx)
+                val placeable = measurable.measure(tall)
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -statusBarPx) }
+            }
+            .onGloballyPositioned { origin = it.positionInWindow() }
+            .drawBehind {
+                val f = state.frost.value
+                val local = center - origin
+                if (f > 0f) {
+                    if (colors.solidSurfaces) {
+                        drawRect(colors.background, alpha = ArrowMenuTokens.SOLID_SHEET_ALPHA * f)
+                    } else {
+                        drawRect(tint, alpha = f)
+                        drawRect(grain, alpha = ArrowMenuTokens.GRAIN_ALPHA * f)
+                        val pool = ArrowMenuTokens.LightPool.toPx()
+                        drawCircle(
+                            Brush.radialGradient(listOf(poolColor, Color.Transparent), center = local, radius = pool),
+                            radius = pool, center = local, alpha = f,
+                        )
+                    }
+                }
+                val r = state.ring.value
+                if (r > 0f) {
+                    val ringRadius = ArrowMenuTokens.RingDiameter.toPx() / 2
+                    drawArc(
+                        color = ringColor,
+                        startAngle = -90f, // from the top, clockwise
+                        sweepAngle = 360f * r,
+                        useCenter = false,
+                        topLeft = local - Offset(ringRadius, ringRadius),
+                        size = Size(ringRadius * 2, ringRadius * 2),
+                        style = Stroke(ArrowMenuTokens.RingStroke.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+            },
+    ) {
+        val picked = state.picked
+        val neighbourPx = with(density) { ArrowMenuTokens.NeighbourDistance.toPx() }
+        centers.forEachIndexed { i, c ->
+            val isNeighbour = picked != null && i != picked &&
+                ArrowMenuGeometry.distance(c, centers[picked]) < neighbourPx
+            Bubble(
+                item = menu.items[i],
+                index = i,
+                state = state,
+                at = c - origin,
+                from = center - origin,
+                picked = i == picked,
+                neighbour = isNeighbour,
+                fullMotion = fullMotion,
+            )
+        }
+        PickedLabel(
+            label = picked?.let { menu.items.getOrNull(it)?.label },
+            centers = centers.map { it - origin },
+            bubblePx = bubblePx,
+            side = side,
+        )
+    }
+}
+
+/** One glass bubble. It grows out of the arrow ([from]) to its place ([at]). */
+@Composable
+private fun Bubble(
+    item: ArrowMenuItem,
+    index: Int,
+    state: ArrowMenuState,
+    at: Offset,
+    from: Offset,
+    picked: Boolean,
+    neighbour: Boolean,
+    fullMotion: Boolean,
+) {
+    val colors = DueNorthTheme.colors
+    val lift by animateFloatAsState(
+        targetValue = if (picked && fullMotion) ArrowMenuTokens.PICK_SCALE else 1f,
+        animationSpec = spring(ArrowMenuTokens.BLOOM_DAMPING, ArrowMenuTokens.BLOOM_STIFFNESS),
+        label = "bubbleLift",
+    )
+    // The reveal light, quick in and slow out (like rows on home).
+    val litMs = if (picked || neighbour) DueNorthMotion.REVEAL_IN_MS else DueNorthMotion.REVEAL_OUT_MS / 3
+    val solid = colors.solidSurfaces
+    val fill by animateColorAsState(
+        targetValue = when {
+            picked -> colors.text.copy(alpha = ArrowMenuTokens.PICKED_FILL_ALPHA).compositeOver(if (solid) colors.background else Color.Transparent)
+            solid -> colors.background
+            else -> colors.background.copy(alpha = ArrowMenuTokens.BUBBLE_FILL_ALPHA)
+        },
+        animationSpec = tween(litMs),
+        label = "bubbleFill",
+    )
+    val edge by animateColorAsState(
+        targetValue = colors.text.copy(
+            alpha = when {
+                picked -> ArrowMenuTokens.PICKED_EDGE_ALPHA
+                neighbour -> ArrowMenuTokens.NEIGHBOUR_EDGE_ALPHA
+                solid -> ArrowMenuTokens.PICKED_EDGE_ALPHA
+                else -> ArrowMenuTokens.BUBBLE_EDGE_ALPHA
+            },
+        ),
+        animationSpec = tween(litMs),
+        label = "bubbleEdge",
+    )
+    val half = with(LocalDensity.current) { ArrowMenuTokens.Bubble.toPx() / 2 }
+    Box(
+        Modifier
+            // absoluteOffset: screen pixels, unaffected by the mirrored right-hand layout.
+            .absoluteOffset { IntOffset((at.x - half).roundToInt(), (at.y - half).roundToInt()) }
+            .size(ArrowMenuTokens.Bubble)
+            .graphicsLayer {
+                // All of this is read while drawing, so every animation frame
+                // just moves pixels: nothing recomposes.
+                val grow = state.grow(index)
+                val swell = if (state.launching == index) 1f + (ArrowMenuTokens.LAUNCH_SCALE - 1f) * state.swell.value else 1f
+                val scale = (if (fullMotion) grow else 1f) * lift * swell
+                scaleX = scale
+                scaleY = scale
+                if (fullMotion) {
+                    // Travel out from the arrow as it grows (and a touch past, with the spring's overshoot).
+                    translationX = (from.x - at.x) * (1f - grow)
+                    translationY = (from.y - at.y) * (1f - grow)
+                }
+                alpha = if (state.launching == index) 1f - state.swell.value else grow.coerceIn(0f, 1f)
+            }
+            .clip(CircleShape)
+            .background(fill)
+            .border(1.dp, edge, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { item.icon() }
+}
+
+/**
+ * The picked shortcut's name. Two-handed it sits under the arc, lined up
+ * with the screen's right edge; one-handed it sits above the quarter circle,
+ * on your thumb's side.
+ */
+@Composable
+private fun PickedLabel(label: String?, centers: List<Offset>, bubblePx: Float, side: ArcSide) {
+    val type = DueNorthTheme.type
+    val colors = DueNorthTheme.colors
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val density = LocalDensity.current
+    val alignRight = side != ArcSide.BottomLeft
+    val below = side == ArcSide.TopRight
+    val risePx = with(density) { ArrowMenuTokens.LabelRise.roundToPx() }
+    AnimatedContent(
+        targetState = label,
+        transitionSpec = {
+            if (fullMotion) {
+                (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { risePx }) togetherWith
+                    fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+            } else {
+                fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+            }
+        },
+        label = "arrowMenuLabel",
+        modifier = Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                if (centers.isNotEmpty()) {
+                val edge = ArrowMenuTokens.LabelEdge.roundToPx()
+                val gap = ArrowMenuTokens.LabelGap.roundToPx()
+                val x = if (alignRight) constraints.maxWidth - edge - placeable.width else edge
+                val y = if (below) {
+                    (centers.maxOf { it.y } + bubblePx / 2).roundToInt() + gap
+                } else {
+                    (centers.minOf { it.y } - bubblePx / 2).roundToInt() - gap - placeable.height
+                }
+                placeable.place(x, y) // place(), not placeRelative(): ignores the mirrored layout
+                }
+            }
+        },
+    ) { name ->
+        if (name == null) return@AnimatedContent
+        Column(horizontalAlignment = if (alignRight) AbsoluteAlignment.Right else AbsoluteAlignment.Left) {
+            Text(name, style = type.itemName, color = colors.text, textAlign = if (alignRight) TextAlign.Right else TextAlign.Left)
+            Text("release to open".uppercase(), style = type.label, color = colors.textSecondary)
+        }
+    }
+}
+
+/**
+ * Acrylic's grain: a small tile of random grey pixels, repeated across the
+ * screen. Made once; drawing it is a single textured rectangle.
+ */
+@Composable
+private fun rememberGrainBrush(): Brush = remember {
+    ShaderBrush(ImageShader(grainTile(), TileMode.Repeated, TileMode.Repeated))
+}
+
+private fun grainTile(size: Int = 128): ImageBitmap {
+    val random = Random(7) // fixed seed: the same grain every time, no shimmer between openings
+    val pixels = IntArray(size * size) {
+        val v = random.nextInt(256)
+        (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+    }
+    return createBitmap(size, size).apply { setPixels(pixels, 0, size, 0, 0, size, size) }.asImageBitmap()
+}

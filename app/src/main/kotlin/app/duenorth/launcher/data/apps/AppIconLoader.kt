@@ -25,9 +25,13 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
 
-/** An app's icon, ready to draw: full colour, already cut to a squircle. */
+/**
+ * An app's icon, ready to draw: full colour, already cut to a squircle.
+ * [monochrome] icons are the app's own one-colour glyph (the "themed icon"
+ * Android shows on Pixel); draw them tinted with the text colour.
+ */
 @Immutable
-data class AppIcon(val image: ImageBitmap)
+data class AppIcon(val image: ImageBitmap, val monochrome: Boolean = false)
 
 /**
  * Loads app icons for the all apps list, in their normal colours, each cut to
@@ -66,6 +70,36 @@ class AppIconLoader(context: Context) {
         return withContext(Dispatchers.IO) { decodes.withPermit { loadNow(app, sizePx) } }
             .also { icon -> if (icon != null) cache.put(k, icon) else missing.put(k, true) }
     }
+
+    /**
+     * The app's one-colour glyph, for places where icons stay neutral (the
+     * arrow shortcuts). Most apps ship one for Android's themed icons. Falls
+     * back to the normal full-colour icon when an app doesn't.
+     */
+    suspend fun loadMonochrome(app: LaunchableApp, sizePx: Int): AppIcon? {
+        val k = key(app, sizePx) + "/mono"
+        cache.get(k)?.let { return it }
+        val mono = withContext(Dispatchers.IO) { decodes.withPermit { loadMonochromeNow(app, sizePx) } }
+        if (mono != null) {
+            cache.put(k, mono)
+            return mono
+        }
+        return load(app, sizePx)
+    }
+
+    fun cachedMonochrome(app: LaunchableApp, sizePx: Int): AppIcon? = cache.get(key(app, sizePx) + "/mono")
+
+    private fun loadMonochromeNow(app: LaunchableApp, sizePx: Int): AppIcon? = runCatching {
+        val info = launcherApps.resolveActivity(Intent().setComponent(app.componentName), app.user)
+            ?: return null
+        val glyph = (info.getIcon(density) as? AdaptiveIconDrawable)?.monochrome ?: return null
+        val bitmap = createBitmap(sizePx, sizePx)
+        // Same 108 → 72 unit trim as the colour icons (see squircleBitmap).
+        val bleed = sizePx / 4
+        glyph.setBounds(-bleed, -bleed, sizePx + bleed, sizePx + bleed)
+        glyph.draw(Canvas(bitmap))
+        AppIcon(bitmap.asImageBitmap(), monochrome = true)
+    }.getOrNull()
 
     private fun loadNow(app: LaunchableApp, sizePx: Int): AppIcon? = runCatching {
         val info = launcherApps.resolveActivity(Intent().setComponent(app.componentName), app.user)
