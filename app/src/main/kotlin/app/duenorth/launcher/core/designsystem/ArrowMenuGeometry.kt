@@ -72,8 +72,27 @@ object ArrowMenuGeometry {
      * The bubble your thumb is on: the nearest one whose centre is within
      * [reach] (bubble radius + a little slack). Null when you're between
      * bubbles, or back over the arrow (within [cancelZone] of [center]).
+     *
+     * [current] is the bubble already picked, and [stick] how hard it holds on
+     * (hysteresis). Without it, a thumb resting near the line between two
+     * bubbles flickers between them: the highlight, the name and the haptic
+     * tick all jitter. With it, the pick only moves when the other bubble is
+     * clearly nearer, and it stays put while you cross the small gap between
+     * bubbles.
+     *
+     *          stick                     stick
+     *   ( A )<──────>|  between  |<──────>( B )
+     *    stays A until B is nearer by more than [stick]
      */
-    fun pick(finger: Offset, center: Offset, centers: List<Offset>, reach: Float, cancelZone: Float): Int? {
+    fun pick(
+        finger: Offset,
+        center: Offset,
+        centers: List<Offset>,
+        reach: Float,
+        cancelZone: Float,
+        current: Int? = null,
+        stick: Float = 0f,
+    ): Int? {
         if (distance(finger, center) < cancelZone) return null
         var best: Int? = null
         var bestDistance = Float.MAX_VALUE
@@ -84,7 +103,12 @@ object ArrowMenuGeometry {
                 bestDistance = d
             }
         }
-        return best
+        val held = current?.let { centers.getOrNull(it) } ?: return best
+        val heldDistance = distance(finger, held)
+        // Too far from the picked bubble (even with the slack): let it go.
+        if (heldDistance > reach + stick) return best
+        // Still near it: keep it, unless another one is clearly nearer.
+        return if (best != null && best != current && bestDistance + stick < heldDistance) best else current
     }
 
     fun distance(a: Offset, b: Offset): Float = hypot(a.x - b.x, a.y - b.y)

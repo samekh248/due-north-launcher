@@ -196,43 +196,52 @@ fun DueNorthShell(
         // The frosted well covers the whole screen, edge to edge.
         GlassWell(hazeState, Modifier.matchParentSize())
         CompositionLocalProvider(LocalLayoutDirection provides direction, LocalReveal provides reveal) {
-            Box(Modifier.fillMaxSize().then(flipLayer).then(menuFrost)) {
-                Marquee(chrome.marquee)
-                chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
+            // All of home in ONE layer, so the acrylic blurs it once. (It used to be two
+            // layers, each blurred on its own: twice the GPU work every frame while open.)
+            Box(Modifier.fillMaxSize().then(menuFrost)) {
+                Box(Modifier.fillMaxSize().then(flipLayer)) {
+                    Marquee(chrome.marquee)
+                    chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
+                }
+                // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
+                    // Everything that mirrors fades and slides together during a hand switch.
+                    Box(Modifier.fillMaxSize().then(flipLayer)) {
+                        ShellTitle(chrome)
+                        SectionWord(chrome.section)
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = DueNorthLayout.ContentTop)
+                                // Bottom padding = the larger of (gesture bar + arrow strip) and
+                                // (keyboard + bottom strip), so nothing ever hides behind either.
+                                .windowInsetsPadding(
+                                    WindowInsets.navigationBars
+                                        .add(WindowInsets(bottom = arrowZone))
+                                        .union(WindowInsets.ime.add(WindowInsets(bottom = stripZone))),
+                                )
+                                .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
+                        ) {
+                            CompositionLocalProvider(LocalBottomStrip provides bottomStrip) {
+                                ScaledText(content)
+                            }
+                        }
+                        if (hand.oneHanded) {
+                            bottomStrip.content?.let { stripContent ->
+                                BottomStripSlot(hand) { ScaledText(stripContent) }
+                            }
+                        }
+                    }
+                    // The empty space beside the arrow (only when nothing else uses the strip).
+                    if (hand.oneHanded && onSwitchHand != null && bottomStrip.content == null) {
+                        SwitchHandLane(hand, onSwitchHand)
+                    }
+                }
             }
-            // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
-                // Everything that mirrors fades and slides together during a hand switch.
-                Box(Modifier.fillMaxSize().then(flipLayer).then(menuFrost)) {
-                    ShellTitle(chrome)
-                    SectionWord(chrome.section)
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(top = DueNorthLayout.ContentTop)
-                            // Bottom padding = the larger of (gesture bar + arrow strip) and
-                            // (keyboard + bottom strip), so nothing ever hides behind either.
-                            .windowInsetsPadding(
-                                WindowInsets.navigationBars
-                                    .add(WindowInsets(bottom = arrowZone))
-                                    .union(WindowInsets.ime.add(WindowInsets(bottom = stripZone))),
-                            )
-                            .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
-                    ) {
-                        CompositionLocalProvider(LocalBottomStrip provides bottomStrip) {
-                            ScaledText(content)
-                        }
-                    }
-                    if (hand.oneHanded) {
-                        bottomStrip.content?.let { stripContent ->
-                            BottomStripSlot(hand) { ScaledText(stripContent) }
-                        }
-                    }
-                }
-                // The empty space beside the arrow (only when nothing else uses the strip).
-                if (hand.oneHanded && onSwitchHand != null && bottomStrip.content == null) {
-                    SwitchHandLane(hand, onSwitchHand)
-                }
+            // The quick access menu and the arrow sit outside that layer: they stay sharp, and
+            // dragging from the arrow doesn't drive the reveal light on the rows underneath
+            // (which made the blurred layer redraw on every finger move).
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                 // The acrylic, bubbles and name: over home, under the arrow (which stays sharp as the hub).
                 ArrowMenuOverlay(menuState, arrowMenu, hand)
                 CircledArrowButton(

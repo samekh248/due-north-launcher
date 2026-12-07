@@ -39,6 +39,12 @@ object ArrowMenuTokens {
     val Reach = 20.dp
     /** Back over the arrow (within this distance of its centre) means "never mind". */
     val CancelZone = 36.dp
+    /**
+     * Hysteresis: the picked bubble holds on until another is this much
+     * nearer, or your thumb is this far past its reach. Stops the pick
+     * flickering when your thumb rests between two bubbles.
+     */
+    val PickStick = 14.dp
     /** The hold ring drawn around the arrow while you press. */
     val RingDiameter = 68.dp
     val RingStroke = 2.dp
@@ -88,6 +94,11 @@ object ArrowMenuTokens {
     /** A springy grow with a small overshoot (about 8%), like the mockup's 240 + 120 ms settle. */
     const val BLOOM_DAMPING = 0.62f
     const val BLOOM_STIFFNESS = 520f
+    /** The picked bubble lifting: quick, settles with no visible wobble. */
+    const val LIFT_DAMPING = 0.85f
+    const val LIFT_STIFFNESS = 700f
+    /** The name under the arc swapping as your thumb moves to another bubble. */
+    const val LABEL_SWAP_MS = 90
     /** The acrylic fades up over home. */
     const val FROST_IN_MS = 280
     /** Letting go somewhere empty: bubbles shrink back into the arrow, frost clears. */
