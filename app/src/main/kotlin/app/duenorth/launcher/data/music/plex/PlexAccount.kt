@@ -154,7 +154,7 @@ class PlexAccount(
             tokens = withContext(Dispatchers.IO) { secrets.read() }?.let { runCatching { json.decodeFromString(Secrets.serializer(), it) }.getOrNull() }
             if (tokens != null) {
                 setSongs(savedSongs.read().orEmpty())
-                _playlists.value = savedPlaylists.read().orEmpty()
+                _playlists.value = mergeDuplicates(savedPlaylists.read().orEmpty())
                 _state.value = signedIn()
                 // Fresh copy in the background; the saved one shows meanwhile.
                 if (setup.serverId != null) sync()
@@ -319,7 +319,7 @@ class PlexAccount(
             setSongs(songs)
             savedSongs.write(songs)
             // Playlists are a bonus: if reading them fails, the songs still count as synced.
-            runCatching { fetchPlaylists() }.getOrNull()?.let {
+            runCatching { fetchPlaylists() }.getOrNull()?.let(::mergeDuplicates)?.let {
                 _playlists.value = it
                 savedPlaylists.write(it)
             }
@@ -399,6 +399,24 @@ class PlexAccount(
             )
         }
     }
+
+    /**
+     * Plex keeps a separate copy of some playlists per music library (and
+     * Plexamp adds its own smart ones to each), so the same name can come back
+     * several times. Same name = one playlist, with every copy's songs in
+     * order and no repeats.
+     */
+    private fun mergeDuplicates(playlists: List<PlexPlaylist>): List<PlexPlaylist> =
+        playlists.groupBy { it.name.trim().lowercase() }.values.map { copies ->
+            if (copies.size == 1) {
+                copies.first()
+            } else {
+                copies.first().copy(
+                    songIds = copies.flatMap { it.songIds }.distinct(),
+                    smart = copies.any { it.smart },
+                )
+            }
+        }
 
     /** A Plex playlist's songs that we can play: the library's copy, or the Plex one if the phone's copy took its place. */
     fun playlistSongs(playlist: PlexPlaylist, library: app.duenorth.launcher.data.music.MusicLibrary): List<Song> =
