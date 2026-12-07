@@ -42,6 +42,8 @@ import app.duenorth.launcher.data.music.PlayRecord
 import app.duenorth.launcher.data.music.Playlist
 import app.duenorth.launcher.data.music.Song
 import app.duenorth.launcher.data.music.formatLongDuration
+import app.duenorth.launcher.data.music.plex.PlexAccount
+import app.duenorth.launcher.data.music.plex.PlexPlaylist
 import app.duenorth.launcher.data.music.songCount
 
 /*
@@ -54,9 +56,12 @@ import app.duenorth.launcher.data.music.songCount
  *   YOUR PLAYLISTS                       almost home
  *   road trip            14 songs        northern lights
  *   quiet mornings        8 songs        …
+ *   FROM PLEX
+ *   chill mix            40 songs
  *
  * "most played" and "recently played" build themselves from your play
- * history (PlayHistory). Yours are kept in PlaylistStore.
+ * history (PlayHistory). Yours are kept in PlaylistStore. "from plex" are
+ * your server's playlists (made in Plexamp or Plex), read at each sync.
  */
 
 /** Ids of the two automatic playlists. Yours are UUIDs, so these never clash. */
@@ -66,7 +71,22 @@ const val AUTO_RECENTLY_PLAYED = "auto:recent"
 /** What a playlist screen shows: a name and its songs, whichever kind it is. */
 private data class ShownPlaylist(val name: String, val songs: List<Song>, val editable: Boolean, val about: String? = null)
 
-private fun resolve(id: String, library: MusicLibrary, plays: Map<String, PlayRecord>, playlists: List<Playlist>): ShownPlaylist? =
+private fun resolve(
+    id: String,
+    library: MusicLibrary,
+    plays: Map<String, PlayRecord>,
+    playlists: List<Playlist>,
+    plexPlaylists: List<PlexPlaylist>,
+    plex: PlexAccount,
+): ShownPlaylist? =
+    when {
+        id.startsWith(PlexPlaylist.ID_PREFIX) -> plexPlaylists.firstOrNull { it.id == id }?.let {
+            ShownPlaylist(it.name, plex.playlistSongs(it, library), editable = false, about = if (it.smart) "smart playlist on plex" else "from plex")
+        }
+        else -> resolveOwn(id, library, plays, playlists)
+    }
+
+private fun resolveOwn(id: String, library: MusicLibrary, plays: Map<String, PlayRecord>, playlists: List<Playlist>): ShownPlaylist? =
     when (id) {
         AUTO_MOST_PLAYED -> ShownPlaylist("most played", PlayHistory.mostPlayed(plays, library), editable = false, about = "from your play history")
         AUTO_RECENTLY_PLAYED -> ShownPlaylist("recently played", PlayHistory.recentlyPlayed(plays, library), editable = false, about = "from your play history")
@@ -85,6 +105,7 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
     val player = container.musicPlayer
     val playlists by store.playlists.collectAsStateWithLifecycle()
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
+    val plexPlaylists by container.plex.playlists.collectAsStateWithLifecycle()
     val entrance = rememberEntrance()
     val menus = rememberMusicMenus()
     var naming by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +170,36 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                 }
             }
         }
+
+        if (plexPlaylists.isNotEmpty()) {
+            item(key = "plex-label") { SectionLabel("from plex", Modifier.entrance(entrance, 4 + playlists.size)) }
+        }
+        itemsIndexed(plexPlaylists, key = { _, it -> it.id }) { index, playlist ->
+            val songs = remember(playlist, library) { container.plex.playlistSongs(playlist, library) }
+            Box(Modifier.animateItem()) {
+                ListRow(
+                    name = playlist.name.lowercase(),
+                    icon = MusicIcons.Server,
+                    status = listOfNotNull(playlistStatus(songs), "smart".takeIf { playlist.smart }).joinToString(" · "),
+                    onClick = { onOpenPlaylist(playlist.id, playlist.name) },
+                    onLongClick = { menus.openFor = playlist.id },
+                    onLongClickLabel = "more options",
+                    modifier = Modifier.entrance(entrance, 5 + playlists.size + index),
+                )
+                if (menus.openFor == playlist.id) {
+                    ContextMenu(
+                        title = playlist.name.lowercase(),
+                        items = listOfNotNull(
+                            ContextMenuItem("play", enabled = songs.isNotEmpty()) { player.play(songs) },
+                            ContextMenuItem("shuffle", enabled = songs.isNotEmpty()) { player.play(songs, shuffle = true) },
+                            ContextMenuItem("add to queue", enabled = songs.isNotEmpty()) { player.addToQueue(songs) },
+                            downloadItem(songs),
+                        ),
+                        onDismiss = menus::close,
+                    )
+                }
+            }
+        }
     }
 
     if (naming) {
@@ -175,8 +226,11 @@ fun PlaylistScreen(
     val player by container.musicPlayer.state.collectAsStateWithLifecycle()
     val playlists by container.playlists.playlists.collectAsStateWithLifecycle()
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
+    val plexPlaylists by container.plex.playlists.collectAsStateWithLifecycle()
     val library = (libraryState as? LibraryState.Ready)?.library ?: MusicLibrary.Empty
-    val resolved = remember(playlistId, library, plays, playlists) { resolve(playlistId, library, plays, playlists) }
+    val resolved = remember(playlistId, library, plays, playlists, plexPlaylists) {
+        resolve(playlistId, library, plays, playlists, plexPlaylists, container.plex)
+    }
     // Keep showing the last good version while the screen animates away after "delete".
     var lastShown by remember { mutableStateOf<ShownPlaylist?>(null) }
     if (resolved != null) lastShown = resolved

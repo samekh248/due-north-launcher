@@ -13,6 +13,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionError
 import app.duenorth.launcher.AppContainer
+import app.duenorth.launcher.data.music.plex.PlexPlaylist
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -101,6 +102,8 @@ internal class LibraryCallback(
                     add(folder(PLAYLIST + AUTO_RECENT, "recently played", MediaMetadata.MEDIA_TYPE_PLAYLIST))
                 }
                 container.playlists.playlists.value.forEach { add(folder(PLAYLIST + it.id, it.name, MediaMetadata.MEDIA_TYPE_PLAYLIST, subtitle = songCount(it.songIds.size))) }
+                // Your Plex server's playlists (made in Plexamp or Plex).
+                container.plex.playlists.value.forEach { add(folder(PLAYLIST + it.id, it.name, MediaMetadata.MEDIA_TYPE_PLAYLIST, subtitle = "plex · ${songCount(it.songIds.size)}")) }
             }
             else -> songsIn(parentId, library).map { playable(parentId, it) }
         }
@@ -185,7 +188,7 @@ internal class LibraryCallback(
     private suspend fun accepted(controller: MediaSession.ControllerInfo, items: List<MediaItem>): MutableList<MediaItem> {
         if (controller.packageName == ownPackage) return playableItems(items)
         val library = library()
-        return playableItems(items.mapNotNull { item -> library.song(item.mediaId.substringAfter(SEP))?.let(::toMediaItem) })
+        return playableItems(items.mapNotNull { item -> item.mediaId.substringAfter(SEP).let { id -> library.song(id) ?: container.plex.song(id) }?.let(::toMediaItem) })
     }
 
     private fun playableItems(items: List<MediaItem>): MutableList<MediaItem> =
@@ -207,6 +210,8 @@ internal class LibraryCallback(
             parent.startsWith(ARTIST) -> library.artist(parent.removePrefix(ARTIST))?.songs.orEmpty()
             parent == PLAYLIST + AUTO_MOST -> PlayHistory.mostPlayed(plays, library)
             parent == PLAYLIST + AUTO_RECENT -> PlayHistory.recentlyPlayed(plays, library)
+            parent.startsWith(PLAYLIST + PlexPlaylist.ID_PREFIX) ->
+                container.plex.playlist(parent.removePrefix(PLAYLIST))?.let { container.plex.playlistSongs(it, library) }.orEmpty()
             parent.startsWith(PLAYLIST) -> container.playlists.playlist(parent.removePrefix(PLAYLIST))?.songs(library).orEmpty()
             else -> emptyList()
         }
