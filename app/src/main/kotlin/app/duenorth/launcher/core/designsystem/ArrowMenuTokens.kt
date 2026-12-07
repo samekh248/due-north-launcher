@@ -27,6 +27,8 @@ object ArrowMenuTokens {
      * middle two thirds of its square, so this draws it at about 22dp.
      */
     val Icon = 34.dp
+    /** One of our own line icons (settings) in a bubble: the same size they are on home. */
+    val LineIcon = 28.dp
     /** At least this much clear space between neighbouring bubbles. */
     val Gap = 8.dp
     /** Distance from the arrow's centre to each bubble's centre, at least (two-handed). */

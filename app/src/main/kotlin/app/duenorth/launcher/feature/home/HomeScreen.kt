@@ -293,17 +293,21 @@ fun HomeScreen(
                 if (menuFor == menuKey) AppContextMenu(app, onDismiss = { menuFor = null })
             }
         }
-        // Settings is always the last row (it isn't a pin: it opens our own screen).
-        item(key = "settings") {
-            ListRow(
-                name = "settings",
-                icon = DueNorthIcons.Settings,
-                onClick = { if (messagesOpen) messagesOpen = false else onOpenSettings() },
-                modifier = Modifier
-                    .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
-                    .entrance(entrance, rows.size + pinned.size)
-                    .graphicsLayer { alpha = othersAlpha },
-            )
+        // Settings lives in quick access (hold the arrow) and in all apps. Only when
+        // quick access is switched off does it come back as home's last row, so
+        // there's always a way back to settings from home.
+        if (!settings.arrowShortcutsOn) {
+            item(key = "settings") {
+                ListRow(
+                    name = "settings",
+                    icon = DueNorthIcons.Settings,
+                    onClick = { if (messagesOpen) messagesOpen = false else onOpenSettings() },
+                    modifier = Modifier
+                        .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)
+                        .entrance(entrance, rows.size + pinned.size)
+                        .graphicsLayer { alpha = othersAlpha },
+                )
+            }
         }
     }
 }

@@ -96,7 +96,10 @@ class AppsRepository(context: Context, appScope: CoroutineScope) {
                     user = user,
                 )
             }
-        }.filterNot { it.componentName.packageName == ownPackage } // don't list ourselves
+        }.filterNot {
+            // Don't list ourselves (the home screen), except "DN Launcher Settings".
+            it.componentName.packageName == ownPackage && it.componentName.className != SettingsShortcut.CLASS_NAME
+        }
 
     /**
      * Opens [app]. [sourceBounds] (on-screen rect of the tapped row) lets the

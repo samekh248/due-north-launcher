@@ -67,7 +67,7 @@ import app.duenorth.launcher.navigation.shellChromeFor
  *      └─ NavDisplay (swaps the content: home / all apps / settings …)
  */
 @Composable
-fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests: Int) {
+fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests: Int, settingsRequests: Int) {
     // The back stack is a list we own. It survives rotation and process death.
     val backStack = rememberNavBackStack(HomeRoute)
     val navigator = remember(backStack) { Navigator(backStack) }
@@ -77,6 +77,9 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
 
     // The media notification was tapped → now playing.
     LaunchedEffect(nowPlayingRequests) { if (nowPlayingRequests > 0) navigator.showNowPlayingFromOutside() }
+
+    // "DN Launcher Settings" tapped in an apps list → settings.
+    LaunchedEffect(settingsRequests) { if (settingsRequests > 0) navigator.openSettings() }
 
     // Which music hub pivot is showing. Lives here (not in the hub) because
     // the shell's ghost word and title parallax follow it too.
@@ -120,7 +123,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     }
 
     // Press and hold the arrow on home: your shortcuts bloom out around it.
-    val arrowMenu = rememberArrowShortcuts(settings, enabled = current == HomeRoute)
+    val arrowMenu = rememberArrowShortcuts(settings, enabled = current == HomeRoute, onOpenSettings = navigator::openSettings)
 
     DueNorthShell(
         chrome = chrome,

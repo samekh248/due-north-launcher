@@ -3,10 +3,10 @@ package app.duenorth.launcher.feature.settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.duenorth.launcher.BuildConfig
 import app.duenorth.launcher.core.designsystem.AccentColor
-import app.duenorth.launcher.core.designsystem.ArrowMenuTokens
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.apps.QuickAccessList
+import app.duenorth.launcher.data.apps.QuickAccessRepository
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.GlassStrength
 import app.duenorth.launcher.data.settings.LauncherSettings
@@ -476,7 +476,15 @@ private fun homeRowItems(
             add(SettingItem.Toggle(key, row.label, row.description, on, HOME_ROW_SEARCH) { update { it.toggleHomeRow(row) } })
         }
     }
-    add(SettingItem.Locked("row/settings", "settings", "always the last row, so you can get back here", HOME_ROW_SEARCH))
+    // Settings left home for quick access; it only comes back when quick access is off.
+    add(
+        SettingItem.Locked(
+            "row/settings",
+            "settings",
+            if (s.arrowShortcutsOn) "in quick access and all apps" else "the last row while quick access is off",
+            HOME_ROW_SEARCH,
+        ),
+    )
     add(
         SettingItem.Toggle("status_lines", "status lines", "one line of live data under each row", s.showStatusLines) {
             update { it.copy(showStatusLines = !it.showStatusLines) }
@@ -575,13 +583,14 @@ private fun arrowShortcutItems(
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ): List<SettingItem> = buildList {
     val words = "quick access arrow shortcuts hold press long radial menu launch"
-    val max = ArrowMenuTokens.MAX_SHORTCUTS
+    // The arc's last bubble is always settings, so apps get one fewer.
+    val max = QuickAccessRepository.MAX
     val chosen = shortcuts.chosen
     add(SettingItem.Label("arrow_label", if (chosen.isEmpty()) "quick access" else "quick access · ${chosen.size} of $max"))
     add(
         SettingItem.Toggle(
             "arrow_on", "hold the arrow",
-            "press and hold the arrow on home, slide onto an app, let go to open it. rest on one for its options",
+            "press and hold the arrow on home, slide onto an app, let go to open it. settings is always the last one. off puts settings back on home",
             s.arrowShortcutsOn, words,
         ) { update { it.copy(arrowShortcutsOn = !it.arrowShortcutsOn) } },
     )
