@@ -9,6 +9,7 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import app.duenorth.launcher.AppContainer
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
@@ -64,7 +65,7 @@ internal class LibraryCallback(
         val library = library()
         val song = library.song(mediaId.substringAfter(SEP))
         if (song != null) LibraryResult.ofItem(playable(mediaId.substringBefore(SEP), song).grantedTo(browser), null)
-        else LibraryResult.ofError<MediaItem>(LibraryResult.RESULT_ERROR_BAD_VALUE)
+        else LibraryResult.ofError<MediaItem>(SessionError.ERROR_BAD_VALUE)
     }
 
     override fun onGetChildren(
