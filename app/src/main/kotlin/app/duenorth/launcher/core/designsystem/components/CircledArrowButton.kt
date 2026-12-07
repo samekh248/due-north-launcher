@@ -163,6 +163,13 @@ private fun Modifier.tapOrHoldToPick(
             val holdMillis = viewConfiguration.longPressTimeoutMillis
             awaitEachGesture {
                 val down = awaitFirstDown()
+                // The menu is up and waiting for taps: a tap on the arrow just closes it.
+                if (state.isResting) {
+                    down.consume()
+                    waitForUpOrCancellation()?.consume()
+                    state.dismiss()
+                    return@awaitEachGesture
+                }
                 val press = PressInteraction.Press(down.position)
                 interactions.tryEmit(press)
                 state.press(holdMillis)
