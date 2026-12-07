@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -79,7 +80,6 @@ import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.PlayHistory
 import app.duenorth.launcher.data.music.library.formatLongDuration
 import app.duenorth.launcher.data.music.library.songCount
-import app.duenorth.launcher.data.music.playback.PlayerState
 import kotlinx.coroutines.launch
 
 /** The hub's sections, in swipe order. Their labels are the pivot words and the ghost word. */
@@ -132,7 +132,7 @@ fun MusicHubScreen(
                 )
             } else {
                 Column(modifier.fillMaxSize()) {
-                    Hub(state.library, player, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
+                    Hub(state.library, player.current?.id, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
                     MiniPlayer(
                         state = player,
                         onOpen = onOpenNowPlaying,
@@ -147,7 +147,8 @@ fun MusicHubScreen(
 @Composable
 private fun Hub(
     library: MusicLibrary,
-    player: PlayerState,
+    /** Only the playing song's id, so the hub skips redrawing on play/pause and position changes. */
+    currentSongId: String?,
     pivot: Int,
     onPivotChange: (Int) -> Unit,
     onOpenAlbum: (Album) -> Unit,
@@ -190,7 +191,7 @@ private fun Hub(
                     MusicPivot.Recent -> RecentPage(library, menus, onOpenAlbum, onOpenArtist)
                     MusicPivot.Artists -> ArtistsPage(library, artistList, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
                     MusicPivot.Albums -> AlbumsPage(library.albums, menus, onOpenAlbum, onOpenArtist)
-                    MusicPivot.Songs -> SongsPage(library, player, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
+                    MusicPivot.Songs -> SongsPage(library, currentSongId, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
                         musicPlayer.play(library.songs, index)
                     }
                     MusicPivot.Playlists -> PlaylistsPage(library, onOpenPlaylist, onOpenDownloads)
@@ -270,7 +271,7 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
     val container = appContainer()
     val musicPlayer = container.musicPlayer
     val entrance = rememberEntrance()
-    val newest = remember(library) { library.songs.sortedByDescending { it.addedAtSec }.take(NEWEST_SONGS) }
+    val newest = library.newestSongs
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
     val playedLately = remember(library, plays) { PlayHistory.albumsPlayedLately(plays, library) }
     LazyColumn(contentPadding = listPadding()) {
@@ -315,23 +316,23 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
 private fun ArtistsPage(library: MusicLibrary, state: LazyListState, onOpenArtist: (String) -> Unit, onJump: () -> Unit) {
     val entrance = rememberEntrance()
     LazyColumn(state = state, contentPadding = listPadding()) {
-        var row = 0
+        // One header item per letter, then that letter's artists. items() only
+        // builds the rows on screen, however many artists there are.
+        var headerRow = 0
         library.artistSections.forEach { section ->
-            val headerRow = row++
+            val firstRow = headerRow + 1
             item(key = "h-${section.letter}", contentType = "letter") {
-                LetterTile(section.letter, onJump, Modifier.entrance(entrance, headerRow))
+                LetterTile(section.letter, onJump, Modifier.entrance(entrance, firstRow - 1))
             }
-            section.items.forEach { artist ->
-                val index = row++
-                item(key = "a-${artist.name}", contentType = "artist") {
-                    ListRow(
-                        name = artist.name.lowercase(),
-                        status = artistStatus(artist.albums.size, artist.songs.size),
-                        onClick = { onOpenArtist(artist.name) },
-                        modifier = Modifier.entrance(entrance, index),
-                    )
-                }
+            itemsIndexed(section.items, key = { _, artist -> "a-${artist.name}" }, contentType = { _, _ -> "artist" }) { i, artist ->
+                ListRow(
+                    name = artist.name.lowercase(),
+                    status = artistStatus(artist.albums.size, artist.songs.size),
+                    onClick = { onOpenArtist(artist.name) },
+                    modifier = Modifier.entrance(entrance, firstRow + i),
+                )
             }
+            headerRow = firstRow + section.items.size
         }
     }
 }
@@ -388,7 +389,7 @@ private fun AlbumsPage(albums: List<Album>, menus: MusicMenus, onOpenAlbum: (Alb
 @Composable
 private fun SongsPage(
     library: MusicLibrary,
-    player: PlayerState,
+    currentSongId: String?,
     state: LazyListState,
     menus: MusicMenus,
     onOpenAlbum: (Album) -> Unit,
@@ -397,30 +398,30 @@ private fun SongsPage(
     onPlay: (Int) -> Unit,
 ) {
     val entrance = rememberEntrance()
-    // Song index in library.songs, for "play from here".
-    val indexOf = remember(library) { library.songs.withIndex().associate { (i, s) -> s.id to i } }
     LazyColumn(state = state, contentPadding = listPadding()) {
-        var row = 0
+        // Same shape as the artists page: a letter, then its songs. With a big
+        // library that's tens of thousands of rows, so they're described with
+        // items() (built only when they scroll into view), never one by one.
+        var headerRow = 0
         library.songSections.forEach { section ->
-            val headerRow = row++
+            val firstRow = headerRow + 1
             item(key = "h-${section.letter}", contentType = "letter") {
-                LetterTile(section.letter, onJump, Modifier.entrance(entrance, headerRow))
+                LetterTile(section.letter, onJump, Modifier.entrance(entrance, firstRow - 1))
             }
-            section.items.forEach { song ->
-                val index = row++
-                item(key = "s-${song.id}", contentType = "song") {
-                    Box {
-                        SongRow(
-                            song = song,
-                            isCurrent = player.current?.id == song.id,
-                            onClick = { onPlay(indexOf.getValue(song.id)) },
-                            onLongClick = { menus.openFor = "s-${song.id}" },
-                            modifier = Modifier.entrance(entrance, index),
-                        )
-                        if (menus.openFor == "s-${song.id}") SongMenu(song, menus, onOpenAlbum, onOpenArtist)
-                    }
+            itemsIndexed(section.items, key = { _, song -> "s-${song.id}" }, contentType = { _, _ -> "song" }) { i, song ->
+                Box {
+                    SongRow(
+                        song = song,
+                        isCurrent = currentSongId == song.id,
+                        // Its place in library.songs, for "play from here".
+                        onClick = { onPlay(library.indexOf(song.id).coerceAtLeast(0)) },
+                        onLongClick = { menus.openFor = "s-${song.id}" },
+                        modifier = Modifier.entrance(entrance, firstRow + i),
+                    )
+                    if (menus.openFor == "s-${song.id}") SongMenu(song, menus, onOpenAlbum, onOpenArtist)
                 }
             }
+            headerRow = firstRow + section.items.size
         }
     }
 }
@@ -531,4 +532,3 @@ fun listPadding() = PaddingValues(
 fun artistStatus(albums: Int, songs: Int): String =
     "${if (albums == 1) "1 album" else "$albums albums"} · ${songCount(songs)}"
 
-private const val NEWEST_SONGS = 20

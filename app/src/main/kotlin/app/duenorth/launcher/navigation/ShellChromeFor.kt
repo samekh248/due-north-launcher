@@ -74,4 +74,7 @@ fun shellChromeFor(
 
 /** Your scrolling text as home shows it: on one line, lowercase like everything else. Blank = none. */
 fun homeMarquee(text: String): String? =
-    text.replace(Regex("\\s+"), " ").trim().lowercase().takeIf { it.isNotEmpty() }
+    text.replace(Whitespace, " ").trim().lowercase().takeIf { it.isNotEmpty() }
+
+/** Compiled once: this runs on every recomposition of the app's root. */
+private val Whitespace = Regex("\\s+")

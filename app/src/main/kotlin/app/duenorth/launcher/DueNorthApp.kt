@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,29 +86,36 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     // Which music hub pivot is showing. Lives here (not in the hub) because
     // the shell's ghost word and title parallax follow it too.
     var musicPivot by rememberSaveable { mutableIntStateOf(0) }
-    val player by appContainer().musicPlayer.state.collectAsStateWithLifecycle()
+    val container = appContainer()
+    // The root only needs the artist's name (for now playing's ghost word).
+    // derivedStateOf: we hold the player's State without reading it here, and
+    // only the artist is read from it. So play/pause, seeks and queue changes
+    // don't recompose the whole app from the top; a new artist does.
+    val playerState = container.musicPlayer.state.collectAsStateWithLifecycle()
+    val artist by remember { derivedStateOf { playerState.value.current?.artist } }
 
     val chrome = shellChromeFor(
         route = backStack.last(),
         dayWord = rememberDayWord(),
         showGhostWord = settings.showGhostWord,
         marqueeText = settings.marqueeText,
-        music = MusicChrome(pivot = musicPivot, artist = player.current?.artist),
+        music = MusicChrome(pivot = musicPivot, artist = artist),
     )
 
     // Your own photo behind the glass, if you picked one (settings › look).
-    val photo = rememberBackgroundImage(appContainer().backgroundImage, settings.backgroundImage)
+    val photo = rememberBackgroundImage(container.backgroundImage, settings.backgroundImage)
 
     // settings › look › album art behind the glass: while music plays, its cover
     // takes the photo's place (it's blurred by the glass, so a modest size is plenty).
-    val playing by appContainer().nowPlaying.nowPlaying.collectAsStateWithLifecycle()
-    val albumArt = rememberNowPlayingArt(
-        playing.takeIf { settings.albumArtBackground && it?.isPlaying == true },
-        ALBUM_ART_BACKGROUND_PX,
-    )
+    // The same trick: only "what's playing right now, if the setting is on".
+    val nowPlayingState = container.nowPlaying.nowPlaying.collectAsStateWithLifecycle()
+    val playingSong by remember(settings.albumArtBackground) {
+        derivedStateOf { nowPlayingState.value?.takeIf { settings.albumArtBackground && it.isPlaying } }
+    }
+    val albumArt = rememberNowPlayingArt(playingSong, ALBUM_ART_BACKGROUND_PX)
     val backgroundImage = albumArt ?: photo
 
-    val settingsRepository = appContainer().settingsRepository
+    val settingsRepository = container.settingsRepository
 
     // Swipes pan the panorama (SwipeToNavigate.kt): swipe left on home for all
     // apps, swipe right on all apps or settings for home. When a swipe moves
