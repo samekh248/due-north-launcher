@@ -207,7 +207,7 @@ private fun FullPlayer(
                 modifier = Modifier.clickable(onClickLabel = "open artist", role = Role.Button) { onOpenArtist(song.artist) },
             )
             Text(
-                text = "${if (state.playWhenReady) "playing" else "paused"} · ${state.queuePosition} of ${state.queueSize}",
+                text = state.problem ?: "${if (state.playWhenReady) "playing" else "paused"} · ${state.queuePosition} of ${state.queueSize}",
                 style = type.status.tabular(),
                 color = colors.accentText,
             )

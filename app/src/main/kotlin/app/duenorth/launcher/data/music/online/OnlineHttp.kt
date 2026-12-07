@@ -22,10 +22,11 @@ import java.security.MessageDigest
  * What's sent: the URL (song / album / artist names) and a User-Agent naming
  * the app and its version. No account, no device id, no cookies.
  */
-internal object OnlineHttp {
+object OnlineHttp {
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 15_000
-    private const val MAX_BYTES = 8 * 1024 * 1024
+    /** Big enough for one page of a Plex library listing. */
+    private const val MAX_BYTES = 16 * 1024 * 1024
 
     /** MusicBrainz asks apps to identify themselves; nothing personal goes in here. */
     val userAgent = "DueNorthLauncher/${BuildConfig.VERSION_NAME}"
@@ -40,10 +41,17 @@ internal object OnlineHttp {
      * GETs [url] on a background thread. Throws IOException when there's no
      * connection (the caller treats that as "try again later", not "no result").
      */
-    suspend fun get(url: String, headers: Map<String, String> = emptyMap()): Response = withContext(Dispatchers.IO) {
+    suspend fun get(url: String, headers: Map<String, String> = emptyMap(), connectTimeoutMs: Int = CONNECT_TIMEOUT_MS): Response =
+        request("GET", url, headers, connectTimeoutMs)
+
+    /** An empty-bodied POST (Plex's "make me a sign-in code" needs one). */
+    suspend fun post(url: String, headers: Map<String, String> = emptyMap()): Response = request("POST", url, headers, CONNECT_TIMEOUT_MS)
+
+    private suspend fun request(method: String, url: String, headers: Map<String, String>, connectTimeoutMs: Int): Response = withContext(Dispatchers.IO) {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.requestMethod = method
+            connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = READ_TIMEOUT_MS
             connection.instanceFollowRedirects = true // Cover Art Archive redirects to the Internet Archive
             connection.setRequestProperty("User-Agent", userAgent)

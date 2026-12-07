@@ -9,9 +9,12 @@ import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
 import app.duenorth.launcher.data.music.online.OnlineArtwork
+import app.duenorth.launcher.data.music.plex.PlexAccount
+import app.duenorth.launcher.data.music.plex.PlexArtwork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -34,6 +37,8 @@ import java.io.File
 class ArtworkLoader(
     private val context: Context,
     private val online: OnlineArtwork,
+    /** Covers from your Plex server (keys "plexart:…"). */
+    private val plexArt: PlexArtwork,
     /** settings › music › find missing album art. */
     private val onlineEnabled: () -> Boolean,
 ) {
@@ -66,6 +71,11 @@ class ArtworkLoader(
         }
         if (local != null) return local.also { cache.put(k, it) }
 
+        // A Plex cover: fetch it from the server (and keep it for offline).
+        if (key.startsWith(PlexAccount.ART_PREFIX)) {
+            plexArt.fetch(key)?.let { file -> withContext(Dispatchers.IO) { decodeFile(file, sizePx) } }?.let { return it.also { cache.put(k, it) } }
+        }
+
         // Nothing on the phone. Look it up online (outside the decode permit:
         // a slow network must never hold up covers that are on the phone).
         val names = albumNames[key]
@@ -89,10 +99,19 @@ class ArtworkLoader(
     /** Blocking version for the player service's background thread. */
     fun loadBlocking(key: String, sizePx: Int): Bitmap? =
         cache.get(cacheKey(key, sizePx))
-            ?: (loadNow(key, sizePx) ?: loadSavedOnline(key, sizePx))?.also { cache.put(cacheKey(key, sizePx), it) }
+            ?: (loadNow(key, sizePx) ?: loadSavedOnline(key, sizePx) ?: loadPlexBlocking(key, sizePx))
+                ?.also { cache.put(cacheKey(key, sizePx), it) }
+
+    /** The service's thread may wait for a Plex cover (the lock screen shows it once it arrives). */
+    private fun loadPlexBlocking(key: String, sizePx: Int): Bitmap? {
+        if (!key.startsWith(PlexAccount.ART_PREFIX)) return null
+        val file = runBlocking { plexArt.fetch(key) } ?: return null
+        return decodeFile(file, sizePx)
+    }
 
     /** A cover fetched online earlier, from disk. Never touches the network. */
     private fun loadSavedOnline(key: String, sizePx: Int): Bitmap? {
+        if (key.startsWith(PlexAccount.ART_PREFIX)) plexArt.cached(key)?.let { return decodeFile(it, sizePx) }
         val names = albumNames[key] ?: return null
         val file = online.cached(names.artist, names.album) ?: return null
         return decodeFile(file, sizePx)

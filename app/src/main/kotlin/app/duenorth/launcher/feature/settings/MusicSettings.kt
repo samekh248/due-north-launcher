@@ -14,7 +14,10 @@ import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.data.music.LibraryState
 import app.duenorth.launcher.data.music.formatLongDuration
 import app.duenorth.launcher.data.music.songCount
+import app.duenorth.launcher.data.music.plex.PlexServer
+import app.duenorth.launcher.data.music.plex.PlexState
 import app.duenorth.launcher.data.settings.LauncherSettings
+import android.text.format.DateUtils
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 
@@ -32,6 +35,15 @@ data class MusicOptions(
     val savedOnline: String? = null,
     val onClearHistory: () -> Unit = {},
     val onClearSavedOnline: () -> Unit = {},
+    val plex: PlexState = PlexState.SignedOut,
+    /** "1.2 gb" of Plex songs saved for offline, or null when there's none. */
+    val downloads: String? = null,
+    val onPlexSignIn: () -> Unit = {},
+    val onPlexCancel: () -> Unit = {},
+    val onPlexSync: () -> Unit = {},
+    val onPlexServer: (PlexServer) -> Unit = {},
+    val onPlexSignOut: () -> Unit = {},
+    val onRemoveDownloads: () -> Unit = {},
 )
 
 @Composable
@@ -46,6 +58,9 @@ fun rememberMusicOptions(): MusicOptions {
     val savedBytes by produceState(0L, cleared) {
         value = container.onlineArtwork.sizeBytes() + container.lyrics.sizeBytes()
     }
+    val plex by container.plex.state.collectAsStateWithLifecycle()
+    val downloaded by container.plexDownloads.downloaded.collectAsStateWithLifecycle()
+    val downloadBytes by produceState(0L, downloaded.size) { value = container.plexDownloads.sizeBytes() }
 
     val library = (libraryState as? LibraryState.Ready)?.library?.takeIf { !it.isEmpty }?.let { lib ->
         val count = NumberFormat.getIntegerInstance().format(lib.songs.size)
@@ -65,6 +80,76 @@ fun rememberMusicOptions(): MusicOptions {
                 cleared++
             }
         },
+        plex = plex,
+        downloads = downloadBytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it).lowercase() },
+        onPlexSignIn = { container.plex.signIn(context) },
+        onPlexCancel = container.plex::cancelSignIn,
+        onPlexSync = container.plex::sync,
+        onPlexServer = container.plex::chooseServer,
+        onPlexSignOut = {
+            container.plex.signOut()
+            scope.launch {
+                container.plexDownloads.removeAll()
+                container.plexArtwork.clear()
+            }
+        },
+        onRemoveDownloads = { scope.launch { container.plexDownloads.removeAll() } },
+    )
+}
+
+/**
+ * settings › music › plex:
+ *
+ *   signed out   sign in to plex          stream and download from your server
+ *   signing in   finish signing in        approve in the browser tab · tap to cancel
+ *   signed in    plex · basement nas      4,210 songs · synced 5 min ago · tap to sync
+ *                plex server              basement nas  dads server      (2+ servers)
+ *                remove downloads         1.2 gb saved for offline
+ *                sign out of plex
+ */
+private fun plexItems(music: MusicOptions): List<SettingItem> = when (val p = music.plex) {
+    PlexState.SignedOut -> listOf(
+        SettingItem.Action(
+            "plex", "sign in to plex",
+            "stream and download from your plex server. you sign in on plex.tv in a browser tab",
+            music.onPlexSignIn, extraSearch = "server stream login account",
+        ),
+    )
+    PlexState.SigningIn -> listOf(
+        SettingItem.Action("plex", "finish signing in to plex", "approve due north in the browser tab · tap to cancel", music.onPlexCancel),
+    )
+    is PlexState.SignedIn -> listOfNotNull(
+        SettingItem.Action(
+            "plex",
+            "plex · ${p.server?.name?.lowercase() ?: "no server yet"}",
+            when {
+                p.syncing -> "reading your server…"
+                p.problem != null -> "${p.problem} · tap to try again"
+                p.server == null -> "no plex server found on your account"
+                else -> listOfNotNull(
+                    if (p.songCount == 1) "1 song" else "${NumberFormat.getIntegerInstance().format(p.songCount)} songs",
+                    p.syncedAtSec.takeIf { it > 0 }?.let {
+                        "synced " + DateUtils.getRelativeTimeSpanString(it * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
+                    },
+                    "tap to sync",
+                ).joinToString(" · ")
+            },
+            music.onPlexSync,
+            extraSearch = "server sync refresh",
+        ),
+        p.servers.takeIf { it.size > 1 }?.let { servers ->
+            SettingItem.Choice(
+                key = "plex_server",
+                title = "plex server",
+                options = servers.map { server ->
+                    SettingItem.Choice.Option(server.name.lowercase(), server.id == p.server?.id) { music.onPlexServer(server) }
+                },
+            )
+        },
+        music.downloads?.let {
+            SettingItem.Action("plex_downloads", "remove downloads", "$it of plex songs saved for offline", music.onRemoveDownloads, extraSearch = "offline storage")
+        },
+        SettingItem.Action("plex_sign_out", "sign out of plex", "takes plex songs and downloads off the phone", music.onPlexSignOut, extraSearch = "log out"),
     )
 }
 
@@ -93,6 +178,7 @@ internal fun musicItems(s: LauncherSettings, music: MusicOptions, update: ((Laun
             music.onClearHistory,
             extraSearch = "recently played most played forget",
         ),
+    ) + plexItems(music) + listOfNotNull(
         music.savedOnline?.let {
             SettingItem.Action(
                 "clear_saved_online", "remove saved art and lyrics",

@@ -36,7 +36,18 @@ data class Song(
     val addedAtSec: Long = 0,
     /** Key for [ArtworkLoader]: which picture to show for this song. */
     val artworkKey: String,
-)
+    /**
+     * For Plex songs (id "plex:…"): the file's path on the server, which
+     * PlexAccount turns into a stream URL. Empty for songs on the phone.
+     */
+    val remotePath: String = "",
+) {
+    val isPlex: Boolean get() = id.startsWith(PLEX_ID_PREFIX)
+
+    companion object {
+        const val PLEX_ID_PREFIX = "plex:"
+    }
+}
 
 @Immutable
 data class Album(

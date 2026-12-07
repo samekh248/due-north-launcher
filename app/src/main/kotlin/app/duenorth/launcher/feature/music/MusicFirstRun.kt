@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.appContainer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.duenorth.launcher.data.music.plex.PlexState
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.ListRow
@@ -39,13 +41,15 @@ import app.duenorth.launcher.core.designsystem.rememberEntrance
  *
  *   allow music files   Android's music index. One permission prompt;
  *                       finds everything, updates by itself.
+ *   sign in to plex     Your Plex server's music, streamed or downloaded.
+ *                       Sign-in happens on plex.tv in a browser tab.
  *   use my music app    Opens your usual music app instead.
- *
- * Nothing here ever goes online.
  */
 @Composable
 fun MusicFirstRun(accessLost: Boolean, modifier: Modifier = Modifier) {
     val library = appContainer().musicLibrary
+    val plex = appContainer().plex
+    val plexState by plex.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
@@ -79,7 +83,7 @@ fun MusicFirstRun(accessLost: Boolean, modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "due north plays the songs saved on your phone. it never goes online for them, and nothing leaves the phone.",
+                text = "due north plays the songs saved on your phone, and music from your plex server if you have one.",
                 style = type.status,
                 color = colors.textSecondary,
             )
@@ -94,12 +98,20 @@ fun MusicFirstRun(accessLost: Boolean, modifier: Modifier = Modifier) {
             },
             modifier = Modifier.entrance(entrance, 1),
         )
+        val signingIn = plexState == PlexState.SigningIn
+        ListRow(
+            name = "sign in to plex",
+            icon = MusicIcons.Server,
+            status = if (signingIn) "finish in the browser tab · tap to cancel" else "stream and download from your plex server",
+            onClick = { if (signingIn) plex.cancelSignIn() else plex.signIn(context) },
+            modifier = Modifier.entrance(entrance, 2),
+        )
         ListRow(
             name = "use my music app",
             icon = MusicIcons.Remote,
             status = "opens your usual player instead",
             onClick = { openMusicApp(context) },
-            modifier = Modifier.entrance(entrance, 2),
+            modifier = Modifier.entrance(entrance, 3),
         )
     }
 }

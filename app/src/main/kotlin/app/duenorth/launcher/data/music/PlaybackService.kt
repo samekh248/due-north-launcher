@@ -8,6 +8,8 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
@@ -62,6 +64,7 @@ class PlaybackService : MediaSessionService() {
             // Pause when headphones are unplugged or Bluetooth disconnects.
             .setHandleAudioBecomingNoisy(true)
             .build()
+        player.addListener(SkipUnplayable(player))
 
         // Tapping the notification opens Due North straight on now playing.
         val openNowPlaying = PendingIntent.getActivity(
@@ -73,10 +76,28 @@ class PlaybackService : MediaSessionService() {
 
         val artwork = (application as DueNorthApplication).container.artwork
         session = MediaSession.Builder(this, player)
-            .setCallback(SessionCallback(ownPackage = packageName))
+            .setCallback(SessionCallback(ownPackage = packageName, resolve = ::playableUri))
             .setSessionActivity(openNowPlaying)
             .setBitmapLoader(ArtworkBitmapLoader(artwork, DataSourceBitmapLoader(this)))
             .build()
+    }
+
+    /**
+     * Where to read a song from:
+     *   content://…  a file on the phone (its id already is the address)
+     *   plex:…       a downloaded copy if there is one, otherwise a stream
+     *                from your Plex server
+     */
+    private fun playableUri(item: MediaItem): Uri? {
+        val id = item.mediaId
+        if (id.startsWith("content://")) return Uri.parse(id)
+        if (!id.startsWith(Song.PLEX_ID_PREFIX)) return null
+        val container = (application as DueNorthApplication).container
+        container.plexDownloads.file(id)?.let { return Uri.fromFile(it) }
+        val path = container.plex.song(id)?.remotePath
+            ?: item.requestMetadata.extras?.getString(MusicPlayer.EXTRA_REMOTE_PATH)
+            ?: return null
+        return container.plex.streamUrl(path)?.let(Uri::parse)
     }
 
     /** Called when a controller (our UI, or the system) wants to connect. */
@@ -93,14 +114,16 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * Songs arrive from controllers as ids only (Media3 strips file locations
-     * for safety when items cross from a controller to the session). Our ids
-     * ARE the content:// URIs, so turning them back into playable items is a
-     * one-liner.
+     * for safety when items cross from a controller to the session), and
+     * [resolve] turns each id back into something ExoPlayer can read.
      *
      * Only Due North itself may add songs. Other apps (the system UI, a watch)
      * can still play, pause and skip, but can't make us open arbitrary files.
      */
-    private class SessionCallback(private val ownPackage: String) : MediaSession.Callback {
+    private class SessionCallback(
+        private val ownPackage: String,
+        private val resolve: (MediaItem) -> Uri?,
+    ) : MediaSession.Callback {
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -108,8 +131,7 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<MutableList<MediaItem>> {
             if (controller.packageName != ownPackage) return Futures.immediateFuture(mutableListOf())
             val playable = mediaItems
-                .filter { it.mediaId.startsWith("content://") }
-                .map { it.buildUpon().setUri(Uri.parse(it.mediaId)).build() }
+                .mapNotNull { item -> resolve(item)?.let { item.buildUpon().setUri(it).build() } }
                 .toMutableList()
             return Futures.immediateFuture(playable)
         }
@@ -117,6 +139,28 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val ACTION_OPEN_NOW_PLAYING = "app.duenorth.launcher.action.OPEN_NOW_PLAYING"
+    }
+}
+
+/**
+ * A Plex song can't stream with no connection (or a file may have gone).
+ * Rather than stopping dead, skip ahead to the next song, which may be a
+ * download or on the phone. Gives up after trying every song once.
+ */
+private class SkipUnplayable(private val player: ExoPlayer) : Player.Listener {
+    private var failuresInARow = 0
+
+    override fun onPlayerError(error: PlaybackException) {
+        failuresInARow++
+        if (failuresInARow < player.mediaItemCount && player.hasNextMediaItem()) {
+            player.seekToNextMediaItem()
+            player.prepare()
+            player.play()
+        }
+    }
+
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) failuresInARow = 0
     }
 }
 

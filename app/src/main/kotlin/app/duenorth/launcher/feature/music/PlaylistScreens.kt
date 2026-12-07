@@ -200,7 +200,7 @@ fun PlaylistScreen(
                 Column(Modifier.padding(horizontal = DueNorthLayout.RowInset).entrance(entrance, 0)) {
                     Text(shown.name.lowercase(), style = type.albumTitle, color = colors.text, modifier = Modifier.semantics { heading() })
                     Text(
-                        listOfNotNull(playlistStatus(songs), shown.about).joinToString(" · "),
+                        listOfNotNull(playlistStatus(songs), plexStatus(songs), shown.about).joinToString(" · "),
                         style = type.status.tabular(),
                         color = colors.accentText,
                     )
@@ -217,6 +217,9 @@ fun PlaylistScreen(
                             musicPlayer.play(songs, shuffle = true)
                             onOpenNowPlaying()
                         })
+                    }
+                    downloadItem(songs)?.let { item ->
+                        ActionWord(if (item.label == "download for offline") "download" else item.label, MusicIcons.Download, onClick = item.onClick)
                     }
                     if (shown.editable) {
                         ActionWord("rename", MusicIcons.Edit, onClick = { renaming = true })

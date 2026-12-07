@@ -375,7 +375,7 @@ fun settingItems(
             ),
             SettingItem.Locked(
                 "offline", "works offline",
-                "everything works without internet. only album art and lyrics look-ups go online, sending just names, and each has a switch in music",
+                "everything works without internet. only album art and lyrics look-ups (just names, each with a switch in music) and your plex server, if you sign in, go online",
                 extraSearch = "internet network",
             ),
             SettingItem.Locked("analytics", "no analytics", "due north collects nothing, ever"),
