@@ -18,6 +18,8 @@ class HomeStatusTextTest {
     fun music() {
         val track = NowPlaying("Northern Lights", "x", null, isPlaying = false, packageName = "p")
         assertEquals("northern lights · paused", HomeStatusText.music(track, "youtube music"))
+        assertEquals("aurora · northern lights", HomeStatusText.music(track.copy(artist = "Aurora", isPlaying = true), null))
+        assertEquals("northern lights", HomeStatusText.music(track.copy(artist = null, isPlaying = true), null))
         assertEquals("youtube music", HomeStatusText.music(null, "youtube music"))
         assertNull(HomeStatusText.music(null, "music"))
     }
