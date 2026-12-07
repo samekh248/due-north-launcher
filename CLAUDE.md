@@ -8,6 +8,8 @@
 - The accent colour is only for data (status lines, "on" words). Names and icons stay neutral.
 - Everything user-visible is lowercase, except small-caps labels.
 - Respect `DueNorthTheme.motion` (reduce motion → cross-fades only; no ambient drift).
+- Text inputs use `DueNorthTextField`, never `BasicTextField` directly: it keeps typing left-to-right
+  even when right-handed mode mirrors the layout.
 - No new permissions without asking. Must work fully offline.
 - Verify library versions with a web search before bumping; versions live in `gradle/libs.versions.toml`.
 - Google Maven is not reachable from Claude's cloud sandbox: CI (GitHub Actions) is the build check.

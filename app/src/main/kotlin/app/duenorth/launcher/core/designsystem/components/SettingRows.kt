@@ -14,7 +14,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
@@ -43,7 +41,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -284,25 +281,19 @@ fun TextEntryRow(
     ) {
         Text(title, style = type.itemNameSmall, color = colors.text)
         Text(sub, style = type.status, color = colors.textSecondary)
-        BasicTextField(
+        DueNorthTextField(
             state = state,
+            placeholder = placeholder,
             // Wraps onto several lines; past MAX_LINES it scrolls inside the field.
             lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = TEXT_ENTRY_MAX_LINES),
             inputTransformation = remember(maxLength) { TrimToLength(maxLength) },
             textStyle = fieldStyle,
-            cursorBrush = SolidColor(colors.accent),
             // Sentence capitals off: everything shows lowercase anyway. Enter makes a new line.
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = DueNorthLayout.RowPaddingVertical)
                 .semantics { contentDescription = title },
-            decorator = { innerTextField ->
-                Box {
-                    if (state.text.isEmpty()) Text(placeholder, style = fieldStyle.copy(color = colors.textSecondary))
-                    innerTextField()
-                }
-            },
         )
     }
 }
