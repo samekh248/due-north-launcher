@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.util.Log
+import app.duenorth.launcher.SettingsShortcut
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -96,7 +97,10 @@ class AppsRepository(context: Context, appScope: CoroutineScope) {
                     user = user,
                 )
             }
-        }.filterNot { it.componentName.packageName == ownPackage } // don't list ourselves
+        }.filterNot {
+            // Don't list ourselves (the home screen), except "DN Launcher Settings".
+            it.componentName.packageName == ownPackage && it.componentName.className != SettingsShortcut.CLASS_NAME
+        }
 
     /**
      * Opens [app]. [sourceBounds] (on-screen rect of the tapped row) lets the

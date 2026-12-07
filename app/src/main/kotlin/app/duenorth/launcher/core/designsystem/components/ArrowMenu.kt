@@ -121,11 +121,16 @@ import kotlin.random.Random
  * lives in feature/home/ArrowShortcuts.kt, so this file stays reusable.
  */
 
-/** One shortcut in the arc. [icon] draws inside the bubble. */
+/**
+ * One shortcut in the arc. [icon] draws inside the bubble. [hasOptions] is
+ * false for a shortcut with no options menu (like settings), so resting on it
+ * does nothing special.
+ */
 @Immutable
 data class ArrowMenuItem(
     val key: String,
     val label: String,
+    val hasOptions: Boolean = true,
     val icon: @Composable () -> Unit,
 )
 
@@ -207,7 +212,7 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
 
     /** Counts down while your thumb rests on one bubble; see [ArrowMenuTokens.DWELL_MS]. */
     private var dwell: Job? = null
-    private var dwellEnabled = false
+    private var dwellEnabled: List<Boolean> = emptyList()
     private var haptics: HapticFeedback? = null
 
     /** The options showing were opened from [Phase.Resting], so closing them goes back there. */
@@ -231,7 +236,7 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     }
 
     /** Held long enough: frost home and let the bubbles out. */
-    internal fun open(count: Int, fullMotion: Boolean, haptics: HapticFeedback, hasOptions: Boolean) {
+    internal fun open(count: Int, fullMotion: Boolean, haptics: HapticFeedback, hasOptions: List<Boolean>) {
         phase = Phase.Open
         picked = null
         launching = null
@@ -270,7 +275,7 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
             if (now != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             // Start counting again: resting here long enough shows this bubble's options.
             dwell?.cancel()
-            if (now != null && dwellEnabled) {
+            if (now != null && dwellEnabled.getOrElse(now) { false }) {
                 dwell = scope.launch {
                     delay(ArrowMenuTokens.DWELL_MS)
                     if (phase == Phase.Open && picked == now) showOptions()
@@ -314,8 +319,9 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
 
     /** Press and hold while resting: on a bubble, show its options. */
     internal fun holdAt(window: Offset) {
-        if (phase != Phase.Resting || !dwellEnabled) return
+        if (phase != Phase.Resting) return
         val index = bubbleAt(window) ?: return
+        if (!dwellEnabled.getOrElse(index) { false }) return
         picked = index
         optionsFromResting = true
         phase = Phase.Context

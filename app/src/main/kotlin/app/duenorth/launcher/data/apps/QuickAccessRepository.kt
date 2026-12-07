@@ -68,7 +68,8 @@ class QuickAccessRepository(
         saved.ifEmpty { shortcuts.value.map { it.settingsKey } }
 
     companion object {
-        const val MAX = ArrowMenuTokens.MAX_SHORTCUTS
+        /** Apps that fit: the arc's last bubble is always settings (see ArrowShortcuts.kt). */
+        const val MAX = ArrowMenuTokens.MAX_SHORTCUTS - 1
 
         /** Your picks in order (uninstalled ones drop out), or the defaults if you've never picked. */
         fun resolve(saved: List<String>, installed: List<LaunchableApp>, defaultPackages: List<String>): List<LaunchableApp> {

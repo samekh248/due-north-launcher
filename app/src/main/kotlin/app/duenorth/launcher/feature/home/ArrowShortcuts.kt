@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +20,8 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.ArrowMenu
 import app.duenorth.launcher.core.designsystem.components.ArrowMenuItem
 import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
+import app.duenorth.launcher.core.designsystem.components.LineIcon
+import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.util.clipRevealOptions
 import app.duenorth.launcher.core.util.toAndroidRect
 import app.duenorth.launcher.data.apps.AppIcon
@@ -27,37 +30,52 @@ import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.appmenu.AppContextMenu
 
 /*
- * What's in quick access: apps, kept by QuickAccessRepository (your picks
- * from settings, or your default apps until you pick).
+ * What's in quick access: your apps, kept by QuickAccessRepository (your
+ * picks from settings, or your default apps until you pick), then settings,
+ * which is always the last bubble.
  *
- *   QuickAccessRepository.shortcuts ──▶ ArrowMenu (labels, icons, open, options)
- *                                            │
- *                                            ▼
+ *   QuickAccessRepository.shortcuts ─┐
+ *                                    ├─▶ ArrowMenu (labels, icons, open, options)
+ *   settings (fixed, no options) ────┘           │
+ *                                                ▼
  *                              DueNorthShell draws it round the arrow
  */
 
+/** The settings bubble's key. It can't clash with an app's (those are component names). */
+private const val SETTINGS_KEY = "due-north/settings"
+
 /**
- * The arrow menu for home, or null when it's switched off (or there's
- * nothing to show). [enabled] is false on every screen but home.
+ * The arrow menu for home, or null when it's switched off. [enabled] is
+ * false on every screen but home. [onOpenSettings] runs for the settings bubble.
  */
 @Composable
-fun rememberArrowShortcuts(settings: LauncherSettings, enabled: Boolean): ArrowMenu? {
+fun rememberArrowShortcuts(settings: LauncherSettings, enabled: Boolean, onOpenSettings: () -> Unit): ArrowMenu? {
     val container = appContainer()
     val context = LocalContext.current
     val view = LocalView.current
     val apps by container.quickAccess.shortcuts.collectAsStateWithLifecycle()
-    if (!enabled || !settings.arrowShortcutsOn || apps.isEmpty()) return null
+    // rememberUpdatedState: the menu below is remembered, but should always call the latest lambda.
+    val openSettings by rememberUpdatedState(onOpenSettings)
+    if (!enabled || !settings.arrowShortcutsOn) return null
 
     return remember(apps) {
+        val settingsBubble = ArrowMenuItem(SETTINGS_KEY, "settings", hasOptions = false) {
+            LineIcon(DueNorthIcons.Settings, contentDescription = null, size = ArrowMenuTokens.LineIcon)
+        }
         ArrowMenu(
-            items = apps.map { app -> ArrowMenuItem(app.key, app.label.lowercase()) { ShortcutIcon(app) } },
+            items = apps.map { app -> ArrowMenuItem(app.key, app.label.lowercase()) { ShortcutIcon(app) } } + settingsBubble,
             onOpen = { index, bounds ->
-                val app = apps[index]
-                val rect = bounds?.toAndroidRect()
-                val opened = container.appsRepository.launch(app, rect, rect?.let { clipRevealOptions(view, it) })
-                if (!opened) Toast.makeText(context, "${app.label.lowercase()} isn't installed any more", Toast.LENGTH_SHORT).show()
+                val app = apps.getOrNull(index)
+                if (app == null) {
+                    openSettings() // past the apps is the settings bubble
+                } else {
+                    val rect = bounds?.toAndroidRect()
+                    val opened = container.appsRepository.launch(app, rect, rect?.let { clipRevealOptions(view, it) })
+                    if (!opened) Toast.makeText(context, "${app.label.lowercase()} isn't installed any more", Toast.LENGTH_SHORT).show()
+                }
             },
-            // Rest on a bubble: the same app menu as everywhere, plus "move earlier".
+            // Rest on an app's bubble: the same app menu as everywhere, plus "move earlier".
+            // (Settings has none: its item says hasOptions = false, so this never runs for it.)
             options = { index, onDismiss ->
                 val app = apps[index]
                 AppContextMenu(

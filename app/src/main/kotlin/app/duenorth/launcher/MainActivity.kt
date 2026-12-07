@@ -28,6 +28,9 @@ class MainActivity : ComponentActivity() {
     /** Bumped when the music notification is tapped: the UI opens now playing. */
     private var nowPlayingRequests by mutableIntStateOf(0)
 
+    /** Bumped when "DN Launcher Settings" is opened from an apps list: the UI opens settings. */
+    private var settingsRequests by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -51,9 +54,13 @@ class MainActivity : ComponentActivity() {
                 homePresses++
             }
             if (intent.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) nowPlayingRequests++
+            if (SettingsShortcut.opened(intent)) settingsRequests++
         }
-        // Started cold by a notification tap (the app wasn't running).
-        if (savedInstanceState == null && intent?.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) nowPlayingRequests++
+        // Started cold (the app wasn't running) by a notification tap, or by "DN Launcher Settings".
+        if (savedInstanceState == null) {
+            if (intent?.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) nowPlayingRequests++
+            if (SettingsShortcut.opened(intent)) settingsRequests++
+        }
 
         val settingsFlow = (application as DueNorthApplication).container.settingsRepository.settings
 
@@ -64,7 +71,12 @@ class MainActivity : ComponentActivity() {
             val current = settings ?: return@setContent
 
             DueNorthTheme(settings = current) {
-                DueNorthApp(settings = current, homePresses = homePresses, nowPlayingRequests = nowPlayingRequests)
+                DueNorthApp(
+                    settings = current,
+                    homePresses = homePresses,
+                    nowPlayingRequests = nowPlayingRequests,
+                    settingsRequests = settingsRequests,
+                )
             }
         }
     }

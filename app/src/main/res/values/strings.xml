@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">due north</string>
     <string name="notification_access_label">due north status lines</string>
+    <!-- The settings entry in the apps list (all apps lowercases it). -->
+    <string name="settings_shortcut_label">DN Launcher Settings</string>
 </resources>

@@ -194,7 +194,9 @@ private fun Modifier.tapOrHoldToPick(
                 // even when it leaves the arrow (Compose keeps sending us its events).
                 interactions.tryEmit(PressInteraction.Cancel(press))
                 val current = latestMenu
-                state.open(current.items.size, fullMotion, haptics, hasOptions = current.options != null)
+                // Which bubbles have an options menu (settings doesn't).
+                val hasOptions = current.items.map { current.options != null && it.hasOptions }
+                state.open(current.items.size, fullMotion, haptics, hasOptions)
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id }
