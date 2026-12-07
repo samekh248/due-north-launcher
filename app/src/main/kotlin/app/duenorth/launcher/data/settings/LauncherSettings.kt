@@ -47,6 +47,14 @@ data class LauncherSettings(
      * opens, in order. Empty = your default texting app. See MessagingApps and SavedList.
      */
     val messagingApps: List<String> = emptyList(),
+    /**
+     * settings › home › arrow shortcuts: press and hold the arrow on home and
+     * these apps bloom out around it (see ArrowMenu.kt). Saved like pinnedApps.
+     * Empty = your default maps, calendar, browser and music apps.
+     */
+    val arrowShortcuts: List<String> = emptyList(),
+    /** Holding the arrow opens the shortcuts. Off: holding does nothing, a tap still opens all apps. */
+    val arrowShortcutsOn: Boolean = true,
     // music
     val musicOnHome: Boolean = true,
     // accessibility

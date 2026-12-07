@@ -23,6 +23,8 @@ class SettingsCodecTest {
             messagingApps = listOf("org.thoughtcrime.securesms/.RoutingActivity", "com.whatsapp/.Main", "a/.B", "c/.D"),
             hiddenHomeRows = setOf("Camera", "Maps"),
             pinnedApps = listOf("com.spotify.music/.MainActivity", "notion.id/.MainActivity"),
+            arrowShortcuts = listOf("com.google.android.apps.maps/.MapsActivity", "a/.B"),
+            arrowShortcutsOn = false,
         )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
     }

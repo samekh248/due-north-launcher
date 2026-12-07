@@ -39,5 +39,13 @@ fun LaunchBounds.toAndroidRect(): android.graphics.Rect? = rect?.let {
  */
 fun clipRevealOptions(view: View, bounds: LaunchBounds): Bundle? {
     val r = bounds.toAndroidRect() ?: return null
-    return ActivityOptions.makeClipRevealAnimation(view, r.left, r.top, r.width(), r.height()).toBundle()
+    return clipRevealOptions(view, r)
 }
+
+/** The same, from a rectangle you already have (window pixels). */
+fun clipRevealOptions(view: View, r: android.graphics.Rect): Bundle =
+    ActivityOptions.makeClipRevealAnimation(view, r.left, r.top, r.width(), r.height()).toBundle()
+
+/** Compose's Rect (window pixels) as Android's integer Rect. */
+fun Rect.toAndroidRect(): android.graphics.Rect =
+    android.graphics.Rect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())

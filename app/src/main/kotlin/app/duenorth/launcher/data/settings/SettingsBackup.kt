@@ -78,6 +78,8 @@ object SettingsCodec {
             setProperty("messaging_apps", SavedList.encode(s.messagingApps))
             setProperty("hidden_home_rows", SavedList.encode(s.hiddenHomeRows.sorted()))
             setProperty("pinned_apps", SavedList.encode(s.pinnedApps))
+            setProperty("arrow_shortcuts", SavedList.encode(s.arrowShortcuts))
+            setProperty("arrow_shortcuts_on", s.arrowShortcutsOn.toString())
             setProperty("music_on_home", s.musicOnHome.toString())
             setProperty("text_size", s.textSize.name)
             setProperty("reduce_motion", s.reduceMotion.toString())
@@ -111,6 +113,8 @@ object SettingsCodec {
             messagingApps = SavedList.decode(props.getProperty("messaging_apps")),
             hiddenHomeRows = SavedList.decode(props.getProperty("hidden_home_rows")).toSet(),
             pinnedApps = SavedList.decode(props.getProperty("pinned_apps")),
+            arrowShortcuts = SavedList.decode(props.getProperty("arrow_shortcuts")),
+            arrowShortcutsOn = bool("arrow_shortcuts_on", d.arrowShortcutsOn),
             musicOnHome = bool("music_on_home", d.musicOnHome),
             textSize = enumOr(props.getProperty("text_size"), d.textSize),
             reduceMotion = bool("reduce_motion", d.reduceMotion),
