@@ -35,6 +35,8 @@ class QuickAccessRepository(
     apps: AppsRepository,
     appScope: CoroutineScope,
 ) {
+    private val installedApps = apps.apps
+
     /** Default app packages, re-asked whenever apps change (you might have picked a new browser). */
     private val defaults: StateFlow<List<String>> = apps.apps
         .map { withContext(Dispatchers.Default) { defaultPackages(context) } }
@@ -63,9 +65,13 @@ class QuickAccessRepository(
         it.copy(arrowShortcuts = SavedList.moveUp(written(it.arrowShortcuts), app.settingsKey))
     }
 
-    /** Your saved list, or (still on defaults) what's showing, written down as yours. */
-    private fun written(saved: List<String>): List<String> =
-        saved.ifEmpty { shortcuts.value.map { it.settingsKey } }
+    /** What's showing, written down as yours (see [QuickAccessList.editable]). */
+    private fun written(saved: List<String>): List<String> = QuickAccessList.editable(
+        saved = saved,
+        defaults = shortcuts.value.map { it.settingsKey },
+        installed = installedApps.value.orEmpty().mapTo(HashSet()) { it.settingsKey },
+        max = MAX,
+    )
 
     companion object {
         /** Apps that fit: the arc's last bubble is always settings (see ArrowShortcuts.kt). */
@@ -111,6 +117,19 @@ class QuickAccessRepository(
  */
 object QuickAccessList {
     const val NONE = "none"
+
+    /**
+     * The list a change starts from: the apps you can see, in order.
+     * Still on defaults ([saved] empty), that writes the [defaults] down as
+     * yours. Already yours, it drops apps that aren't [installed] and any past
+     * [max], so removing one bubble never makes a hidden app pop in, and a
+     * hidden one never makes the list "full".
+     */
+    fun editable(saved: List<String>, defaults: List<String>, installed: Set<String>, max: Int): List<String> = when {
+        saved.isEmpty() -> defaults
+        saved == listOf(NONE) -> saved
+        else -> saved.filter { it in installed }.take(max)
+    }
 
     fun add(list: List<String>, key: String, max: Int): List<String> =
         SavedList.addUpTo(list - NONE, key, max)

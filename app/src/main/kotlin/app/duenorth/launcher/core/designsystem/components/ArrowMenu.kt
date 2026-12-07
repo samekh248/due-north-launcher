@@ -35,6 +35,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -574,16 +575,21 @@ internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Han
         centers.forEachIndexed { i, c ->
             val isNeighbour = picked != null && i != picked &&
                 ArrowMenuGeometry.distance(c, centers[picked]) < neighbourPx
-            Bubble(
-                item = menu.items[i],
-                index = i,
-                state = state,
-                at = c - origin,
-                from = center - origin,
-                picked = i == picked,
-                neighbour = isNeighbour,
-                fullMotion = fullMotion,
-            )
+            val item = menu.items[i]
+            // key(): each bubble's state (its icon) follows its shortcut, not its
+            // slot, so removing one doesn't leave its picture behind in the next.
+            key(item.key) {
+                Bubble(
+                    item = item,
+                    index = i,
+                    state = state,
+                    at = c - origin,
+                    from = center - origin,
+                    picked = i == picked,
+                    neighbour = isNeighbour,
+                    fullMotion = fullMotion,
+                )
+            }
         }
         // Resting on a bubble: its options pop up beside it (anchored to an invisible box over the bubble).
         val options = menu.options

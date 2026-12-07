@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -26,8 +27,12 @@ fun AppIconView(
 ) {
     val loader = appContainer().appIcons
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val icon by produceState<AppIcon?>(initialValue = loader.cached(app, sizePx), app.key, sizePx) {
-        if (value == null) value = loader.load(app, sizePx)
+    // key(): when this spot shows a different app, start over (produceState's
+    // initial value is only used the first time, so it would keep the old icon).
+    val icon by key(app.key, sizePx) {
+        produceState<AppIcon?>(initialValue = loader.cached(app, sizePx)) {
+            if (value == null) value = loader.load(app, sizePx)
+        }
     }
     Box(Modifier.size(size)) {
         icon?.let {

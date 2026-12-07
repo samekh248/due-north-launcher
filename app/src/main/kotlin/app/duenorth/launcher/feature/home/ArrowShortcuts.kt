@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,8 +102,13 @@ fun rememberArrowShortcuts(settings: LauncherSettings, enabled: Boolean, onOpenS
 private fun ShortcutIcon(app: LaunchableApp) {
     val loader = appContainer().appIcons
     val sizePx = with(LocalDensity.current) { ArrowMenuTokens.Icon.roundToPx() }
-    val icon by produceState<AppIcon?>(loader.cachedMonochrome(app, sizePx), app.key, sizePx) {
-        if (value == null) value = loader.loadMonochrome(app, sizePx)
+    // key(): when this slot shows a different app, start over. Without it,
+    // produceState would keep the old app's picture (its initial value is
+    // only used the very first time).
+    val icon by key(app.key, sizePx) {
+        produceState<AppIcon?>(loader.cachedMonochrome(app, sizePx)) {
+            if (value == null) value = loader.loadMonochrome(app, sizePx)
+        }
     }
     icon?.let {
         Image(
