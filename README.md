@@ -69,6 +69,56 @@ Layers, top to bottom. Each one only talks to the one below it:
 | **Navigation** | `navigation/` | Routes, the `Navigator` (IA rules), shell chrome per route |
 | **Data** | `data/*` | Repositories: the only code that touches Android system APIs or storage |
 
+### Folder map
+
+```
+app/src/main/kotlin/app/duenorth/launcher/
+├── MainActivity.kt          the one Activity (Home button, intents from outside)
+├── DueNorthApplication.kt   process start: builds the AppContainer
+├── AppContainer.kt          hand-written DI: every repository, created once
+├── DueNorthApp.kt           root composable: shell + NavDisplay + routes
+├── navigation/              routes, Navigator (IA rules), shell chrome, screen transitions
+├── core/
+│   ├── designsystem/        tokens (Color, Type, Layout, Motion, MusicTokens) + shared components
+│   └── util/                small helpers (day word, launch animation)
+├── feature/                 one folder per screen: composables (+ ViewModel where it has one)
+│   ├── home/  allapps/  appmenu/  settings/
+│   ├── music/               hub, album, artist, playlists, queue, downloads
+│   └── nowplaying/          now playing + lyrics
+└── data/
+    ├── apps/                installed apps, icons, quick access, default apps
+    ├── settings/            LauncherSettings (DataStore), backup
+    ├── status/              home's live lines: device, calendar, notifications, now playing
+    ├── background/          your photo behind the glass
+    ├── storage/             JsonFile: safe one-file JSON saves (temp file + rename)
+    └── music/
+        ├── library/         Song/Album/Artist, the library, play history, playlists
+        ├── playback/        MusicPlayer (UI side) ⇄ PlaybackService (Media3), queue, Android Auto
+        ├── artwork/         album covers: loading, caching, sharing with Android Auto
+        ├── plex/            Plex sign-in, sync, downloads
+        └── online/          opt-in look-ups: missing covers, synced lyrics
+```
+
+How the music pieces talk to each other:
+
+```mermaid
+flowchart LR
+    subgraph library
+        MS[MediaStoreSource<br/>files on the phone] --> LR[LibraryRepository]
+        PX[PlexAccount<br/>plex/] --> LR
+        LR --> ML[(MusicLibrary<br/>built off the main thread)]
+    end
+    subgraph playback
+        MP[MusicPlayer<br/>MediaController] <--> PS[PlaybackService<br/>ExoPlayer + MediaSession]
+        MP --> QS[(QueueStore)]
+    end
+    ML --> UI[music screens]
+    UI -- play / pause / skip --> MP
+    MP -- PlayerState --> UI
+    AL[ArtworkLoader<br/>artwork/] --> UI
+    AL --> PS
+```
+
 Unidirectional data flow (like React + a store):
 
 ```mermaid
