@@ -5,11 +5,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -17,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
@@ -43,23 +39,16 @@ fun SearchField(
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(autoFocus) { if (autoFocus) focusRequester.requestFocus() }
 
-    BasicTextField(
+    DueNorthTextField(
         state = state,
-        lineLimits = TextFieldLineLimits.SingleLine,
+        placeholder = placeholder,
         textStyle = style,
-        cursorBrush = SolidColor(colors.accent),
         keyboardOptions = KeyboardOptions(imeAction = imeAction, autoCorrectEnabled = false),
         onKeyboardAction = { onAction() },
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical)
             .focusRequester(focusRequester),
-        decorator = { innerTextField ->
-            Box {
-                if (state.text.isEmpty()) Text(placeholder, style = style.copy(color = colors.textSecondary))
-                innerTextField()
-            }
-        },
     )
 }
 

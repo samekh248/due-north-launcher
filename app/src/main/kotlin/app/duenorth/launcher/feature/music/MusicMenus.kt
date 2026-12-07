@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,10 +13,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
@@ -33,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +44,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.components.ContextMenu
 import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
+import app.duenorth.launcher.core.designsystem.components.DueNorthTextField
 import app.duenorth.launcher.data.music.library.Album
 import app.duenorth.launcher.data.music.library.LibraryState
 import app.duenorth.launcher.data.music.library.MusicLibrary
@@ -310,24 +307,17 @@ private fun NameField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val fieldStyle = type.itemNameSmall.copy(color = colors.text)
-        BasicTextField(
+        DueNorthTextField(
             state = state,
-            lineLimits = TextFieldLineLimits.SingleLine,
+            placeholder = placeholder,
             inputTransformation = InputTransformation.maxLength(PLAYLIST_NAME_MAX),
             textStyle = fieldStyle,
-            cursorBrush = SolidColor(colors.accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             onKeyboardAction = { confirm() },
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focus)
                 .semantics { contentDescription = placeholder.removeSuffix("…") },
-            decorator = { inner ->
-                Box {
-                    if (state.text.isEmpty()) Text(placeholder, style = fieldStyle.copy(color = colors.textSecondary))
-                    inner()
-                }
-            },
         )
         Text(
             text = confirmLabel,
