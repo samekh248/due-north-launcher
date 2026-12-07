@@ -53,6 +53,13 @@ object MusicLayout {
     /** Opacity of the jump grid's backdrop over the list. */
     const val ScrimAlpha = 0.94f
 
+    /** The playlist picker's list scrolls past this height. */
+    val PickerMaxHeight = 320.dp
+
+    /** Lyrics: space between lines, and how far ahead of the current line the list keeps it. */
+    val LyricGap = 14.dp
+    val LyricFocusOffset = 96.dp
+
     /** Queue rows. */
     val QueueRowHeight = 58.dp
     /** Swipe a queue row this far (fraction of its width) to remove it. */

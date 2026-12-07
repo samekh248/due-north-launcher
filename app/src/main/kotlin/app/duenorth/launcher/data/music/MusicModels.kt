@@ -84,9 +84,11 @@ data class MusicLibrary(
     val artistSections: List<LetterSection<Artist>> = artists.groupIntoSections { it.name }
 
     private val albumsById = albums.associateBy { it.id }
+    private val songsById = songs.associateBy { it.id }
     private val artistsByName = artists.associateBy { it.name.lowercase() }
 
     fun album(id: String): Album? = albumsById[id]
+    fun song(id: String): Song? = songsById[id]
     fun artist(name: String): Artist? = artistsByName[name.lowercase()]
 
     companion object {

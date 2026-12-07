@@ -226,6 +226,9 @@ val Licences = listOf(
     "jetpack compose & androidx · apache 2.0",
     "kotlin & kotlinx · apache 2.0",
     "haze (blur) · apache 2.0",
+    "media3 (exoplayer) · apache 2.0",
+    "album art · cover art archive & musicbrainz",
+    "lyrics · lrclib.net",
 )
 
 /** The accent status line under each category on the settings list. */
@@ -246,7 +249,15 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
         access.calendar -> "calendar only"
         else -> "no permissions"
     }
-    SettingsCategory.Music -> if (s.musicOnHome) "now playing on home" else "hidden from home"
+    SettingsCategory.Music -> listOfNotNull(
+        if (s.musicOnHome) "now playing on home" else "hidden from home",
+        when {
+            s.onlineAlbumArt && s.onlineLyrics -> "art + lyrics online"
+            s.onlineAlbumArt -> "art online"
+            s.onlineLyrics -> "lyrics online"
+            else -> "fully offline"
+        },
+    ).joinToString(" · ")
     SettingsCategory.Accessibility -> buildList {
         add("${s.textSize.label} text")
         add("motion ${if (s.reduceMotion) "reduced" else "full"}")
@@ -275,6 +286,7 @@ fun settingItems(
     messaging: MessagingOptions = MessagingOptions(),
     pinned: PinnedOptions = PinnedOptions(),
     shortcuts: ArrowShortcutOptions = ArrowShortcutOptions(),
+    music: MusicOptions = MusicOptions(),
 ): List<SettingItem> {
     val update = actions::update
     fun toggle(key: String, title: String, sub: String, on: Boolean, flip: (LauncherSettings) -> LauncherSettings) =
@@ -361,14 +373,14 @@ fun settingItems(
                 "today's events from every calendar synced to the phone",
                 access.calendar, actions::requestCalendarAccess,
             ),
-            SettingItem.Locked("offline", "works offline", "no internet permission, so nothing can leave the phone"),
+            SettingItem.Locked(
+                "offline", "works offline",
+                "everything works without internet. only album art and lyrics look-ups go online, sending just names, and each has a switch in music",
+                extraSearch = "internet network",
+            ),
             SettingItem.Locked("analytics", "no analytics", "due north collects nothing, ever"),
         )
-        SettingsCategory.Music -> listOf(
-            toggle("music_on_home", "now playing on home", "song and play state under music", s.musicOnHome) {
-                it.copy(musicOnHome = !it.musicOnHome)
-            },
-        )
+        SettingsCategory.Music -> musicItems(s, music, update)
         SettingsCategory.Accessibility -> listOf(
             SettingItem.Choice(
                 key = "hand",

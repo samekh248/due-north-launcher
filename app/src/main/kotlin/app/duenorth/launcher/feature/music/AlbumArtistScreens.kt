@@ -1,7 +1,10 @@
 package app.duenorth.launcher.feature.music
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -64,6 +67,7 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
     val entrance = rememberEntrance()
+    val menus = rememberMusicMenus()
 
     Column(modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f), contentPadding = listPadding()) {
@@ -83,7 +87,7 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
             }
             item(key = "actions") {
                 Row(
-                    Modifier.padding(vertical = 14.dp).entrance(entrance, 1),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 14.dp).entrance(entrance, 1),
                     horizontalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
                     ActionWord("play", DueNorthIcons.Play, ringed = true, onClick = {
@@ -95,24 +99,31 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
                         onOpenNowPlaying()
                     })
                     ActionWord("queue", MusicIcons.Plus, onClick = { musicPlayer.addToQueue(album.songs) })
+                    ActionWord("playlist", MusicIcons.Playlist, onClick = { menus.addingToPlaylist = album.songs })
                 }
             }
             items(album.songs.size, key = { album.songs[it].id }) { i ->
                 val song = album.songs[i]
-                SongRow(
-                    song = song,
-                    isCurrent = player.current?.id == song.id,
-                    leadingNumber = if (song.track > 0) song.track else i + 1,
-                    // Compilation albums: show who sings each track.
-                    detail = song.artist.lowercase().takeIf { !song.artist.equals(album.artist, ignoreCase = true) },
-                    trailing = formatTrackTime(song.durationMs),
-                    onClick = { musicPlayer.play(album.songs, i) },
-                    modifier = Modifier.entrance(entrance, 2 + i),
-                )
+                Box {
+                    SongRow(
+                        song = song,
+                        isCurrent = player.current?.id == song.id,
+                        leadingNumber = if (song.track > 0) song.track else i + 1,
+                        // Compilation albums: show who sings each track.
+                        detail = song.artist.lowercase().takeIf { !song.artist.equals(album.artist, ignoreCase = true) },
+                        trailing = formatTrackTime(song.durationMs),
+                        onClick = { musicPlayer.play(album.songs, i) },
+                        onLongClick = { menus.openFor = song.id },
+                        modifier = Modifier.entrance(entrance, 2 + i),
+                    )
+                    // Already on the album: its menu offers the artist, not the album.
+                    if (menus.openFor == song.id) SongMenu(song, menus, onOpenAlbum = null, onOpenArtist = onOpenArtist)
+                }
             }
         }
         MiniPlayer(player, onOpenNowPlaying, musicPlayer::togglePlayPause, Modifier.padding(horizontal = DueNorthLayout.ContentPadding))
     }
+    MusicMenuHost(menus)
 }
 
 /**
@@ -133,6 +144,7 @@ fun ArtistScreen(name: String, onOpenAlbum: (Album) -> Unit, onOpenNowPlaying: (
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
     val entrance = rememberEntrance()
+    val menus = rememberMusicMenus()
 
     Column(modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f), contentPadding = listPadding()) {
@@ -163,7 +175,10 @@ fun ArtistScreen(name: String, onOpenAlbum: (Album) -> Unit, onOpenNowPlaying: (
                         modifier = Modifier.entrance(entrance, 3),
                     ) {
                         items(artist.albums, key = { it.id }) { album ->
-                            AlbumTile(album, MusicLayout.ArtSmall, onClick = { onOpenAlbum(album) })
+                            Box {
+                                AlbumTile(album, MusicLayout.ArtSmall, onClick = { onOpenAlbum(album) }, onLongClick = { menus.openFor = "album-${album.id}" })
+                                if (menus.openFor == "album-${album.id}") AlbumMenu(album, menus, onOpenArtist = null)
+                            }
                         }
                     }
                 }
@@ -171,17 +186,22 @@ fun ArtistScreen(name: String, onOpenAlbum: (Album) -> Unit, onOpenNowPlaying: (
             item(key = "songs-label") { SectionLabel("songs", Modifier.entrance(entrance, 4)) }
             items(artist.songs.size, key = { artist.songs[it].id }) { i ->
                 val song = artist.songs[i]
-                SongRow(
-                    song = song,
-                    isCurrent = player.current?.id == song.id,
-                    detail = song.album.lowercase(),
-                    onClick = { musicPlayer.play(artist.songs, i) },
-                    modifier = Modifier.entrance(entrance, 5 + i),
-                )
+                Box {
+                    SongRow(
+                        song = song,
+                        isCurrent = player.current?.id == song.id,
+                        detail = song.album.lowercase(),
+                        onClick = { musicPlayer.play(artist.songs, i) },
+                        onLongClick = { menus.openFor = song.id },
+                        modifier = Modifier.entrance(entrance, 5 + i),
+                    )
+                    if (menus.openFor == song.id) SongMenu(song, menus, onOpenAlbum = onOpenAlbum, onOpenArtist = null)
+                }
             }
         }
         MiniPlayer(player, onOpenNowPlaying, musicPlayer::togglePlayPause, Modifier.padding(horizontal = DueNorthLayout.ContentPadding))
     }
+    MusicMenuHost(menus)
 }
 
 /** "2024 · 12 songs · 48 min" (the year is left out when unknown). */

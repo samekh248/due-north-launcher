@@ -40,6 +40,10 @@ fun shellChromeFor(
             title = "music", compactTitle = true, ghostWord = ghost(route.name),
             arrowPointsBack = true, arrowLabel = "back",
         )
+        is PlaylistRoute -> ShellChrome(
+            title = "music", compactTitle = true, ghostWord = ghost(route.name),
+            arrowPointsBack = true, arrowLabel = "back",
+        )
         // Now playing: no title; the artist's name drifts across behind it all.
         is NowPlayingRoute -> ShellChrome(
             title = null, section = "now playing", ghostWord = ghost(music.artist), ghostDrift = true,

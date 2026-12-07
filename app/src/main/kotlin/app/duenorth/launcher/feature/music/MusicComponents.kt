@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -149,14 +150,23 @@ fun SongRow(
     leadingNumber: Int? = null,
     showArt: Boolean = false,
     trailing: String? = null,
+    /** Press and hold: the song's menu (play next, add to playlist…). */
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = DueNorthLayout.CompactRowMinHeight)
-            .clickable(onClickLabel = "play", role = Role.Button, onClick = onClick)
+            .combinedClickable(
+                onClickLabel = "play",
+                role = Role.Button,
+                onLongClickLabel = "more options",
+                onLongClick = onLongClick?.let { open -> { haptics.performHapticFeedback(HapticFeedbackType.LongPress); open() } },
+                onClick = onClick,
+            )
             .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical / 2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -331,7 +341,8 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, onToggle: () -> Unit, mod
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            AlbumArt(song.artworkKey, song.album, Modifier.size(MusicLayout.ArtTiny))
+            // sharedArt: this little cover grows into now playing's big one (SharedArt.kt).
+            AlbumArt(song.artworkKey, song.album, Modifier.sharedArt().size(MusicLayout.ArtTiny))
             Column(Modifier.weight(1f)) {
                 Text(song.title.lowercase(), style = DueNorthTheme.type.itemNameSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(miniStatus(state, position), style = DueNorthTheme.type.status.tabular(), color = colors.accentText, maxLines = 1)
