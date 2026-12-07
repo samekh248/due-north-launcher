@@ -49,7 +49,7 @@ import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
  * button instance stays on screen across navigation, so the rotation animates
  * smoothly instead of the arrow popping.
  *
- * With a [menu] (home only), pressing and holding opens the arrow shortcuts
+ * With a [menu] (home only), pressing and holding opens quick access
  * instead (ArrowMenu.kt); a quick tap still opens all apps.
  */
 @Composable
@@ -187,7 +187,7 @@ private fun Modifier.tapOrHoldToPick(
                 // even when it leaves the arrow (Compose keeps sending us its events).
                 interactions.tryEmit(PressInteraction.Cancel(press))
                 val current = latestMenu
-                state.open(current.items.size, fullMotion, haptics)
+                state.open(current.items.size, fullMotion, haptics, hasOptions = current.options != null)
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id }

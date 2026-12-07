@@ -115,6 +115,17 @@ class AppsRepository(context: Context, appScope: CoroutineScope) {
         false
     }
 
+    /** Opens Android's page about [app] (storage, notifications, uninstall…). No permission needed. */
+    fun openAppInfo(app: LaunchableApp, sourceBounds: Rect? = null) {
+        try {
+            launcherApps.startAppDetailsActivity(app.componentName, app.user, sourceBounds, null)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Not allowed to open app info: ${app.componentName}", e)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "No app info page for: ${app.componentName}", e)
+        }
+    }
+
     private companion object {
         const val TAG = "AppsRepository"
     }

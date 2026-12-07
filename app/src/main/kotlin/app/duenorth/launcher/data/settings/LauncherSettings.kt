@@ -48,7 +48,7 @@ data class LauncherSettings(
      */
     val messagingApps: List<String> = emptyList(),
     /**
-     * settings › home › arrow shortcuts: press and hold the arrow on home and
+     * settings › home › quick access: press and hold the arrow on home and
      * these apps bloom out around it (see ArrowMenu.kt). Saved like pinnedApps.
      * Empty = your default maps, calendar, browser and music apps.
      */

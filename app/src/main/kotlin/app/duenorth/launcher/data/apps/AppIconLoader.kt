@@ -73,7 +73,7 @@ class AppIconLoader(context: Context) {
 
     /**
      * The app's one-colour glyph, for places where icons stay neutral (the
-     * arrow shortcuts). Most apps ship one for Android's themed icons. Falls
+     * quick access bubbles). Most apps ship one for Android's themed icons. Falls
      * back to the normal full-colour icon when an app doesn't.
      */
     suspend fun loadMonochrome(app: LaunchableApp, sizePx: Int): AppIcon? {
