@@ -10,15 +10,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -240,10 +240,16 @@ fun ExpandableRow(title: String, detail: String, lines: List<String>, modifier: 
  *
  *   scrolling text
  *   glides slowly across the top of home, above the day
- *   good morning, dustin|
+ *   good morning, dustin.
+ *   don't forget the keys|      ← wraps and grows to a few lines; enter adds a line
  *
  * Every keystroke is saved as you type (optimistically, like the switches),
  * so there's no save button and nothing to lose. [maxLength] caps it.
+ *
+ * Paste works the usual Android ways: long-press the field (or tap the
+ * cursor handle) for "paste", or use the keyboard's clipboard. A paste longer
+ * than [maxLength] is trimmed to fit rather than refused (Compose's built-in
+ * maxLength filter rejects the whole paste, which looks like paste is broken).
  *
  * TextFieldState is Compose's text model: the field edits it directly, and
  * snapshotFlow turns its changes into a stream we pass on to [onValueChange].
@@ -260,7 +266,6 @@ fun TextEntryRow(
 ) {
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
-    val focus = LocalFocusManager.current
     // Seeded once from the saved value; after that the field owns the text.
     val state = rememberTextFieldState(initialText = value)
     // The newest callback, even though the collector below is started only once.
@@ -281,12 +286,13 @@ fun TextEntryRow(
         Text(sub, style = type.status, color = colors.textSecondary)
         BasicTextField(
             state = state,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            inputTransformation = InputTransformation.maxLength(maxLength),
+            // Wraps onto several lines; past MAX_LINES it scrolls inside the field.
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = TEXT_ENTRY_MAX_LINES),
+            inputTransformation = remember(maxLength) { TrimToLength(maxLength) },
             textStyle = fieldStyle,
             cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            onKeyboardAction = { focus.clearFocus() },
+            // Sentence capitals off: everything shows lowercase anyway. Enter makes a new line.
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = DueNorthLayout.RowPaddingVertical)
@@ -298,5 +304,19 @@ fun TextEntryRow(
                 }
             },
         )
+    }
+}
+
+/** How tall a [TextEntryRow] grows before its text scrolls inside it. */
+private const val TEXT_ENTRY_MAX_LINES = 6
+
+/**
+ * An InputTransformation runs on every edit (typing, paste, autocorrect)
+ * before it lands in the field. This one keeps the first [max] characters,
+ * so an over-long paste is cut short instead of thrown away.
+ */
+private class TrimToLength(private val max: Int) : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        if (length > max) replace(max, length, "") // drop everything past the limit
     }
 }

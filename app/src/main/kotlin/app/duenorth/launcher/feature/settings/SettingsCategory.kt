@@ -267,8 +267,11 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
     SettingsCategory.About -> "version ${BuildConfig.VERSION_NAME} · licences"
 }
 
-/** Long enough for a sentence or two; any longer and a single pass takes minutes. */
-const val MARQUEE_MAX_LENGTH = 120
+/**
+ * Room for a pasted paragraph. Home shows it all on one scrolling line
+ * (line breaks become spaces), so very long text takes a while to pass.
+ */
+const val MARQUEE_MAX_LENGTH = 500
 
 internal fun onOff(value: Boolean) = if (value) "on" else "off"
 
