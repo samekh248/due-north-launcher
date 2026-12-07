@@ -317,6 +317,6 @@ private const val TEXT_ENTRY_MAX_LINES = 6
  */
 private class TrimToLength(private val max: Int) : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
-        if (length > max) delete(max, length)
+        if (length > max) replace(max, length, "") // drop everything past the limit
     }
 }
