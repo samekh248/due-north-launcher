@@ -2,13 +2,15 @@
 <!--
   The manifest tells Android what this app is and what it may do.
 
-  Due North works fully offline. Its only use of the internet is the music
-  player's look-ups, each with its own switch in settings › music:
+  Due North works fully offline. It only uses the internet for music:
 
     INTERNET               missing album art (MusicBrainz + Cover Art Archive)
-                           and synced lyrics (LRCLIB). Only song, album and
-                           artist names are sent, never your files. Results
-                           are saved on the phone, so they work offline after.
+                           and synced lyrics (LRCLIB), each with its own switch
+                           in settings › music. Only song, album and artist
+                           names are sent, never your files. Results are saved
+                           on the phone, so they work offline after.
+                           Plex, if you sign in: streaming and downloading
+                           from your own server.
 
   Everything else is opt-in, from settings › privacy, and the app works
   fully without it:

@@ -50,6 +50,8 @@ data class PlayerState(
     val queueSize: Int = 0,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.Off,
+    /** Set when the current song couldn't play (e.g. a Plex song with no connection). */
+    val problem: String? = null,
 ) {
     /** "2 of 12": how far through the queue we are. */
     val queuePosition: Int get() = (queueSize - upNext.size).coerceAtLeast(1)
@@ -329,6 +331,7 @@ class MusicPlayer(
                 Player.REPEAT_MODE_ONE -> RepeatMode.One
                 else -> RepeatMode.Off
             },
+            problem = c.playerError?.let { "can't play this one right now" },
         )
     }
 
@@ -363,19 +366,33 @@ class MusicPlayer(
             albumArtist = m.albumArtist?.toString() ?: m.artist?.toString() ?: UNKNOWN_ARTIST,
             durationMs = 0,
             artworkKey = m.artworkUri?.let(ArtworkLoader::fromUri) ?: "",
+            remotePath = item.requestMetadata.extras?.getString(EXTRA_REMOTE_PATH).orEmpty(),
         )
     }
 
-    private companion object {
+    companion object {
         /** The queue screen shows at most this many upcoming songs. */
-        const val MAX_UP_NEXT = 300
+        private const val MAX_UP_NEXT = 300
+
+        /** Key for a Plex song's server path inside a MediaItem's request extras. */
+        const val EXTRA_REMOTE_PATH = "app.duenorth.remotePath"
     }
 }
 
-/** A Song as a Media3 item. The id is the file's URI; the service turns it back into one. */
+/** A Song as a Media3 item. The id is the file's URI (or "plex:…"); the service turns it back into one. */
 private fun toMediaItem(song: Song): MediaItem =
     MediaItem.Builder()
         .setMediaId(song.id)
+        // Plex songs carry their server path along, in case the service hasn't loaded the Plex library yet.
+        .apply {
+            if (song.remotePath.isNotEmpty()) {
+                setRequestMetadata(
+                    MediaItem.RequestMetadata.Builder()
+                        .setExtras(android.os.Bundle().apply { putString(MusicPlayer.EXTRA_REMOTE_PATH, song.remotePath) })
+                        .build(),
+                )
+            }
+        }
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(song.title)

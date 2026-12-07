@@ -82,7 +82,13 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
                         color = colors.textSecondary,
                         modifier = Modifier.clickable(onClickLabel = "open artist", role = Role.Button) { onOpenArtist(album.artist) },
                     )
-                    Text(albumStatus(album), style = type.status.tabular(), color = colors.accentText, modifier = Modifier.padding(top = 4.dp))
+                    val plex = plexStatus(album.songs)
+                    Text(
+                        listOfNotNull(albumStatus(album), plex).joinToString(" · "),
+                        style = type.status.tabular(),
+                        color = colors.accentText,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
             item(key = "actions") {
@@ -100,6 +106,10 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
                     })
                     ActionWord("queue", MusicIcons.Plus, onClick = { musicPlayer.addToQueue(album.songs) })
                     ActionWord("playlist", MusicIcons.Playlist, onClick = { menus.addingToPlaylist = album.songs })
+                    // Plex albums: save them for offline (or take the copy off the phone).
+                    downloadItem(album.songs)?.let { item ->
+                        ActionWord(if (item.label == "download for offline") "download" else item.label, MusicIcons.Download, onClick = item.onClick)
+                    }
                 }
             }
             items(album.songs.size, key = { album.songs[it].id }) { i ->

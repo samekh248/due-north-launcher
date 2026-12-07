@@ -17,6 +17,9 @@ import app.duenorth.launcher.data.music.PlaylistStore
 import app.duenorth.launcher.data.music.QueueStore
 import app.duenorth.launcher.data.music.online.LyricsRepository
 import app.duenorth.launcher.data.music.online.OnlineArtwork
+import app.duenorth.launcher.data.music.plex.PlexAccount
+import app.duenorth.launcher.data.music.plex.PlexArtwork
+import app.duenorth.launcher.data.music.plex.PlexDownloads
 import app.duenorth.launcher.data.settings.SettingsBackup
 import app.duenorth.launcher.data.settings.SettingsRepository
 import app.duenorth.launcher.data.settings.settingsDataStore
@@ -70,8 +73,12 @@ class AppContainer(app: Application) {
     // each behind its own switch in settings › music. Only names are sent.
     val onlineArtwork = OnlineArtwork(app)                          // missing covers (MusicBrainz + Cover Art Archive)
     val lyrics = LyricsRepository(app) { settingsRepository.settings.value?.onlineLyrics == true } // synced lyrics (LRCLIB)
-    val artwork = ArtworkLoader(app, onlineArtwork) { settingsRepository.settings.value?.onlineAlbumArt == true } // album art
-    val musicLibrary = LibraryRepository(app, MusicPrefs(app), appScope, artwork) // songs, albums, artists
+    // Plex: your server's music, streamed or downloaded (data/music/plex/).
+    val plex = PlexAccount(app, appScope)                           // sign-in, server, its songs
+    val plexDownloads = PlexDownloads(app, appScope)                // songs saved for offline
+    val plexArtwork = PlexArtwork(app, plex)                        // the server's covers, saved
+    val artwork = ArtworkLoader(app, onlineArtwork, plexArtwork) { settingsRepository.settings.value?.onlineAlbumArt == true } // album art
+    val musicLibrary = LibraryRepository(app, MusicPrefs(app), appScope, artwork, plex) // songs, albums, artists
     val playHistory = PlayHistory(app, appScope)                    // what you've played, on the phone only
     val playlists = PlaylistStore(app, appScope)                    // playlists you made
     val musicPlayer = MusicPlayer(app, appScope, QueueStore(app), playHistory) // controls PlaybackService

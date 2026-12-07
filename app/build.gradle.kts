@@ -107,6 +107,8 @@ dependencies {
     // Music player (Media3)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.browser)
 
     // Storage + async
     implementation(libs.androidx.datastore.preferences)

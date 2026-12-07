@@ -119,6 +119,7 @@ fun SongMenu(
         add(ContextMenuItem("play next") { player.playNext(listOf(song)) })
         add(ContextMenuItem("add to queue") { player.addToQueue(listOf(song)) })
         add(ContextMenuItem("add to playlist…") { menus.addingToPlaylist = listOf(song) })
+        downloadItem(listOf(song))?.let(::add)
         if (onOpenAlbum != null && album != null) add(ContextMenuItem("go to album") { onOpenAlbum(album) })
         if (onOpenArtist != null) add(ContextMenuItem("go to artist") { onOpenArtist(song.artist) })
         addAll(extra)
@@ -134,9 +135,45 @@ fun AlbumMenu(album: Album, menus: MusicMenus, onOpenArtist: ((String) -> Unit)?
         add(ContextMenuItem("play next") { player.playNext(album.songs) })
         add(ContextMenuItem("add to queue") { player.addToQueue(album.songs) })
         add(ContextMenuItem("add to playlist…") { menus.addingToPlaylist = album.songs })
+        downloadItem(album.songs)?.let(::add)
         if (onOpenArtist != null) add(ContextMenuItem("go to artist") { onOpenArtist(album.artist) })
     }
     ContextMenu(title = album.title.lowercase(), items = items, onDismiss = menus::close)
+}
+
+/**
+ * "download" / "remove download" for the Plex songs among [songs], or null
+ * when none are from Plex (songs on the phone are always offline).
+ */
+@Composable
+fun downloadItem(songs: List<Song>): ContextMenuItem? {
+    val downloads = appContainer().plexDownloads
+    val downloaded by downloads.downloaded.collectAsStateWithLifecycle()
+    val pending by downloads.pending.collectAsStateWithLifecycle()
+    val plexSongs = songs.filter { it.isPlex }
+    if (plexSongs.isEmpty()) return null
+    return when {
+        plexSongs.all { it.id in downloaded } -> ContextMenuItem("remove download") { downloads.remove(plexSongs) }
+        plexSongs.any { it.id in pending } -> ContextMenuItem("downloading…", enabled = false) { }
+        else -> ContextMenuItem("download for offline") { downloads.download(plexSongs) }
+    }
+}
+
+/** "on plex", "downloading 3 of 12", "downloaded", or null for songs on the phone. */
+@Composable
+fun plexStatus(songs: List<Song>): String? {
+    val downloads = appContainer().plexDownloads
+    val downloaded by downloads.downloaded.collectAsStateWithLifecycle()
+    val pending by downloads.pending.collectAsStateWithLifecycle()
+    val plexSongs = songs.filter { it.isPlex }
+    if (plexSongs.isEmpty()) return null
+    val done = plexSongs.count { it.id in downloaded }
+    return when {
+        plexSongs.any { it.id in pending } -> "downloading $done of ${plexSongs.size}"
+        done == plexSongs.size -> "downloaded"
+        done > 0 -> "$done of ${plexSongs.size} downloaded"
+        else -> "on plex"
+    }
 }
 
 // ── Playlist picker ─────────────────────────────────────────────────────────

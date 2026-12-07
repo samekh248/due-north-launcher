@@ -10,11 +10,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import app.duenorth.launcher.data.music.plex.PlexAccount
+import app.duenorth.launcher.data.music.plex.PlexState
 
 /** What the music screens should show. */
 sealed interface LibraryState {
@@ -30,7 +33,11 @@ sealed interface LibraryState {
  * files change.
  *
  *   MusicPrefs.source ─┐
- *   access granted? ───┴─▶ MediaStoreSource ─▶ MusicLibrary ─▶ state
+ *   access granted? ───┴─▶ MediaStoreSource ─┐
+ *   signed in to Plex? ───▶ PlexAccount.songs ─┴─▶ MusicLibrary ─▶ state
+ *
+ * Songs on the phone and on Plex sit side by side in one library. When the
+ * same song is in both, the phone's copy wins (it plays offline).
  *
  * Kept warm for 5 s after the last screen stops watching, so hopping between
  * music screens never rescans.
@@ -41,30 +48,40 @@ class LibraryRepository(
     private val prefs: MusicPrefs,
     private val scope: CoroutineScope,
     private val artwork: ArtworkLoader,
+    private val plex: PlexAccount,
 ) {
     private val mediaStore = MediaStoreSource(context.contentResolver)
 
     /** Bumped when the app comes back to the front, to re-check permissions. */
     private val accessChecks = MutableStateFlow(0)
 
+    private val plexOn = plex.state.map { it is PlexState.SignedIn }.distinctUntilChanged()
+
     val state: StateFlow<LibraryState> =
-        combine(prefs.source, accessChecks) { choice, _ -> choice }
-            .flatMapLatest { choice -> libraryFor(choice) }
+        combine(prefs.source, accessChecks, plexOn) { choice, _, plexSignedIn -> choice to plexSignedIn }
+            .flatMapLatest { (choice, plexSignedIn) -> libraryFor(choice, plexSignedIn) }
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), LibraryState.Loading)
 
-    private fun libraryFor(choice: MusicSourceKind): Flow<LibraryState> = when (choice) {
-        MusicSourceKind.Unset -> flowOf(LibraryState.NeedsSource(accessLost = false))
-        MusicSourceKind.Files ->
-            if (!hasAudioPermission()) {
-                flowOf(LibraryState.NeedsSource(accessLost = true))
-            } else {
-                mediaStore.songs().map { songs ->
-                    val library = MusicLibrary.from(songs)
-                    // Tell the art loader each album's names, for online cover look-ups.
-                    artwork.albumNames = library.albums.associate { it.artworkKey to ArtworkLoader.AlbumNames(it.artist, it.title) }
-                    LibraryState.Ready(library)
-                }
-            }
+    private fun libraryFor(choice: MusicSourceKind, plexSignedIn: Boolean): Flow<LibraryState> {
+        val local: Flow<List<Song>>? = if (choice == MusicSourceKind.Files && hasAudioPermission()) mediaStore.songs() else null
+        if (local == null && !plexSignedIn) {
+            return flowOf(LibraryState.NeedsSource(accessLost = choice == MusicSourceKind.Files))
+        }
+        val remote = if (plexSignedIn) plex.songs else flowOf(emptyList())
+        return combine(local ?: flowOf(emptyList()), remote) { phone, server ->
+            val library = MusicLibrary.from(merge(phone, server))
+            // Tell the art loader each album's names, for online cover look-ups.
+            artwork.albumNames = library.albums.associate { it.artworkKey to ArtworkLoader.AlbumNames(it.artist, it.title) }
+            LibraryState.Ready(library)
+        }
+    }
+
+    /** Phone songs plus the Plex songs that aren't already on the phone. */
+    private fun merge(phone: List<Song>, server: List<Song>): List<Song> {
+        if (server.isEmpty()) return phone
+        fun key(s: Song) = "${s.title.lowercase()}\u0000${s.artist.lowercase()}\u0000${s.album.lowercase()}"
+        val onPhone = phone.mapTo(HashSet(), ::key)
+        return phone + server.filterNot { key(it) in onPhone }
     }
 
     fun hasAudioPermission(): Boolean =
