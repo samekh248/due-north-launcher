@@ -89,7 +89,7 @@ class PlaybackService : MediaLibraryService() {
         val artwork = container.artwork
         // A *library* session: besides playing, it can be browsed (Android Auto,
         // watches). The callback serves the library and vets what gets queued.
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback(container, scope, packageName, ::playableUri))
+        session = MediaLibrarySession.Builder(this, player, LibraryCallback(this, container, scope, packageName, ::playableUri))
             .setSessionActivity(openNowPlaying)
             .setBitmapLoader(ArtworkBitmapLoader(artwork, DataSourceBitmapLoader(this)))
             .build()

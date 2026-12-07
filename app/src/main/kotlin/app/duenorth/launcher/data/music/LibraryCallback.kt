@@ -1,5 +1,6 @@
 package app.duenorth.launcher.data.music
 
+import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -38,6 +39,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * [onSetMediaItems].
  */
 internal class LibraryCallback(
+    private val context: Context,
     private val container: AppContainer,
     private val scope: CoroutineScope,
     private val ownPackage: String,
@@ -61,7 +63,7 @@ internal class LibraryCallback(
     ): ListenableFuture<LibraryResult<MediaItem>> = future {
         val library = library()
         val song = library.song(mediaId.substringAfter(SEP))
-        if (song != null) LibraryResult.ofItem(playable(mediaId.substringBefore(SEP), song), null)
+        if (song != null) LibraryResult.ofItem(playable(mediaId.substringBefore(SEP), song).grantedTo(browser), null)
         else LibraryResult.ofError<MediaItem>(LibraryResult.RESULT_ERROR_BAD_VALUE)
     }
 
@@ -85,8 +87,10 @@ internal class LibraryCallback(
                 if (!library.isEmpty) add(shuffleAll(library))
                 songsIn(RECENT, library).forEach { add(playable(RECENT, it)) }
             }
-            parentId == ALBUMS -> library.albums.map { folder(ALBUM + it.id, it.title, MediaMetadata.MEDIA_TYPE_ALBUM, subtitle = it.artist) }
-            parentId == ARTISTS -> library.artists.map { folder(ARTIST + it.name, it.name, MediaMetadata.MEDIA_TYPE_ARTIST, subtitle = songCount(it.songs.size)) }
+            parentId == ALBUMS -> library.albums.map { folder(ALBUM + it.id, it.title, MediaMetadata.MEDIA_TYPE_ALBUM, subtitle = it.artist, artworkKey = it.artworkKey) }
+            parentId == ARTISTS -> library.artists.map {
+                folder(ARTIST + it.name, it.name, MediaMetadata.MEDIA_TYPE_ARTIST, subtitle = songCount(it.songs.size), artworkKey = it.albums.firstOrNull()?.artworkKey)
+            }
             parentId == PLAYLISTS -> buildList {
                 if (container.playHistory.plays.value.isNotEmpty()) {
                     add(folder(PLAYLIST + AUTO_MOST, "most played", MediaMetadata.MEDIA_TYPE_PLAYLIST))
@@ -96,7 +100,7 @@ internal class LibraryCallback(
             }
             else -> songsIn(parentId, library).map { playable(parentId, it) }
         }
-        LibraryResult.ofItemList(children.page(page, pageSize), params)
+        LibraryResult.ofItemList(children.page(page, pageSize).onEach { it.grantedTo(browser) }, params)
     }
 
     // ── Searching (the search button in Auto) ───────────────────────────────
@@ -119,7 +123,7 @@ internal class LibraryCallback(
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-        LibraryResult.ofItemList(search(query, library()).map { playable(SEARCH, it) }.page(page, pageSize), params)
+        LibraryResult.ofItemList(search(query, library()).map { playable(SEARCH, it) }.page(page, pageSize).onEach { it.grantedTo(browser) }, params)
     }
 
     // ── Playing ─────────────────────────────────────────────────────────────
@@ -204,22 +208,25 @@ internal class LibraryCallback(
         }
     }
 
-    /** Songs whose title, artist or album contains every word of [query]. */
-    private fun search(query: String, library: MusicLibrary): List<Song> {
-        val words = query.lowercase().split(' ').filter { it.isNotBlank() }
-        if (words.isEmpty()) return emptyList()
-        return library.songs.filter { s ->
-            val text = "${s.title} ${s.artist} ${s.album}".lowercase()
-            words.all { it in text }
-        }.take(SEARCH_LIMIT)
+    private fun search(query: String, library: MusicLibrary): List<Song> = library.search(query, SEARCH_LIMIT)
+
+    /**
+     * Covers: Auto reads them from ArtworkProvider (content:// addresses), and
+     * only after we grant the browsing app read access to each one.
+     */
+    private fun MediaItem.grantedTo(browser: MediaSession.ControllerInfo): MediaItem {
+        val uri = mediaMetadata.artworkUri ?: return this
+        if (browser.packageName != ownPackage) runCatching { ArtworkProvider.grant(context, browser.packageName, uri) }
+        return this
     }
 
-    private fun folder(id: String, title: String, type: Int, subtitle: String? = null) = MediaItem.Builder()
+    private fun folder(id: String, title: String, type: Int, subtitle: String? = null, artworkKey: String? = null) = MediaItem.Builder()
         .setMediaId(id)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title.lowercase())
                 .setSubtitle(subtitle?.lowercase())
+                .setArtworkUri(artworkKey?.let { ArtworkProvider.uriFor(context, it) })
                 .setIsBrowsable(true)
                 .setIsPlayable(false)
                 .setMediaType(type)
@@ -234,6 +241,7 @@ internal class LibraryCallback(
                 .setTitle(song.title.lowercase())
                 .setArtist(song.artist.lowercase())
                 .setAlbumTitle(song.album.lowercase())
+                .setArtworkUri(ArtworkProvider.uriFor(context, song.artworkKey))
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)

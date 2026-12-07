@@ -1,6 +1,8 @@
 package app.duenorth.launcher
 
+import android.app.SearchManager
 import android.content.Intent
+import android.provider.MediaStore
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -11,7 +13,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.data.music.LibraryState
 import app.duenorth.launcher.data.music.PlaybackService
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The single Activity. On Android an Activity is roughly "a window"; with
@@ -55,11 +62,13 @@ class MainActivity : ComponentActivity() {
             }
             if (intent.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) nowPlayingRequests++
             if (SettingsShortcut.opened(intent)) settingsRequests++
+            if (playFromSearch(intent)) nowPlayingRequests++
         }
         // Started cold (the app wasn't running) by a notification tap, or by "DN Launcher Settings".
         if (savedInstanceState == null) {
             if (intent?.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) nowPlayingRequests++
             if (SettingsShortcut.opened(intent)) settingsRequests++
+            if (playFromSearch(intent)) nowPlayingRequests++
         }
 
         val settingsFlow = (application as DueNorthApplication).container.settingsRepository.settings
@@ -79,5 +88,23 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /**
+     * The assistant's "play … on due north" (MEDIA_PLAY_FROM_SEARCH): plays
+     * the songs that match, or shuffles everything for "play some music".
+     * Returns true when it was such a request, so now playing opens.
+     */
+    private fun playFromSearch(intent: Intent?): Boolean {
+        if (intent?.action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return false
+        val query = intent.getStringExtra(SearchManager.QUERY).orEmpty()
+        val container = (application as DueNorthApplication).container
+        lifecycleScope.launch {
+            val state = withTimeoutOrNull(5_000) { container.musicLibrary.state.first { it !is LibraryState.Loading } }
+            val library = (state as? LibraryState.Ready)?.library ?: return@launch
+            val songs = if (query.isBlank()) library.songs else library.search(query)
+            if (songs.isNotEmpty()) container.musicPlayer.play(songs, shuffle = query.isBlank())
+        }
+        return true
     }
 }
