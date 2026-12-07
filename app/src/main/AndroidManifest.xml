@@ -73,6 +73,13 @@
                                     so the colours cross-fade instead of the
                                     screen being torn down and redrawn
           excludeFromRecents="true" a launcher shouldn't appear in Recents
+          windowSoftInputMode       adjustResize: the screen shrinks above the
+                                    keyboard instead of being covered by it.
+                                    stateAlwaysHidden: whenever this window
+                                    gets focus back (e.g. returning home), the
+                                    system keeps the keyboard down. A field we
+                                    focus on purpose (the search button) still
+                                    opens it, because that's an explicit ask.
         -->
         <activity
             android:name=".MainActivity"
@@ -84,7 +91,7 @@
             android:resumeWhilePausing="true"
             android:stateNotNeeded="true"
             android:taskAffinity=""
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
 
             <!-- HOME + DEFAULT: this is what makes the app selectable as the
                  device launcher in Settings > Apps > Default apps > Home app. -->

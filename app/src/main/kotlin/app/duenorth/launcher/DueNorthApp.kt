@@ -15,6 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
@@ -76,6 +80,26 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
 
     // Home button pressed while we're already in front → back to home.
     LaunchedEffect(homePresses) { if (homePresses > 0) navigator.goHome() }
+
+    // Leaving the launcher (you opened an app): let go of any text field.
+    //
+    // Why: Compose remembers which text field had focus. If the all-apps search
+    // (or a settings field) was focused when you left, then on the way back the
+    // window regains focus, Compose restarts typing in that field and asks for
+    // the keyboard... and a moment later the Home press clears the screen and
+    // the keyboard drops again. That was the "keyboard flashes for a second" bug.
+    //
+    //   open app ──► ON_STOP: clear focus + hide keyboard
+    //   press home ─► window refocuses, nothing is focused, no keyboard
+    //
+    // ON_STOP (not ON_PAUSE) so a brief interruption, like a permission dialog,
+    // doesn't steal your cursor while you're still on the screen.
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        keyboard?.hide()
+        focusManager.clearFocus(force = true)
+    }
 
     // The media notification was tapped → now playing.
     LaunchedEffect(nowPlayingRequests) { if (nowPlayingRequests > 0) navigator.showNowPlayingFromOutside() }
