@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
@@ -73,13 +76,14 @@ import app.duenorth.launcher.data.music.Album
 import app.duenorth.launcher.data.music.LetterSection
 import app.duenorth.launcher.data.music.LibraryState
 import app.duenorth.launcher.data.music.MusicLibrary
+import app.duenorth.launcher.data.music.PlayHistory
 import app.duenorth.launcher.data.music.PlayerState
 import app.duenorth.launcher.data.music.formatLongDuration
 import app.duenorth.launcher.data.music.songCount
 import kotlinx.coroutines.launch
 
 /** The hub's sections, in swipe order. Their labels are the pivot words and the ghost word. */
-enum class MusicPivot(val label: String) { Recent("recent"), Artists("artists"), Albums("albums"), Songs("songs") }
+enum class MusicPivot(val label: String) { Recent("recent"), Artists("artists"), Albums("albums"), Songs("songs"), Playlists("playlists") }
 
 /**
  * The music hub: big pivot words you swipe between, the library underneath,
@@ -100,6 +104,7 @@ fun MusicHubScreen(
     onPivotChange: (Int) -> Unit,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onOpenPlaylist: (id: String, name: String) -> Unit,
     onOpenNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -121,7 +126,7 @@ fun MusicHubScreen(
                 MusicMessage("no songs found yet. copy some music onto the phone and it shows up here by itself.", modifier)
             } else {
                 Column(modifier.fillMaxSize()) {
-                    Hub(state.library, player, pivot, onPivotChange, onOpenAlbum, onOpenArtist, Modifier.weight(1f))
+                    Hub(state.library, player, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, Modifier.weight(1f))
                     MiniPlayer(
                         state = player,
                         onOpen = onOpenNowPlaying,
@@ -141,9 +146,12 @@ private fun Hub(
     onPivotChange: (Int) -> Unit,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onOpenPlaylist: (id: String, name: String) -> Unit,
     modifier: Modifier,
 ) {
     val musicPlayer = appContainer().musicPlayer
+    // One menu state for the whole hub: press and hold any song or album.
+    val menus = rememberMusicMenus()
     val pivots = MusicPivot.entries
     val pager = rememberPagerState(initialPage = pivot) { pivots.size }
     val scope = rememberCoroutineScope()
@@ -172,12 +180,13 @@ private fun Hub(
                 beyondViewportPageCount = 1,
             ) { page ->
                 when (pivots[page]) {
-                    MusicPivot.Recent -> RecentPage(library, onOpenAlbum)
+                    MusicPivot.Recent -> RecentPage(library, menus, onOpenAlbum, onOpenArtist)
                     MusicPivot.Artists -> ArtistsPage(library, artistList, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
-                    MusicPivot.Albums -> AlbumsPage(library.albums, onOpenAlbum)
-                    MusicPivot.Songs -> SongsPage(library, player, songList, onJump = { jumpFor = MusicPivot.Songs }) { index ->
+                    MusicPivot.Albums -> AlbumsPage(library.albums, menus, onOpenAlbum, onOpenArtist)
+                    MusicPivot.Songs -> SongsPage(library, player, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
                         musicPlayer.play(library.songs, index)
                     }
+                    MusicPivot.Playlists -> PlaylistsPage(library, onOpenPlaylist)
                 }
             }
         }
@@ -198,6 +207,7 @@ private fun Hub(
             },
             onDismiss = { jumpFor = null },
         )
+        MusicMenuHost(menus)
     }
 }
 
@@ -249,10 +259,13 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
 // ── Pages ───────────────────────────────────────────────────────────────────
 
 @Composable
-private fun RecentPage(library: MusicLibrary, onOpenAlbum: (Album) -> Unit) {
-    val musicPlayer = appContainer().musicPlayer
+private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (Album) -> Unit, onOpenArtist: (String) -> Unit) {
+    val container = appContainer()
+    val musicPlayer = container.musicPlayer
     val entrance = rememberEntrance()
     val newest = remember(library) { library.songs.sortedByDescending { it.addedAtSec }.take(NEWEST_SONGS) }
+    val plays by container.playHistory.plays.collectAsStateWithLifecycle()
+    val playedLately = remember(library, plays) { PlayHistory.albumsPlayedLately(plays, library) }
     LazyColumn(contentPadding = listPadding()) {
         item(key = "shuffle") {
             ListRow(
@@ -263,27 +276,30 @@ private fun RecentPage(library: MusicLibrary, onOpenAlbum: (Album) -> Unit) {
                 modifier = Modifier.entrance(entrance, 0),
             )
         }
-        item(key = "added-label") { SectionLabel("recently added", Modifier.entrance(entrance, 1)) }
-        item(key = "added") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = 6.dp),
-                modifier = Modifier.entrance(entrance, 2),
-            ) {
-                items(library.recentlyAdded, key = { it.id }) { album ->
-                    AlbumTile(album, MusicLayout.ArtSmall, onClick = { onOpenAlbum(album) })
-                }
+        if (playedLately.isNotEmpty()) {
+            item(key = "lately-label") { SectionLabel("played lately", Modifier.entrance(entrance, 1)) }
+            item(key = "lately") {
+                AlbumStrip(playedLately, "lately", menus, onOpenAlbum, onOpenArtist, Modifier.entrance(entrance, 1))
             }
+        }
+        item(key = "added-label") { SectionLabel("recently added", Modifier.entrance(entrance, 2)) }
+        item(key = "added") {
+            AlbumStrip(library.recentlyAdded, "added", menus, onOpenAlbum, onOpenArtist, Modifier.entrance(entrance, 2))
         }
         item(key = "newest-label") { SectionLabel("newest songs", Modifier.entrance(entrance, 3)) }
         items(newest.size, key = { "new-${newest[it].id}" }) { i ->
-            SongRow(
-                song = newest[i],
-                isCurrent = false,
-                showArt = true,
-                onClick = { musicPlayer.play(newest, i) },
-                modifier = Modifier.entrance(entrance, 4 + i),
-            )
+            val song = newest[i]
+            Box {
+                SongRow(
+                    song = song,
+                    isCurrent = false,
+                    showArt = true,
+                    onClick = { musicPlayer.play(newest, i) },
+                    onLongClick = { menus.openFor = "new-${song.id}" },
+                    modifier = Modifier.entrance(entrance, 4 + i),
+                )
+                if (menus.openFor == "new-${song.id}") SongMenu(song, menus, onOpenAlbum, onOpenArtist)
+            }
         }
     }
 }
@@ -313,8 +329,33 @@ private fun ArtistsPage(library: MusicLibrary, state: LazyListState, onOpenArtis
     }
 }
 
+/** A sideways row of album tiles. Hold one for its menu. [keyPrefix] keeps two strips' menus apart. */
 @Composable
-private fun AlbumsPage(albums: List<Album>, onOpenAlbum: (Album) -> Unit) {
+private fun AlbumStrip(
+    albums: List<Album>,
+    keyPrefix: String,
+    menus: MusicMenus,
+    onOpenAlbum: (Album) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = 6.dp),
+        modifier = modifier,
+    ) {
+        items(albums, key = { it.id }) { album ->
+            val key = "$keyPrefix-${album.id}"
+            Box {
+                AlbumTile(album, MusicLayout.ArtSmall, onClick = { onOpenAlbum(album) }, onLongClick = { menus.openFor = key })
+                if (menus.openFor == key) AlbumMenu(album, menus, onOpenArtist)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumsPage(albums: List<Album>, menus: MusicMenus, onOpenAlbum: (Album) -> Unit, onOpenArtist: (String) -> Unit) {
     val entrance = rememberEntrance()
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -323,18 +364,31 @@ private fun AlbumsPage(albums: List<Album>, onOpenAlbum: (Album) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         itemsIndexed(albums, key = { _, album -> album.id }) { index, album ->
-            AlbumTile(
-                album = album,
-                artSize = null,
-                onClick = { onOpenAlbum(album) },
-                modifier = Modifier.entrance(entrance, index),
-            )
+            Box {
+                AlbumTile(
+                    album = album,
+                    artSize = null,
+                    onClick = { onOpenAlbum(album) },
+                    onLongClick = { menus.openFor = album.id },
+                    modifier = Modifier.entrance(entrance, index),
+                )
+                if (menus.openFor == album.id) AlbumMenu(album, menus, onOpenArtist)
+            }
         }
     }
 }
 
 @Composable
-private fun SongsPage(library: MusicLibrary, player: PlayerState, state: LazyListState, onJump: () -> Unit, onPlay: (Int) -> Unit) {
+private fun SongsPage(
+    library: MusicLibrary,
+    player: PlayerState,
+    state: LazyListState,
+    menus: MusicMenus,
+    onOpenAlbum: (Album) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onJump: () -> Unit,
+    onPlay: (Int) -> Unit,
+) {
     val entrance = rememberEntrance()
     // Song index in library.songs, for "play from here".
     val indexOf = remember(library) { library.songs.withIndex().associate { (i, s) -> s.id to i } }
@@ -348,12 +402,16 @@ private fun SongsPage(library: MusicLibrary, player: PlayerState, state: LazyLis
             section.items.forEach { song ->
                 val index = row++
                 item(key = "s-${song.id}", contentType = "song") {
-                    SongRow(
-                        song = song,
-                        isCurrent = player.current?.id == song.id,
-                        onClick = { onPlay(indexOf.getValue(song.id)) },
-                        modifier = Modifier.entrance(entrance, index),
-                    )
+                    Box {
+                        SongRow(
+                            song = song,
+                            isCurrent = player.current?.id == song.id,
+                            onClick = { onPlay(indexOf.getValue(song.id)) },
+                            onLongClick = { menus.openFor = "s-${song.id}" },
+                            modifier = Modifier.entrance(entrance, index),
+                        )
+                        if (menus.openFor == "s-${song.id}") SongMenu(song, menus, onOpenAlbum, onOpenArtist)
+                    }
                 }
             }
         }
@@ -362,12 +420,25 @@ private fun SongsPage(library: MusicLibrary, player: PlayerState, state: LazyLis
 
 /** Art with the album name and artist under it. [artSize] null = fill the grid cell. */
 @Composable
-fun AlbumTile(album: Album, artSize: androidx.compose.ui.unit.Dp?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AlbumTile(
+    album: Album,
+    artSize: androidx.compose.ui.unit.Dp?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+) {
     val colors = DueNorthTheme.colors
+    val haptics = LocalHapticFeedback.current
     Column(
         modifier
             .then(if (artSize != null) Modifier.width(artSize) else Modifier.fillMaxWidth())
-            .clickable(onClickLabel = "open album", role = Role.Button, onClick = onClick),
+            .combinedClickable(
+                onClickLabel = "open album",
+                role = Role.Button,
+                onLongClickLabel = "more options",
+                onLongClick = onLongClick?.let { open -> { haptics.performHapticFeedback(HapticFeedbackType.LongPress); open() } },
+                onClick = onClick,
+            ),
     ) {
         AlbumArt(
             album.artworkKey,

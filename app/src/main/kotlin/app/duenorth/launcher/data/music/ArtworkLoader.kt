@@ -3,14 +3,17 @@ package app.duenorth.launcher.data.music
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import app.duenorth.launcher.data.music.online.OnlineArtwork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Loads album art, fully offline, from the files themselves. No image
@@ -22,8 +25,24 @@ import kotlinx.coroutines.withContext
  *
  * Used by the UI (via rememberArtwork) and by the player service, which
  * shows the same picture on the lock screen and in the notification.
+ *
+ * When a file has no cover and settings › music › find missing album art
+ * is on, [online] looks one up by album and artist name and saves it:
+ *
+ *   memory cache ─▶ the file's own cover ─▶ saved online cover ─▶ look it up online
  */
-class ArtworkLoader(private val context: Context) {
+class ArtworkLoader(
+    private val context: Context,
+    private val online: OnlineArtwork,
+    /** settings › music › find missing album art. */
+    private val onlineEnabled: () -> Boolean,
+) {
+    /**
+     * Which album a key belongs to (artist, title), for online look-ups.
+     * Filled in by LibraryRepository whenever the library is (re)read.
+     */
+    @Volatile
+    var albumNames: Map<String, AlbumNames> = emptyMap()
 
     /** Sized in kilobytes: ~32 MB of decoded pictures. */
     private val cache = object : LruCache<String, Bitmap>(32 * 1024) {
@@ -42,16 +61,51 @@ class ArtworkLoader(private val context: Context) {
         val k = cacheKey(key, sizePx)
         cache.get(k)?.let { return it }
         if (missing.get(k) == true) return null
-        return withContext(Dispatchers.IO) {
-            decodes.withPermit { loadNow(key, sizePx) }
-        }.also { bitmap ->
-            if (bitmap != null) cache.put(k, bitmap) else missing.put(k, true)
+        val local = withContext(Dispatchers.IO) {
+            decodes.withPermit { loadNow(key, sizePx) ?: loadSavedOnline(key, sizePx) }
         }
+        if (local != null) return local.also { cache.put(k, it) }
+
+        // Nothing on the phone. Look it up online (outside the decode permit:
+        // a slow network must never hold up covers that are on the phone).
+        val names = albumNames[key]
+        if (names == null || !onlineEnabled() || online.knownMissing(names.artist, names.album)) {
+            missing.put(k, true)
+            return null
+        }
+        val file = online.fetch(names.artist, names.album) ?: return null // offline: no "missing" mark, retry later
+        return withContext(Dispatchers.IO) { decodeFile(file, sizePx) }?.also { cache.put(k, it) }
+    }
+
+    /** Forget "no picture" answers, e.g. after online look-ups are switched on. */
+    fun forgetMissing() = missing.evictAll()
+
+    /** Drops every picture from memory, e.g. after saved covers were deleted. */
+    fun clearMemory() {
+        cache.evictAll()
+        missing.evictAll()
     }
 
     /** Blocking version for the player service's background thread. */
     fun loadBlocking(key: String, sizePx: Int): Bitmap? =
-        cache.get(cacheKey(key, sizePx)) ?: loadNow(key, sizePx)?.also { cache.put(cacheKey(key, sizePx), it) }
+        cache.get(cacheKey(key, sizePx))
+            ?: (loadNow(key, sizePx) ?: loadSavedOnline(key, sizePx))?.also { cache.put(cacheKey(key, sizePx), it) }
+
+    /** A cover fetched online earlier, from disk. Never touches the network. */
+    private fun loadSavedOnline(key: String, sizePx: Int): Bitmap? {
+        val names = albumNames[key] ?: return null
+        val file = online.cached(names.artist, names.album) ?: return null
+        return decodeFile(file, sizePx)
+    }
+
+    /** Decodes a jpeg at roughly [sizePx]: inSampleSize skips pixels while reading, saving memory. */
+    private fun decodeFile(file: File, sizePx: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= sizePx) sample *= 2
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
 
     private fun loadNow(key: String, sizePx: Int): Bitmap? = runCatching {
         when {
@@ -63,6 +117,9 @@ class ArtworkLoader(private val context: Context) {
             else -> null
         }
     }.getOrNull()
+
+    /** The names an online look-up searches for. */
+    data class AlbumNames(val artist: String, val album: String)
 
     /** Small and large requests are cached separately: a 52dp thumb shouldn't be stretched to 360dp. */
     private fun cacheKey(key: String, sizePx: Int) = "$key@${if (sizePx > SMALL_PX) "l" else "s"}"

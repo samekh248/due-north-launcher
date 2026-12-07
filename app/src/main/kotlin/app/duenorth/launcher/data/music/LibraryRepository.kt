@@ -40,6 +40,7 @@ class LibraryRepository(
     private val context: Context,
     private val prefs: MusicPrefs,
     private val scope: CoroutineScope,
+    private val artwork: ArtworkLoader,
 ) {
     private val mediaStore = MediaStoreSource(context.contentResolver)
 
@@ -57,7 +58,12 @@ class LibraryRepository(
             if (!hasAudioPermission()) {
                 flowOf(LibraryState.NeedsSource(accessLost = true))
             } else {
-                mediaStore.songs().map { LibraryState.Ready(MusicLibrary.from(it)) }
+                mediaStore.songs().map { songs ->
+                    val library = MusicLibrary.from(songs)
+                    // Tell the art loader each album's names, for online cover look-ups.
+                    artwork.albumNames = library.albums.associate { it.artworkKey to ArtworkLoader.AlbumNames(it.artist, it.title) }
+                    LibraryState.Ready(library)
+                }
             }
     }
 

@@ -43,6 +43,13 @@ data class AlbumRoute(val albumId: String, val title: String, val artist: String
 @Serializable
 data class ArtistRoute(val name: String) : NavKey
 
+/**
+ * One playlist: one you made (its id), or an automatic one ("auto:most",
+ * "auto:recent"). The name rides along for the ghost word.
+ */
+@Serializable
+data class PlaylistRoute(val id: String, val name: String) : NavKey
+
 /** Up next (the play queue). */
 @Serializable
 data object QueueRoute : NavKey

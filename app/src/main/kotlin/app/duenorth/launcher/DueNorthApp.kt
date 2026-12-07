@@ -2,6 +2,12 @@ package app.duenorth.launcher
 
 import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import app.duenorth.launcher.feature.music.LocalSharedTransitionScope
+import app.duenorth.launcher.feature.music.PlaylistScreen
+import app.duenorth.launcher.navigation.PlaylistRoute
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,6 +72,7 @@ import app.duenorth.launcher.navigation.shellChromeFor
  *   └─ DueNorthShell (title · ghost word · arrow; never rebuilt)
  *      └─ NavDisplay (swaps the content: home / all apps / settings …)
  */
+@OptIn(ExperimentalSharedTransitionApi::class) // SharedTransitionLayout (album art flight, SharedArt.kt)
 @Composable
 fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests: Int, settingsRequests: Int) {
     // The back stack is a list we own. It survives rotation and process death.
@@ -140,79 +147,94 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     ) {
         // Reduce motion: screens only cross-fade.
         val fullMotion = DueNorthTheme.motion.fullMotion
-        NavDisplay(
-            backStack = backStack,
-            onBack = { navigator.back() },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(), // keeps scroll position etc. per screen
-                rememberViewModelStoreNavEntryDecorator(),      // gives each screen its own ViewModels
-            ),
-            // Screens rise in from the bottom and sink away (see screenTransition below).
-            // (Unless all apps was opened by a swipe: then it pans sideways, see panTransition.)
-            // (Unless a swipe did it: then it pans sideways, see panTransition.)
-            transitionSpec = { if (panSideways) panTransition(fullMotion, forward = true) else screenTransition(fullMotion) },
-            popTransitionSpec = { if (panSideways) panTransition(fullMotion, forward = false) else screenTransition(fullMotion) },
-            predictivePopTransitionSpec = { _ ->
-                if (panSideways) panTransition(fullMotion, forward = false) else screenTransition(fullMotion)
-            },
-            entryProvider = entryProvider {
-                entry<HomeRoute> {
-                    HomeScreen(
-                        settings = settings,
-                        onOpenMusic = navigator::openMusic,
-                        onOpenNowPlaying = navigator::openNowPlaying,
-                        onOpenSettings = navigator::openSettings,
-                        onSwipeToAllApps = {
-                            panSideways = true
-                            navigator.openAllApps()
-                        },
-                    )
-                }
-                entry<AllAppsRoute> { route ->
-                    SwipeHome(swipeHome) { AllAppsScreen(focusSearch = route.focusSearch) }
-                }
-                entry<MusicRoute> {
-                    MusicHubScreen(
-                        pivot = musicPivot,
-                        onPivotChange = { musicPivot = it },
-                        onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
-                        onOpenArtist = { navigator.open(ArtistRoute(it)) },
-                        onOpenNowPlaying = navigator::openNowPlaying,
-                    )
-                }
-                entry<AlbumRoute> { route ->
-                    AlbumScreen(
-                        albumId = route.albumId,
-                        onOpenArtist = { navigator.open(ArtistRoute(it)) },
-                        onOpenNowPlaying = navigator::openNowPlaying,
-                    )
-                }
-                entry<ArtistRoute> { route ->
-                    ArtistScreen(
-                        name = route.name,
-                        onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
-                        onOpenNowPlaying = navigator::openNowPlaying,
-                    )
-                }
-                entry<NowPlayingRoute> {
-                    NowPlayingScreen(
-                        onOpenQueue = { navigator.open(QueueRoute) },
-                        onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
-                        onOpenArtist = { navigator.open(ArtistRoute(it)) },
-                        onOpenLibrary = navigator::openMusic,
-                    )
-                }
-                entry<QueueRoute> {
-                    QueueScreen(onOpenNowPlaying = navigator::back)
-                }
-                entry<SettingsRoute> {
-                    SwipeHome(swipeHome) { SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) }) }
-                }
-                entry<SettingsCategoryRoute> { route ->
-                    SwipeHome(swipeHome) { SettingsCategoryScreen(category = route.category) }
-                }
-            },
-        )
+        // Lets the album art fly from the mini player into now playing (SharedArt.kt).
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { navigator.back() },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(), // keeps scroll position etc. per screen
+                        rememberViewModelStoreNavEntryDecorator(),      // gives each screen its own ViewModels
+                    ),
+                    // Screens rise in from the bottom and sink away (see screenTransition below).
+                    // (Unless all apps was opened by a swipe: then it pans sideways, see panTransition.)
+                    // (Unless a swipe did it: then it pans sideways, see panTransition.)
+                    transitionSpec = { if (panSideways) panTransition(fullMotion, forward = true) else screenTransition(fullMotion) },
+                    popTransitionSpec = { if (panSideways) panTransition(fullMotion, forward = false) else screenTransition(fullMotion) },
+                    predictivePopTransitionSpec = { _ ->
+                        if (panSideways) panTransition(fullMotion, forward = false) else screenTransition(fullMotion)
+                    },
+                    entryProvider = entryProvider {
+                        entry<HomeRoute> {
+                            HomeScreen(
+                                settings = settings,
+                                onOpenMusic = navigator::openMusic,
+                                onOpenNowPlaying = navigator::openNowPlaying,
+                                onOpenSettings = navigator::openSettings,
+                                onSwipeToAllApps = {
+                                    panSideways = true
+                                    navigator.openAllApps()
+                                },
+                            )
+                        }
+                        entry<AllAppsRoute> { route ->
+                            SwipeHome(swipeHome) { AllAppsScreen(focusSearch = route.focusSearch) }
+                        }
+                        entry<MusicRoute> {
+                            MusicHubScreen(
+                                pivot = musicPivot,
+                                onPivotChange = { musicPivot = it },
+                                onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
+                                onOpenArtist = { navigator.open(ArtistRoute(it)) },
+                                onOpenPlaylist = { id, name -> navigator.open(PlaylistRoute(id, name)) },
+                                onOpenNowPlaying = navigator::openNowPlaying,
+                            )
+                        }
+                        entry<PlaylistRoute> { route ->
+                            PlaylistScreen(
+                                playlistId = route.id,
+                                onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
+                                onOpenArtist = { navigator.open(ArtistRoute(it)) },
+                                onDeleted = navigator::back,
+                                onOpenNowPlaying = navigator::openNowPlaying,
+                            )
+                        }
+                        entry<AlbumRoute> { route ->
+                            AlbumScreen(
+                                albumId = route.albumId,
+                                onOpenArtist = { navigator.open(ArtistRoute(it)) },
+                                onOpenNowPlaying = navigator::openNowPlaying,
+                            )
+                        }
+                        entry<ArtistRoute> { route ->
+                            ArtistScreen(
+                                name = route.name,
+                                onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
+                                onOpenNowPlaying = navigator::openNowPlaying,
+                            )
+                        }
+                        entry<NowPlayingRoute> {
+                            NowPlayingScreen(
+                                onOpenQueue = { navigator.open(QueueRoute) },
+                                onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
+                                onOpenArtist = { navigator.open(ArtistRoute(it)) },
+                                onOpenLibrary = navigator::openMusic,
+                            )
+                        }
+                        entry<QueueRoute> {
+                            QueueScreen(onOpenNowPlaying = navigator::back)
+                        }
+                        entry<SettingsRoute> {
+                            SwipeHome(swipeHome) { SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) }) }
+                        }
+                        entry<SettingsCategoryRoute> { route ->
+                            SwipeHome(swipeHome) { SettingsCategoryScreen(category = route.category) }
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 

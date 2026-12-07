@@ -82,6 +82,7 @@ class MusicPlayer(
     private val context: Context,
     private val scope: CoroutineScope,
     private val store: QueueStore,
+    private val history: PlayHistory,
 ) {
     private var controller: MediaController? = null
     private var connecting: ListenableFuture<MediaController>? = null
@@ -92,6 +93,9 @@ class MusicPlayer(
 
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    /** The song we last counted as played, so pausing and resuming doesn't count twice. */
+    private var countedId: String? = null
 
     /** Saves are funnelled through here so a burst of changes writes once. */
     private val saves = Channel<SavedQueue>(Channel.CONFLATED)
@@ -176,6 +180,25 @@ class MusicPlayer(
         }
     }
 
+    /**
+     * Puts songs right after the current one. (With shuffle on, Media3 slots
+     * new songs into the shuffle order at random, so "next" is a best effort
+     * there; with shuffle off it's exact.)
+     */
+    fun playNext(list: List<Song>) {
+        if (list.isEmpty()) return
+        remember(list)
+        withController { c ->
+            if (c.mediaItemCount == 0) {
+                c.setMediaItems(list.map(::toMediaItem))
+                c.prepare()
+                c.play()
+            } else {
+                c.addMediaItems(c.currentMediaItemIndex + 1, list.map(::toMediaItem))
+            }
+        }
+    }
+
     /** Plays a song that's already in the queue. */
     fun jumpTo(index: Int) = withController { c ->
         c.seekToDefaultPosition(index)
@@ -249,6 +272,7 @@ class MusicPlayer(
         override fun onEvents(player: Player, events: Player.Events) {
             val c = controller ?: return
             publish(c)
+            countPlay(c, events)
             if (events.containsAny(
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_TIMELINE_CHANGED,
@@ -259,6 +283,19 @@ class MusicPlayer(
             ) {
                 save(c)
             }
+        }
+    }
+
+    /**
+     * A song counts as played once it actually starts making sound. A new
+     * song (or the same one again, on repeat) resets the count guard.
+     */
+    private fun countPlay(c: MediaController, events: Player.Events) {
+        if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) countedId = null
+        val id = c.currentMediaItem?.mediaId ?: return
+        if (c.isPlaying && id != countedId) {
+            countedId = id
+            history.record(id)
         }
     }
 

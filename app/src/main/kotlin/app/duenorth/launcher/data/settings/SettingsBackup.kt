@@ -81,6 +81,8 @@ object SettingsCodec {
             setProperty("arrow_shortcuts", SavedList.encode(s.arrowShortcuts))
             setProperty("arrow_shortcuts_on", s.arrowShortcutsOn.toString())
             setProperty("music_on_home", s.musicOnHome.toString())
+            setProperty("online_album_art", s.onlineAlbumArt.toString())
+            setProperty("online_lyrics", s.onlineLyrics.toString())
             setProperty("text_size", s.textSize.name)
             setProperty("reduce_motion", s.reduceMotion.toString())
             setProperty("hand", s.hand.name)
@@ -116,6 +118,8 @@ object SettingsCodec {
             arrowShortcuts = SavedList.decode(props.getProperty("arrow_shortcuts")),
             arrowShortcutsOn = bool("arrow_shortcuts_on", d.arrowShortcutsOn),
             musicOnHome = bool("music_on_home", d.musicOnHome),
+            onlineAlbumArt = bool("online_album_art", d.onlineAlbumArt),
+            onlineLyrics = bool("online_lyrics", d.onlineLyrics),
             textSize = enumOr(props.getProperty("text_size"), d.textSize),
             reduceMotion = bool("reduce_motion", d.reduceMotion),
             hand = enumOr(props.getProperty("hand"), d.hand),

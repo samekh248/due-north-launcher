@@ -9,6 +9,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +81,7 @@ import app.duenorth.launcher.feature.music.PlayPauseButton
 import app.duenorth.launcher.feature.music.SwitchWord
 import app.duenorth.launcher.feature.music.openMusicApp
 import app.duenorth.launcher.feature.music.rememberLivePosition
+import app.duenorth.launcher.feature.music.sharedArt
 import app.duenorth.launcher.feature.music.tabular
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -136,6 +140,8 @@ private fun FullPlayer(
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
     val entrance = rememberEntrance()
+    // Lyrics take the art's place while on. Saved, so it survives rotation.
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier
@@ -158,16 +164,31 @@ private fun FullPlayer(
                 },
         )
         Spacer(Modifier.height(12.dp))
-        SwipeableArt(
-            song = song,
-            queuePosition = state.queuePosition,
-            onNext = player::next,
-            onPrevious = player::previous,
-            modifier = Modifier
+        Box(
+            Modifier
                 .weight(1f, fill = false)
                 .aspectRatio(1f)
                 .entrance(entrance, 1),
-        )
+        ) {
+            AnimatedContent(
+                targetState = showLyrics,
+                transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) },
+                label = "artOrLyrics",
+            ) { lyrics ->
+                if (lyrics) {
+                    LyricsPanel(song, state, onSeek = player::seekTo, modifier = Modifier.fillMaxSize())
+                } else {
+                    SwipeableArt(
+                        song = song,
+                        queuePosition = state.queuePosition,
+                        onNext = player::next,
+                        onPrevious = player::previous,
+                        // sharedArt: grows out of the mini player's cover (SharedArt.kt).
+                        modifier = Modifier.sharedArt().fillMaxSize(),
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(18.dp))
         Column(Modifier.entrance(entrance, 2)) {
             AnimatedContent(
@@ -201,7 +222,10 @@ private fun FullPlayer(
             onNext = player::next,
             modifier = Modifier.fillMaxWidth().entrance(entrance, 4),
         )
-        Row(Modifier.entrance(entrance, 5), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).entrance(entrance, 5),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
             SwitchWord("shuffle", if (state.shuffle) "on" else "off", on = state.shuffle, onClick = player::toggleShuffle)
             SwitchWord(
                 name = "repeat",
@@ -213,6 +237,7 @@ private fun FullPlayer(
                 on = state.repeat != RepeatMode.Off,
                 onClick = player::cycleRepeat,
             )
+            SwitchWord("lyrics", if (showLyrics) "on" else "off", on = showLyrics, onClick = { showLyrics = !showLyrics })
         }
         UpNextPeek(state.upNext.firstOrNull()?.song, onOpenQueue, Modifier.entrance(entrance, 6))
     }

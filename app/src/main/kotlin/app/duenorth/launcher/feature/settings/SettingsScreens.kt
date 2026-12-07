@@ -105,6 +105,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
+    val music = rememberMusicOptions()
     val actions = rememberSettingsActions(viewModel)
     LifecycleResumeEffect(Unit) {
         viewModel.refreshAccess()
@@ -120,7 +121,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, modifier: Modifie
     val hits = if (text.isBlank()) {
         emptyList()
     } else {
-        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts) }
+        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music) }
         searchSettings(text, all)
     }
 
@@ -177,9 +178,10 @@ fun SettingsCategoryScreen(category: SettingsCategory, modifier: Modifier = Modi
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
+    val music = rememberMusicOptions()
     val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
-    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts)
+    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music)
     val entrance = rememberEntrance()
 
     LazyColumn(

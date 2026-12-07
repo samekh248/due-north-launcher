@@ -2,9 +2,16 @@
 <!--
   The manifest tells Android what this app is and what it may do.
 
-  Due North has NO internet permission: nothing can leave the phone, by
-  construction. Everything else is opt-in, from settings › privacy, and the
-  app works fully without it:
+  Due North works fully offline. Its only use of the internet is the music
+  player's look-ups, each with its own switch in settings › music:
+
+    INTERNET               missing album art (MusicBrainz + Cover Art Archive)
+                           and synced lyrics (LRCLIB). Only song, album and
+                           artist names are sent, never your files. Results
+                           are saved on the phone, so they work offline after.
+
+  Everything else is opt-in, from settings › privacy, and the app works
+  fully without it:
 
     READ_CALENDAR          today's events on the calendar row (runtime prompt)
     READ_MEDIA_AUDIO       the music player's library: songs saved on the
@@ -24,6 +31,7 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

@@ -57,6 +57,10 @@ data class LauncherSettings(
     val arrowShortcutsOn: Boolean = true,
     // music
     val musicOnHome: Boolean = true,
+    /** Look up missing album covers online (MusicBrainz + Cover Art Archive). Only names are sent. */
+    val onlineAlbumArt: Boolean = true,
+    /** Look up synced lyrics online (LRCLIB). Only song, artist and album names are sent. */
+    val onlineLyrics: Boolean = true,
     // accessibility
     val textSize: TextSize = TextSize.Default,
     val reduceMotion: Boolean = false,
