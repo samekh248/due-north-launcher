@@ -42,12 +42,14 @@ data class MusicOptions(
     val onPlexCancel: () -> Unit = {},
     val onPlexSync: () -> Unit = {},
     val onPlexServer: (PlexServer) -> Unit = {},
+    val onPlexLibrary: (key: String, show: Boolean) -> Unit = { _, _ -> },
     val onPlexSignOut: () -> Unit = {},
     val onRemoveDownloads: () -> Unit = {},
+    val onOpenDownloads: () -> Unit = {},
 )
 
 @Composable
-fun rememberMusicOptions(): MusicOptions {
+fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}): MusicOptions {
     val container = appContainer()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -86,6 +88,7 @@ fun rememberMusicOptions(): MusicOptions {
         onPlexCancel = container.plex::cancelSignIn,
         onPlexSync = container.plex::sync,
         onPlexServer = container.plex::chooseServer,
+        onPlexLibrary = container.plex::showLibrary,
         onPlexSignOut = {
             container.plex.signOut()
             scope.launch {
@@ -94,6 +97,7 @@ fun rememberMusicOptions(): MusicOptions {
             }
         },
         onRemoveDownloads = { scope.launch { container.plexDownloads.removeAll() } },
+        onOpenDownloads = onOpenDownloads,
     )
 }
 
@@ -104,10 +108,16 @@ fun rememberMusicOptions(): MusicOptions {
  *   signing in   finish signing in        approve in the browser tab · tap to cancel
  *   signed in    plex · basement nas      4,210 songs · synced 5 min ago · tap to sync
  *                plex server              basement nas  dads server      (2+ servers)
- *                remove downloads         1.2 gb saved for offline
+ *                music · audiobooks       one switch per library            (2+ libraries)
+ *                plex offline mode        only downloaded songs show and play
+ *                manage downloads         1.2 gb saved for offline ▸ downloads screen
  *                sign out of plex
  */
-private fun plexItems(music: MusicOptions): List<SettingItem> = when (val p = music.plex) {
+private fun plexItems(
+    s: LauncherSettings,
+    music: MusicOptions,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = when (val p = music.plex) {
     PlexState.SignedOut -> listOf(
         SettingItem.Action(
             "plex", "sign in to plex",
@@ -123,6 +133,7 @@ private fun plexItems(music: MusicOptions): List<SettingItem> = when (val p = mu
             "plex",
             "plex · ${p.server?.name?.lowercase() ?: "no server yet"}",
             when {
+                s.plexOffline -> "offline mode · showing only downloaded songs"
                 p.syncing -> "reading your server…"
                 p.problem != null -> "${p.problem} · tap to try again"
                 p.server == null -> "no plex server found on your account"
@@ -146,9 +157,30 @@ private fun plexItems(music: MusicOptions): List<SettingItem> = when (val p = mu
                 },
             )
         },
-        music.downloads?.let {
-            SettingItem.Action("plex_downloads", "remove downloads", "$it of plex songs saved for offline", music.onRemoveDownloads, extraSearch = "offline storage")
-        },
+    ) + p.libraries.takeIf { it.size > 1 }.orEmpty().map { library ->
+        val shown = library.key !in p.hiddenLibraries
+        val lastOne = shown && p.libraries.count { it.key !in p.hiddenLibraries } == 1
+        SettingItem.Toggle(
+            "plex_library_${library.key}",
+            "library · ${library.name.lowercase()}",
+            when {
+                lastOne -> "your only library switched on. turn another on first"
+                shown -> "its songs, albums and playlists show in music"
+                else -> "hidden from music. downloads from it stay saved"
+            },
+            shown, extraSearch = "plex library section audiobooks",
+        ) { music.onPlexLibrary(library.key, !shown) }
+    } + listOfNotNull(
+        SettingItem.Toggle(
+            "plex_offline", "plex offline mode",
+            "only downloaded plex songs show and play. nothing streams or syncs",
+            s.plexOffline, extraSearch = "airplane no connection downloads",
+        ) { update { it.copy(plexOffline = !it.plexOffline) } },
+        SettingItem.Action(
+            "plex_downloads", "manage downloads",
+            music.downloads?.let { "$it saved for offline · see, play or remove them" } ?: "nothing saved yet",
+            music.onOpenDownloads, extraSearch = "offline storage remove",
+        ),
         SettingItem.Action("plex_sign_out", "sign out of plex", "takes plex songs and downloads off the phone", music.onPlexSignOut, extraSearch = "log out"),
     )
 }
@@ -178,7 +210,7 @@ internal fun musicItems(s: LauncherSettings, music: MusicOptions, update: ((Laun
             music.onClearHistory,
             extraSearch = "recently played most played forget",
         ),
-    ) + plexItems(music) + listOfNotNull(
+    ) + plexItems(s, music, update) + listOfNotNull(
         music.savedOnline?.let {
             SettingItem.Action(
                 "clear_saved_online", "remove saved art and lyrics",

@@ -61,6 +61,8 @@ data class LauncherSettings(
     val onlineAlbumArt: Boolean = true,
     /** Look up synced lyrics online (LRCLIB). Only song, artist and album names are sent. */
     val onlineLyrics: Boolean = true,
+    /** Plex offline mode: only downloaded Plex songs show and play; nothing streams or syncs. */
+    val plexOffline: Boolean = false,
     // accessibility
     val textSize: TextSize = TextSize.Default,
     val reduceMotion: Boolean = false,

@@ -94,6 +94,11 @@ class PlexDownloads(context: Context, private val scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) { files.forEach(File::delete) }
     }
 
+    /** Stops songs that haven't finished downloading yet. */
+    fun cancel(songIds: Collection<String>) {
+        songIds.forEach { work.cancelUniqueWork(UNIQUE + it) }
+    }
+
     suspend fun removeAll() {
         work.cancelAllWorkByTag(TAG)
         _downloaded.value = emptyMap()

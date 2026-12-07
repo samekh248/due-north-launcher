@@ -121,6 +121,7 @@ class SettingsRepository(
         this[Keys.musicOnHome] = s.musicOnHome
         this[Keys.onlineAlbumArt] = s.onlineAlbumArt
         this[Keys.onlineLyrics] = s.onlineLyrics
+        this[Keys.plexOffline] = s.plexOffline
         this[Keys.textSize] = s.textSize.name
         this[Keys.reduceMotion] = s.reduceMotion
         this[Keys.hand] = s.hand.name
@@ -148,6 +149,7 @@ class SettingsRepository(
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
             onlineAlbumArt = this[Keys.onlineAlbumArt] ?: defaults.onlineAlbumArt,
             onlineLyrics = this[Keys.onlineLyrics] ?: defaults.onlineLyrics,
+            plexOffline = this[Keys.plexOffline] ?: defaults.plexOffline,
             textSize = enumOrDefault(this[Keys.textSize], defaults.textSize),
             reduceMotion = this[Keys.reduceMotion] ?: defaults.reduceMotion,
             hand = enumOrDefault(this[Keys.hand], defaults.hand),
@@ -179,6 +181,7 @@ class SettingsRepository(
         val musicOnHome = booleanPreferencesKey("music_on_home")
         val onlineAlbumArt = booleanPreferencesKey("online_album_art")
         val onlineLyrics = booleanPreferencesKey("online_lyrics")
+        val plexOffline = booleanPreferencesKey("plex_offline")
         val textSize = stringPreferencesKey("text_size")
         val reduceMotion = booleanPreferencesKey("reduce_motion")
         val hand = stringPreferencesKey("hand")

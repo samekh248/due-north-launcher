@@ -50,6 +50,10 @@ data class ArtistRoute(val name: String) : NavKey
 @Serializable
 data class PlaylistRoute(val id: String, val name: String) : NavKey
 
+/** Plex songs saved on the phone, and offline mode. */
+@Serializable
+data object DownloadsRoute : NavKey
+
 /** Up next (the play queue). */
 @Serializable
 data object QueueRoute : NavKey

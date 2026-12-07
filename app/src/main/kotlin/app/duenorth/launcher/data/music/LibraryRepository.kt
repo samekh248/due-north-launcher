@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import app.duenorth.launcher.data.music.plex.PlexAccount
+import app.duenorth.launcher.data.music.plex.PlexDownloads
 import app.duenorth.launcher.data.music.plex.PlexState
 
 /** What the music screens should show. */
@@ -49,6 +50,9 @@ class LibraryRepository(
     private val scope: CoroutineScope,
     private val artwork: ArtworkLoader,
     private val plex: PlexAccount,
+    private val downloads: PlexDownloads,
+    /** settings › music › plex offline mode. */
+    private val plexOffline: Flow<Boolean>,
 ) {
     private val mediaStore = MediaStoreSource(context.contentResolver)
 
@@ -67,7 +71,14 @@ class LibraryRepository(
         if (local == null && !plexSignedIn) {
             return flowOf(LibraryState.NeedsSource(accessLost = choice == MusicSourceKind.Files))
         }
-        val remote = if (plexSignedIn) plex.songs else flowOf(emptyList())
+        // Offline mode: only the Plex songs saved on the phone.
+        val remote = if (!plexSignedIn) {
+            flowOf(emptyList())
+        } else {
+            combine(plex.songs, downloads.downloaded, plexOffline.distinctUntilChanged()) { songs, saved, offline ->
+                if (offline) songs.filter { it.id in saved } else songs
+            }
+        }
         return combine(local ?: flowOf(emptyList()), remote) { phone, server ->
             val library = MusicLibrary.from(merge(phone, server))
             // Tell the art loader each album's names, for online cover look-ups.

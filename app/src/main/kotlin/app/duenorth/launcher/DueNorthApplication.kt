@@ -74,11 +74,14 @@ class AppContainer(app: Application) {
     val onlineArtwork = OnlineArtwork(app)                          // missing covers (MusicBrainz + Cover Art Archive)
     val lyrics = LyricsRepository(app) { settingsRepository.settings.value?.onlineLyrics == true } // synced lyrics (LRCLIB)
     // Plex: your server's music, streamed or downloaded (data/music/plex/).
-    val plex = PlexAccount(app, appScope)                           // sign-in, server, its songs
+    val plex = PlexAccount(app, appScope) { settingsRepository.settings.value?.plexOffline == true } // sign-in, server, its songs
     val plexDownloads = PlexDownloads(app, appScope)                // songs saved for offline
     val plexArtwork = PlexArtwork(app, plex)                        // the server's covers, saved
     val artwork = ArtworkLoader(app, onlineArtwork, plexArtwork) { settingsRepository.settings.value?.onlineAlbumArt == true } // album art
-    val musicLibrary = LibraryRepository(app, MusicPrefs(app), appScope, artwork, plex) // songs, albums, artists
+    val musicLibrary = LibraryRepository(
+        app, MusicPrefs(app), appScope, artwork, plex, plexDownloads,
+        plexOffline = settingsRepository.settings.map { it?.plexOffline == true },
+    ) // songs, albums, artists
     val playHistory = PlayHistory(app, appScope)                    // what you've played, on the phone only
     val playlists = PlaylistStore(app, appScope)                    // playlists you made
     val musicPlayer = MusicPlayer(app, appScope, QueueStore(app), playHistory) // controls PlaybackService
@@ -94,6 +97,15 @@ class AppContainer(app: Application) {
         // Album art switched on: albums that had no cover get another look.
         appScope.launch {
             settingsRepository.settings.map { it?.onlineAlbumArt }.distinctUntilChanged().collect { artwork.forgetMissing() }
+        }
+        // Plex offline mode switched off: catch up with the server.
+        appScope.launch {
+            settingsRepository.settings.map { it?.plexOffline }.distinctUntilChanged().collect { offline ->
+                if (offline == false) {
+                    artwork.forgetMissing()
+                    plex.sync()
+                }
+            }
         }
     }
 }
