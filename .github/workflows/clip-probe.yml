@@ -8,7 +8,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -40,8 +40,20 @@ jobs:
             adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#bareVariants app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/bare-instrument.txt 2>&1 || true
             adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/bare || true
             adb logcat -d -t 3000 > probe/logcat-bare.txt || true
-            adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#realHome app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/home-instrument.txt 2>&1 || true
-            adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/home || true
+            adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#seedSettings app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/seed-instrument.txt 2>&1 || true
+            adb shell am force-stop app.duenorth.launcher
+            adb shell am start -W -n app.duenorth.launcher/.MainActivity || true
+            sleep 6
+            adb exec-out screencap -p > probe/home_0.png || true
+            sleep 2
+            adb exec-out screencap -p > probe/home_1.png || true
+            sleep 2
+            adb exec-out screencap -p > probe/home_2.png || true
+            adb shell settings put global animator_duration_scale 0
+            adb shell am force-stop app.duenorth.launcher
+            adb shell am start -W -n app.duenorth.launcher/.MainActivity || true
+            sleep 5
+            adb exec-out screencap -p > probe/home_static.png || true
             adb logcat -d -t 3000 > probe/logcat-home.txt || true
       - uses: actions/upload-artifact@v7
         if: always()

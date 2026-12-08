@@ -49,20 +49,14 @@ class MarqueeClipProbe {
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Only sets the scrolling text; CI then starts home with `am start` and screenshots it. */
     @Test
-    fun realHome() {
+    fun seedSettings() {
         val app = inst.targetContext.applicationContext as DueNorthApplication
         val repo = app.container.settingsRepository
         runBlocking { withTimeout(15_000) { repo.settings.first { it != null } } }
         repo.update { it.copy(marqueeText = "gggyyy jumpy quippy gyp", themeMode = ThemeMode.Dark) }
-        Thread.sleep(2_000)
-        ActivityScenario.launch(MainActivity::class.java).use {
-            Thread.sleep(3_000)
-            repeat(4) { i ->
-                shot("home_$i")
-                Thread.sleep(1_500)
-            }
-        }
+        Thread.sleep(3_000) // saved in the background
     }
 
     @Test
