@@ -39,6 +39,13 @@ object DueNorthLayout {
      *   208          └
      */
     val MarqueeTop = 12.dp
+    /**
+     * Empty room kept under the big Outfit lines (title, day word, scrolling
+     * text), as a fraction of their font size. Their line height equals the
+     * font size but the tails of g, y, p reach about 6% lower; a quarter
+     * leaves comfortable headroom. See descenderRoom() in DueNorthShell.kt.
+     */
+    const val DescenderRoom = 0.25f
     val SectionTop = 120.dp
     val SectionStart = 24.dp
     val ArrowTop = 114.dp
