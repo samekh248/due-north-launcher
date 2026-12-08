@@ -1,6 +1,7 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -474,7 +475,20 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
 private fun Marquee(text: String?) {
     AnimatedContent(
         targetState = text,
-        transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) },
+        transitionSpec = {
+            (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)))
+                // Don't clip. AnimatedContent normally cuts its content off at its own edges,
+                // and those edges are the 120sp line box. Outfit's g, y, p and q hang below
+                // that box (the line is as tall as the font size, the letters a bit taller),
+                // so the clip was slicing their tails off. Nothing here moves or resizes,
+                // so letting the letters spill past the box is safe:
+                //
+                //   ┌ line box ──────────────┐
+                //   │ good morning, everyone │
+                //   └──┬──────┬────────┬──┬──┘ ← old clip edge
+                //      ╰ g    ╰ g      ╰ y╯     ← tails now drawn in full
+                using SizeTransform(clip = false)
+        },
         label = "marquee",
         modifier = Modifier
             .fillMaxWidth()
@@ -525,6 +539,8 @@ private fun MarqueeLine(text: String) {
                 color = DueNorthTheme.colors.marquee,
                 maxLines = 1,
                 softWrap = false,
+                // Draw past the line box too (the tails of g and y), never trimmed.
+                overflow = TextOverflow.Visible,
                 modifier = Modifier.onSizeChanged { textPx = it.width },
             )
         },
