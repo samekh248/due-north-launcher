@@ -21,6 +21,7 @@ android {
         targetSdk = 37
         versionCode = 15
         versionName = "0.6.5"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" // TEMP: clip probe
     }
 
     signingConfigs {
@@ -115,4 +116,12 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+
+    // TEMP: clip probe (instrumented screenshot test), not for merge
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.junit)
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
