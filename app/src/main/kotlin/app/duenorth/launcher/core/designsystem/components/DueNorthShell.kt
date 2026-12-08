@@ -476,18 +476,18 @@ private fun Marquee(text: String?) {
     AnimatedContent(
         targetState = text,
         transitionSpec = {
-            (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)))
-                // Don't clip. AnimatedContent normally cuts its content off at its own edges,
-                // and those edges are the 120sp line box. Outfit's g, y, p and q hang below
-                // that box (the line is as tall as the font size, the letters a bit taller),
-                // so the clip was slicing their tails off. Nothing here moves or resizes,
-                // so letting the letters spill past the box is safe:
-                //
-                //   ┌ line box ──────────────┐
-                //   │ good morning, everyone │
-                //   └──┬──────┬────────┬──┬──┘ ← old clip edge
-                //      ╰ g    ╰ g      ╰ y╯     ← tails now drawn in full
-                using SizeTransform(clip = false)
+            // Don't clip. AnimatedContent normally cuts its content off at its own edges,
+            // and those edges are the 120sp line box. Outfit's g, y, p and q hang below
+            // that box (the line is as tall as the font size, the letters a bit taller),
+            // so the clip was slicing their tails off. Nothing here moves or resizes,
+            // so letting the letters spill past the box is safe:
+            //
+            //   ┌ line box ──────────────┐
+            //   │ good morning, everyone │
+            //   └──┬──────┬────────┬──┬──┘ ← old clip edge
+            //      ╰ g    ╰ g      ╰ y╯     ← tails now drawn in full
+            val crossfade = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
+            crossfade using SizeTransform(clip = false)
         },
         label = "marquee",
         modifier = Modifier
