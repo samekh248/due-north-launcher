@@ -52,10 +52,10 @@ object DueNorthMotion {
 
     /**
      * Your scrolling text glides across home at this steady speed, in dp per
-     * second: slow enough to read without chasing it. It enters from the
-     * right edge, leaves by the left, and then comes round again.
+     * second: brisk enough to feel alive, still easy to read. It loops like a
+     * ribbon, the start following the end one gap behind (DueNorthLayout.MarqueeGap).
      */
-    const val MARQUEE_DP_PER_SECOND = 34f
+    const val MARQUEE_DP_PER_SECOND = 50f
 
     /**
      * How far the accent glow slides at full tilt (tilt parallax). The violet

@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,6 +85,7 @@ import app.duenorth.launcher.core.designsystem.revealSource
 import app.duenorth.launcher.data.settings.Hand
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -468,12 +470,14 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
  * face, a little more opaque, on the line just above it:
  *
  *   ┌──────────────────────────────┐
- *   │   good morn‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹‹│ ← glides left at a steady, slow speed
- *   │ saturday                     │ ← ghost word, slightly overlapped
+ *   │ning, dustin    good morning, │ ← glides left at a steady speed; the next
+ *   │ saturday       └gap┘         │   pass follows close behind the end
+ *                                       (ghost word below, slightly overlapped)
  *
  * The first pass starts where the text would rest (so it's readable the
- * moment home appears); after that it enters from the right edge and leaves
- * by the left, again and again. With reduce motion it simply rests there.
+ * moment home appears). It loops like a ribbon: copies of the text sit one
+ * gap apart, so the start comes round again right after the end instead of
+ * waiting for the screen to empty. With reduce motion it simply rests there.
  *
  * It fades in and out when it appears, changes, or you leave home.
  */
@@ -510,12 +514,23 @@ private fun MarqueeLine(text: String) {
     val scrolling = DueNorthTheme.motion.fullMotion
     val density = LocalDensity.current
     val restPx = with(density) { DueNorthLayout.GhostStart.roundToPx() }
+    val gapPx = with(density) { DueNorthLayout.MarqueeGap.roundToPx() }
 
     // Widths in pixels, learned once things are measured. (0 = not yet.)
     var lanePx by remember { mutableIntStateOf(0) }
     var textPx by remember { mutableIntStateOf(0) }
 
-    // The text's x position, in pixels from the screen's left edge.
+    // One "period" = the text plus the gap after it. Copies sit one period apart:
+    //
+    //   x        x + period   x + 2·period
+    //   ├─ text ─┤gap├─ text ─┤gap├─ text ─┤ ...
+    //
+    // Enough copies to cover the screen even when x has slid a whole period left
+    // (short text needs several; long text needs two).
+    val periodPx = textPx + gapPx
+    val copies = if (scrolling && lanePx > 0 && textPx > 0) ceil(lanePx / periodPx.toFloat()).toInt() + 2 else 1
+
+    // The first copy's x position, in pixels from the screen's left edge.
     // Animatable is a value you can animate from a coroutine, step by step.
     val x = remember { Animatable(restPx.toFloat()) }
     LaunchedEffect(scrolling, lanePx, textPx) {
@@ -524,45 +539,54 @@ private fun MarqueeLine(text: String) {
             return@LaunchedEffect
         }
         val pxPerSecond = DueNorthMotion.MARQUEE_DP_PER_SECOND * density.density
-        // Glide from wherever it is now until it has left by the left edge, then
-        // jump to just past the right edge and go round again. Constant speed,
-        // so the time each pass takes depends on how far it has to travel.
+        // Glide left one period, then jump back one period. At that moment the
+        // second copy is exactly where the first one was, so the jump is invisible
+        // and the ribbon seems endless. Constant speed, so each glide's time
+        // depends on how far it has to travel.
         while (true) {
-            val end = -textPx.toFloat()
+            val end = -periodPx.toFloat()
             val millis = ((x.value - end) / pxPerSecond * 1_000).toInt().coerceAtLeast(0)
             x.animateTo(end, tween(millis, easing = LinearEasing))
-            x.snapTo(lanePx.toFloat())
+            x.snapTo(0f)
         }
     }
 
-    // A tiny custom layout: the lane is the full screen width, and the text
+    // A tiny custom layout: the lane is the full screen width, and each copy
     // inside is measured as wide as it likes (one long line, never wrapped).
     Layout(
         content = {
-            Text(
-                text = text,
-                style = DueNorthTheme.type.marquee,
-                color = DueNorthTheme.colors.marquee,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Visible,
-                modifier = Modifier
-                    .descenderRoom(DueNorthTheme.type.marquee.fontSize) // the tails of g, y, p
-                    .onSizeChanged { textPx = it.width },
-            )
+            repeat(copies) { index ->
+                Text(
+                    text = text,
+                    style = DueNorthTheme.type.marquee,
+                    color = DueNorthTheme.colors.marquee,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    modifier = Modifier
+                        .descenderRoom(DueNorthTheme.type.marquee.fontSize) // the tails of g, y, p
+                        .then(
+                            // The first copy reports its width and is what TalkBack reads;
+                            // the rest are just pictures of it.
+                            if (index == 0) Modifier.onSizeChanged { textPx = it.width } else Modifier.clearAndSetSemantics {},
+                        ),
+                )
+            }
         },
         modifier = Modifier.fillMaxWidth().onSizeChanged { lanePx = it.width },
     ) { measurables, constraints ->
-        val line = measurables.single().measure(Constraints(maxHeight = constraints.maxHeight))
-        layout(constraints.maxWidth, line.height) {
+        val lines = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
+        layout(constraints.maxWidth, lines.first().height) {
             if (scrolling) {
                 // place() ignores the mirrored right-hand layout: English always scrolls right to left.
-                // The x value is read inside the layer block, so each frame only moves pixels:
+                // The x value is read inside each layer block, so each frame only moves pixels:
                 // no recomposition, no re-measuring.
-                line.placeWithLayer(0, 0) { translationX = x.value }
+                lines.forEachIndexed { index, line ->
+                    line.placeWithLayer(0, 0) { translationX = x.value + index * periodPx }
+                }
             } else {
                 // At rest it hangs off the same edge as the ghost word (the right, in right-handed mode).
-                line.placeRelative(restPx, 0)
+                lines.first().placeRelative(restPx, 0)
             }
         }
     }

@@ -39,6 +39,8 @@ object DueNorthLayout {
      *   208          └
      */
     val MarqueeTop = 12.dp
+    /** Space between the end of your scrolling text and its start coming round again (about two letters). */
+    val MarqueeGap = 96.dp
     /**
      * Empty room kept under the big Outfit lines (title, day word, scrolling
      * text), as a fraction of their font size. Their line height equals the
