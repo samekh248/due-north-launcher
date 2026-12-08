@@ -54,7 +54,7 @@ jobs:
               im = Image.open(p).convert('RGB')
               print('IMG', p, im.size)
               w, h = im.size
-              top = im.crop((0, 0, w, h if 'variant_0' in p else int(h * 0.36)))
+              top = im.crop((0, 0, w, int(h * 0.36)))
               buf = io.BytesIO(); top.save(buf, 'PNG', optimize=True)
               b = base64.b64encode(buf.getvalue()).decode()
               print('B64BEGIN', p)

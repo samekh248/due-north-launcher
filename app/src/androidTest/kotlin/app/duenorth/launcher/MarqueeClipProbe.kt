@@ -23,6 +23,8 @@ import app.duenorth.launcher.data.settings.LauncherSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -77,28 +79,21 @@ class MarqueeClipProbe {
                 activity.setContent {
                     val dark = LauncherSettings(themeMode = ThemeMode.Dark)
                     when (step) {
-                        // 0: white text, then the theme's faint marquee colour, no wrappers.
-                        0 -> Column(Modifier.fillMaxSize().background(Color.Black)) {
-                            Spacer(Modifier.height(80.dp))
-                            Text(text, style = style, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.boxEdge())
-                            Spacer(Modifier.height(20.dp))
-                            Text(text, style = style, color = Color.White.copy(alpha = 0.5f), maxLines = 1, softWrap = false, modifier = Modifier.boxEdge())
-                            Spacer(Modifier.height(20.dp))
-                            LayeredLine { Text(text, style = style, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.boxEdge()) }
+                        // 0: replica of Marquee (AnimatedContent clip=false > Layout > tall box > Text), white.
+                        0 -> Box(Modifier.fillMaxSize().background(Color.Black)) { MarqueeReplica(text, style) }
+                        // 1: same replica under the shell's two full-screen graphics layers.
+                        1 -> Box(Modifier.fillMaxSize().background(Color.Black)) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { renderEffect = null }) {
+                                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f; translationX = 0f }) { MarqueeReplica(text, style) }
+                            }
                         }
-                        // 1: the real shell, scrolling text only (no day word).
-                        1 -> DueNorthTheme(dark) {
+                        // 2: the real shell, scrolling text only (no day word).
+                        2 -> DueNorthTheme(dark) {
                             DueNorthShell(ShellChrome(title = null, marquee = text, arrowLabel = "x"), null, {}) {}
                         }
-                        // 2: the real shell with the day word too.
-                        2 -> DueNorthTheme(dark) {
-                            DueNorthShell(ShellChrome(title = null, marquee = text, ghostWord = "tuesday", arrowLabel = "x"), null, {}) {}
-                        }
-                        // 3: the shell's theme, but the text drawn bare inside it at full white.
+                        // 3: the real shell with the day word too.
                         else -> DueNorthTheme(dark) {
-                            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                                Text(text, style = DueNorthTheme.type.marquee, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 80.dp).boxEdge())
-                            }
+                            DueNorthShell(ShellChrome(title = null, marquee = text, ghostWord = "tuesday", arrowLabel = "x"), null, {}) {}
                         }
                     }
                 }
@@ -107,8 +102,10 @@ class MarqueeClipProbe {
                 // Not onActivity: it can wait for the main thread to go idle, which never
                 // happens while the text scrolls.
                 android.os.Handler(android.os.Looper.getMainLooper()).post { step = n }
-                Thread.sleep(2_500)
-                shot("variant_$n")
+                Thread.sleep(3_000)
+                shot("variant_${n}a")
+                Thread.sleep(2_000)
+                shot("variant_${n}b")
             }
         }
     }
@@ -124,5 +121,27 @@ private fun LayeredLine(content: @Composable () -> Unit) {
     Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
         val line = measurables.single().measure(Constraints(maxHeight = constraints.maxHeight))
         layout(constraints.maxWidth, line.height) { line.placeWithLayer(0, 0) { translationX = 40f } }
+    }
+}
+
+@Composable
+private fun MarqueeReplica(text: String, style: androidx.compose.ui.text.TextStyle) {
+    AnimatedContent(
+        targetState = text,
+        transitionSpec = { (androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut()) using androidx.compose.animation.SizeTransform(clip = false) },
+        label = "replica",
+        modifier = Modifier.fillMaxWidth().padding(top = 80.dp),
+    ) { t ->
+        Layout(
+            content = {
+                Text(t, style = style, color = Color.White, maxLines = 1, softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                    modifier = Modifier.boxEdge())
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { measurables, constraints ->
+            val line = measurables.single().measure(Constraints(maxHeight = constraints.maxHeight))
+            layout(constraints.maxWidth, line.height) { line.placeRelative(60, 0) }
+        }
     }
 }
