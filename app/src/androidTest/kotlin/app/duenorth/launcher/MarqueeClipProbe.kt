@@ -12,6 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.components.DueNorthShell
+import app.duenorth.launcher.core.designsystem.components.ShellChrome
+import app.duenorth.launcher.data.settings.LauncherSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -63,26 +71,43 @@ class MarqueeClipProbe {
     fun bareVariants() {
         val style = DueNorthTypography().marquee
         val text = "gggyyy jumpy"
+        var step by mutableIntStateOf(0)
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
-                    Column(Modifier.fillMaxSize().background(Color.Black)) {
-                        Spacer(Modifier.height(80.dp))
-                        // 1: plain Text. Red line = bottom of its box.
-                        Text(text, style = style, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.boxEdge())
-                        Spacer(Modifier.height(40.dp))
-                        // 2: Text on its own layer inside a custom Layout (like MarqueeLine).
-                        LayeredLine { Text(text, style = style, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.boxEdge()) }
-                        Spacer(Modifier.height(40.dp))
-                        // 3: the same inside AnimatedContent with its default (clipping) size transform.
-                        AnimatedContent(targetState = text, label = "probe") { t ->
-                            LayeredLine { Text(t, style = style, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.boxEdge()) }
+                    val dark = LauncherSettings(themeMode = ThemeMode.Dark)
+                    when (step) {
+                        // 0: white text, then the theme's faint marquee colour, no wrappers.
+                        0 -> Column(Modifier.fillMaxSize().background(Color.Black)) {
+                            Spacer(Modifier.height(80.dp))
+                            Text(text, style = style, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.boxEdge())
+                            Spacer(Modifier.height(20.dp))
+                            Text(text, style = style, color = Color.White.copy(alpha = 0.5f), maxLines = 1, softWrap = false, modifier = Modifier.boxEdge())
+                            Spacer(Modifier.height(20.dp))
+                            LayeredLine { Text(text, style = style, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.boxEdge()) }
+                        }
+                        // 1: the real shell, scrolling text only (no day word).
+                        1 -> DueNorthTheme(dark) {
+                            DueNorthShell(ShellChrome(title = null, marquee = text, arrowLabel = "x"), null, {}) {}
+                        }
+                        // 2: the real shell with the day word too.
+                        2 -> DueNorthTheme(dark) {
+                            DueNorthShell(ShellChrome(title = null, marquee = text, ghostWord = "tuesday", arrowLabel = "x"), null, {}) {}
+                        }
+                        // 3: the shell's theme, but the text drawn bare inside it at full white.
+                        else -> DueNorthTheme(dark) {
+                            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                                Text(text, style = DueNorthTheme.type.marquee, color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 80.dp).boxEdge())
+                            }
                         }
                     }
                 }
             }
-            Thread.sleep(3_000)
-            shot("bare")
+            for (n in 0..3) {
+                scenario.onActivity { step = n }
+                Thread.sleep(2_500)
+                shot("variant_$n")
+            }
         }
     }
 }

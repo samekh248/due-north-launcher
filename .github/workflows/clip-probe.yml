@@ -40,20 +40,6 @@ jobs:
             adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#bareVariants app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/bare-instrument.txt 2>&1 || true
             adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/bare || true
             adb logcat -d -t 3000 > probe/logcat-bare.txt || true
-            adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#seedSettings app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/seed-instrument.txt 2>&1 || true
-            adb shell am force-stop app.duenorth.launcher
-            adb shell am start -W -n app.duenorth.launcher/.MainActivity || true
-            sleep 6
-            adb exec-out screencap -p > probe/home_0.png || true
-            sleep 2
-            adb exec-out screencap -p > probe/home_1.png || true
-            sleep 2
-            adb exec-out screencap -p > probe/home_2.png || true
-            adb shell settings put global animator_duration_scale 0
-            adb shell am force-stop app.duenorth.launcher
-            adb shell am start -W -n app.duenorth.launcher/.MainActivity || true
-            sleep 5
-            adb exec-out screencap -p > probe/home_static.png || true
             adb logcat -d -t 3000 > probe/logcat-home.txt || true
       - name: Print results into the log (artifacts can't be fetched from the sandbox)
         if: always()
@@ -68,7 +54,7 @@ jobs:
               im = Image.open(p).convert('RGB')
               print('IMG', p, im.size)
               w, h = im.size
-              top = im.crop((0, 0, w, min(h, int(h * 0.30))))
+              top = im.crop((0, 0, w, h if 'variant_0' in p else int(h * 0.36)))
               buf = io.BytesIO(); top.save(buf, 'PNG', optimize=True)
               b = base64.b64encode(buf.getvalue()).decode()
               print('B64BEGIN', p)
