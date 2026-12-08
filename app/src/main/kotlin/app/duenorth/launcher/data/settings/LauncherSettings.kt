@@ -1,6 +1,7 @@
 package app.duenorth.launcher.data.settings
 
 import app.duenorth.launcher.core.designsystem.AccentColor
+import app.duenorth.launcher.core.designsystem.IconColor
 
 /**
  * Everything the user can change, as one immutable value.
@@ -13,6 +14,8 @@ data class LauncherSettings(
     // look
     val themeMode: ThemeMode = ThemeMode.System,
     val accent: AccentColor = AccentColor.Orange,
+    /** settings › look › icons: home's row icons and quick access glyphs. Neutral = the spec's look. */
+    val iconColor: IconColor = IconColor.Neutral,
     val glowDrift: Boolean = true,
     val glass: GlassStrength = GlassStrength.Frosted,
     /** Your own photo behind the glass: a version stamp, 0 = none (see BackgroundImageRepository). */

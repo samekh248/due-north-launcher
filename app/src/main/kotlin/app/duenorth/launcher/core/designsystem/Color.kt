@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
  *
  * Rule from the spec: the accent only ever colours DATA (status lines, "on"
  * words). Names and icons stay neutral. Keep it that way when adding UI.
+ * The one exception is opt-in: settings › look › icons lets you colour home's
+ * icons ([IconColor]). That's its own token (homeIcon), never the accent.
  */
 
 /**
@@ -32,6 +34,33 @@ enum class AccentColor(val label: String, val color: Color, val onLight: Color) 
 
     /** The shade to use for small text on the current background. */
     fun forText(dark: Boolean): Color = if (dark) color else onLight
+}
+
+/**
+ * settings › look › icons: the colour of the icons on home (the line icons
+ * beside each row, pinned apps, and the glyphs in quick access).
+ *
+ * The spec keeps icons neutral, so [Neutral] (the text colour) is the
+ * default. The other choices reuse the eight accent shades, so an icon
+ * colour always looks like it belongs with the accent swatches, and on the
+ * light theme uses the darker shade that stays readable on the pale background.
+ *
+ * Stored by name, so reordering this list never changes anyone's choice.
+ */
+enum class IconColor(val label: String, val shade: AccentColor?) {
+    Neutral("neutral", null),
+    Orange("orange", AccentColor.Orange),
+    Magenta("magenta", AccentColor.Magenta),
+    Cyan("cyan", AccentColor.Cyan),
+    Lime("lime", AccentColor.Lime),
+    Red("red", AccentColor.Red),
+    Teal("teal", AccentColor.Teal),
+    Purple("purple", AccentColor.Purple),
+    Amber("amber", AccentColor.Amber),
+    ;
+
+    /** The colour to draw icons in, given the theme and its neutral text colour. */
+    fun resolve(dark: Boolean, neutral: Color): Color = shade?.forText(dark) ?: neutral
 }
 
 /** Every colour the UI uses. Components read these, never raw hex values. */
@@ -68,6 +97,8 @@ data class DueNorthColors(
     val wellLip: Color,
     val glowAccent: Color,
     val glowViolet: Color,
+    /** Icons on home and in quick access (settings › look › icons). Neutral unless you pick a colour. */
+    val homeIcon: Color,
     /** The huge faint day word behind the title. */
     val ghost: Color,
     /** Your scrolling text above the day word: the ghost's colour, a little more opaque. */
@@ -85,6 +116,7 @@ private val Violet = Color(0xFF7A5CFF)
  * @param glow settings › home › background glow. Off hides both glows.
  * @param glassAlpha settings › look › glass: tint opacity over the blur.
  * @param glassFallbackAlpha tint opacity where blur isn't available.
+ * @param iconColor settings › look › icons: the colour of home's icons.
  */
 fun dueNorthColors(
     dark: Boolean,
@@ -93,6 +125,7 @@ fun dueNorthColors(
     glow: Boolean = true,
     glassAlpha: Float = 0.62f,
     glassFallbackAlpha: Float = 0.82f,
+    iconColor: IconColor = IconColor.Neutral,
 ): DueNorthColors {
     val showGlow = glow && !highContrast
     return if (dark) {
@@ -114,6 +147,7 @@ fun dueNorthColors(
             wellLip = if (highContrast) Color.White.copy(alpha = 0.5f) else Color(0xFF3E414B).copy(alpha = 0.30f),
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.32f) else Color.Transparent,
             glowViolet = if (showGlow) Violet.copy(alpha = 0.26f) else Color.Transparent,
+            homeIcon = iconColor.resolve(dark = true, neutral = text),
             ghost = text.copy(alpha = 0.06f),
             marquee = text.copy(alpha = 0.11f),
             bevelHighlight = Color(0xFF40434D).copy(alpha = 0.55f),
@@ -138,6 +172,7 @@ fun dueNorthColors(
             wellLip = if (highContrast) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.60f),
             glowAccent = if (showGlow) accent.color.copy(alpha = 0.28f) else Color.Transparent,
             glowViolet = if (showGlow) Violet.copy(alpha = 0.22f) else Color.Transparent,
+            homeIcon = iconColor.resolve(dark = false, neutral = text),
             ghost = text.copy(alpha = 0.06f),
             marquee = text.copy(alpha = 0.11f),
             bevelHighlight = Color.White.copy(alpha = 0.95f),

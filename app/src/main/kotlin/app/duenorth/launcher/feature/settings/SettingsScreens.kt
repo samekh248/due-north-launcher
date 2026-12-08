@@ -40,6 +40,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +65,7 @@ import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.allapps.AppIconView
+import app.duenorth.launcher.feature.home.HomeRow
 
 /** Padding every settings list uses: 24dp sides (rows add 4dp), like home. */
 private val ListPadding = PaddingValues(
@@ -238,7 +241,8 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
             label = item.title,
             swatches = item.swatches,
             words = item.options.map { option ->
-                ChoiceWord(option.label, option.selected, option.accent?.forText(dark)) {
+                val swatch = option.accent?.forText(dark) ?: DueNorthTheme.colors.text.takeIf { option.neutralSwatch }
+                ChoiceWord(option.label, option.selected, swatch) {
                     if (!option.selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     option.onPick()
                 }
@@ -258,6 +262,7 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
             modifier = modifier,
         )
         is SettingItem.Label -> SectionLabel(item.title, modifier)
+        is SettingItem.IconPreview -> IconPreviewRow(item.title, modifier)
         is SettingItem.PickedApp -> PickedAppRow(item, modifier)
         is SettingItem.AddApp -> AddAppRow(item, modifier)
     }
@@ -458,4 +463,33 @@ private fun startSafely(context: Context, intent: Intent): Boolean = try {
 } catch (_: ActivityNotFoundException) {
     // Some phones lack a settings page; the caller decides what to try next.
     false
+}
+
+/** The icons home shows, in the order it shows them: the built-in rows, a pinned app, settings. */
+private val PreviewIcons = HomeRow.entries.map { it.icon } + DueNorthIcons.PinnedApp + DueNorthIcons.Settings
+
+/**
+ * settings › look › icons preview:
+ *
+ *   ♪  ☎  ✉  ◎  ◍  ▦  ⌖  ▣  ⚙
+ *
+ * Every icon reads DueNorthTheme.colors.homeIcon, which the theme animates,
+ * so tapping a swatch cross-fades the whole strip (a colour fade is fine
+ * under reduce motion, so there's nothing to switch off here). TalkBack
+ * reads it as one line, so it doesn't stop on nine unnamed pictures.
+ */
+@Composable
+private fun IconPreviewRow(description: String, modifier: Modifier = Modifier) {
+    val tint = DueNorthTheme.colors.homeIcon
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = DueNorthLayout.TapTarget)
+            .padding(horizontal = DueNorthLayout.RowInset)
+            .clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
+    ) {
+        PreviewIcons.forEach { icon -> LineIcon(icon, contentDescription = null, tint = tint) }
+    }
 }

@@ -1,6 +1,7 @@
 package app.duenorth.launcher.data.settings
 
 import app.duenorth.launcher.core.designsystem.AccentColor
+import app.duenorth.launcher.core.designsystem.IconColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -12,6 +13,7 @@ class SettingsCodecTest {
         val original = LauncherSettings(
             themeMode = ThemeMode.Light,
             accent = AccentColor.Teal,
+            iconColor = IconColor.Purple,
             glowDrift = false,
             glass = GlassStrength.Dense,
             albumArtBackground = false,

@@ -68,6 +68,7 @@ object SettingsCodec {
             setProperty("format", FORMAT)
             setProperty("theme_mode", s.themeMode.name)
             setProperty("accent", s.accent.name)
+            setProperty("icon_color", s.iconColor.name)
             setProperty("glow_drift", s.glowDrift.toString())
             setProperty("album_art_background", s.albumArtBackground.toString())
             setProperty("glass", s.glass.name)
@@ -106,6 +107,7 @@ object SettingsCodec {
         return LauncherSettings(
             themeMode = enumOr(props.getProperty("theme_mode"), d.themeMode),
             accent = enumOr(props.getProperty("accent"), d.accent),
+            iconColor = enumOr(props.getProperty("icon_color"), d.iconColor),
             glowDrift = bool("glow_drift", d.glowDrift),
             albumArtBackground = bool("album_art_background", d.albumArtBackground),
             glass = enumOr(props.getProperty("glass"), d.glass),

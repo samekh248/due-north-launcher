@@ -67,7 +67,7 @@ fun MusicRowLeading(showPlayer: Boolean, isPlaying: Boolean) {
         if (player) {
             WaveformBars(isPlaying, Modifier.size(DueNorthLayout.IconSize))
         } else {
-            LineIcon(DueNorthIcons.Music, contentDescription = null)
+            LineIcon(DueNorthIcons.Music, contentDescription = null, tint = DueNorthTheme.colors.homeIcon)
         }
     }
 }

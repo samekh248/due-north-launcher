@@ -3,6 +3,7 @@ package app.duenorth.launcher.feature.settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.duenorth.launcher.BuildConfig
 import app.duenorth.launcher.core.designsystem.AccentColor
+import app.duenorth.launcher.core.designsystem.IconColor
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.apps.QuickAccessList
@@ -87,6 +88,7 @@ data class AccessState(
  *   ├─ Access      default home app ........ off     (tap asks the system)
  *   ├─ Locked      works offline ........... always  (a guarantee, not a switch)
  *   ├─ Choice      MODE   system  dark  light        (pick one word)
+ *   ├─ IconPreview ♪ ☎ ✉ ◎ ▦ ⚙                       (home's icons, in the colour you picked)
  *   ├─ Info        0 bytes sent                      (just a fact)
  *   ├─ Action      backup layout                     (does something)
  *   ├─ TextEntry   scrolling text  good morning|     (you type it, saved as you go)
@@ -132,8 +134,26 @@ sealed interface SettingItem {
     data class Choice(override val key: String, override val title: String, val options: List<Option>, val swatches: Boolean = false) : SettingItem {
         override val searchText get() = options.joinToString(" ") { it.label }
 
-        /** [accent] set → the word is drawn in that accent (the swatches preview themselves). */
-        data class Option(val label: String, val selected: Boolean, val accent: AccentColor? = null, val onPick: () -> Unit)
+        /**
+         * [accent] set → the word is drawn in that accent (the swatches preview themselves).
+         * [neutralSwatch] → the word is drawn in the plain text colour (icons › "neutral").
+         */
+        data class Option(
+            val label: String,
+            val selected: Boolean,
+            val accent: AccentColor? = null,
+            val neutralSwatch: Boolean = false,
+            val onPick: () -> Unit,
+        )
+    }
+
+    /**
+     * A strip of home's icons, drawn in the icon colour you picked, right under
+     * the icon swatches. The colour comes from the theme, so it cross-fades the
+     * moment you tap a swatch: you see the change without leaving settings.
+     */
+    data class IconPreview(override val key: String, override val title: String) : SettingItem {
+        override val searchText get() = ""
     }
 
     data class Info(override val key: String, override val title: String, val sub: String) : SettingItem {
@@ -240,7 +260,12 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
         s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
         "status lines ${onOff(s.showStatusLines)}",
     ).joinToString(" · ")
-    SettingsCategory.Look -> listOfNotNull(s.themeMode.label, s.accent.label, "your photo".takeIf { s.backgroundImage != 0L })
+    SettingsCategory.Look -> listOfNotNull(
+        s.themeMode.label,
+        s.accent.label,
+        "${s.iconColor.label} icons".takeIf { s.iconColor != IconColor.Neutral },
+        "your photo".takeIf { s.backgroundImage != 0L },
+    )
         .joinToString(" · ")
     SettingsCategory.Permissions -> listOfNotNull(
         "not your home app yet".takeUnless { access.defaultHome },
@@ -307,7 +332,7 @@ fun settingItems(
                 pinnedItems(pinned, access, actions, update) +
                 arrowShortcutItems(s, shortcuts, update) +
                 messagingItems(messaging, update)
-        // Look: the two colour choices (each labels itself), then BACKGROUND, then TITLE.
+        // Look: the colour choices (each labels itself), then BACKGROUND, then TITLE.
         SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
                 key = "mode",
@@ -324,6 +349,21 @@ fun settingItems(
                     SettingItem.Choice.Option(accent.label, accent == s.accent, accent) { update { it.copy(accent = accent) } }
                 },
             ),
+            // Home's icons: neutral (the spec's look) or one of the accent shades.
+            SettingItem.Choice(
+                key = "icon_color",
+                title = "icons · home and quick access",
+                swatches = true,
+                options = IconColor.entries.map { color ->
+                    SettingItem.Choice.Option(
+                        label = color.label,
+                        selected = color == s.iconColor,
+                        accent = color.shade,
+                        neutralSwatch = color == IconColor.Neutral,
+                    ) { update { it.copy(iconColor = color) } }
+                },
+            ),
+            SettingItem.IconPreview("icon_preview", "how home's icons look"),
             SettingItem.Label("background_label", "background"),
             SettingItem.Action(
                 "background", "background image",

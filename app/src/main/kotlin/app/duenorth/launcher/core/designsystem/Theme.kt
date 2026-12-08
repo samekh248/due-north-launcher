@@ -78,8 +78,9 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
         glow = settings.showGlow,
         glassAlpha = settings.glass.tintAlpha,
         glassFallbackAlpha = settings.glass.fallbackAlpha,
+        iconColor = settings.iconColor,
     )
-    // Switching mode or accent in settings, or the system going dark at
+    // Switching mode, accent or icon colour in settings, or the system going dark at
     // sunset, cross-fades every colour (spec: "applies live"). A cross-fade
     // is allowed under reduce motion, so this ignores that setting.
     val colors = animateColors(target)
@@ -132,6 +133,7 @@ private fun animateColors(target: DueNorthColors): DueNorthColors {
         wellLip = animate(target.wellLip),
         glowAccent = animate(target.glowAccent),
         glowViolet = animate(target.glowViolet),
+        homeIcon = animate(target.homeIcon),
         ghost = animate(target.ghost),
         marquee = animate(target.marquee),
         bevelHighlight = animate(target.bevelHighlight),
