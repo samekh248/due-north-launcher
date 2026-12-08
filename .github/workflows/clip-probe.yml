@@ -30,12 +30,19 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
+          cores: 4
+          ram-size: 4096M
           disable-animations: false
           script: |
+            mkdir -p probe
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner || true
-            adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe || true
+            adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#bareVariants app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/bare-instrument.txt 2>&1 || true
+            adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/bare || true
+            adb logcat -d -t 3000 > probe/logcat-bare.txt || true
+            adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#realHome app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/home-instrument.txt 2>&1 || true
+            adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/home || true
+            adb logcat -d -t 3000 > probe/logcat-home.txt || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
