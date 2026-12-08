@@ -37,7 +37,7 @@ jobs:
             mkdir -p probe
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#bareVariants app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/bare-instrument.txt 2>&1 || true
+            timeout 150 adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#bareVariants app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/bare-instrument.txt 2>&1 || true
             adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/bare || true
             adb logcat -d -t 3000 > probe/logcat-bare.txt || true
             adb logcat -d -t 3000 > probe/logcat-home.txt || true
