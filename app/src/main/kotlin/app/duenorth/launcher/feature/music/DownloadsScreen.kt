@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
+import app.duenorth.launcher.core.designsystem.components.ToggleRow
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.albumTitle
@@ -127,16 +128,13 @@ fun DownloadsScreen(
                 }
             }
             item(key = "offline") {
-                Column(Modifier.padding(horizontal = DueNorthLayout.RowInset, vertical = MusicLayout.OfflineBlockPaddingY).entrance(entrance, 1)) {
-                    SwitchWord("offline mode", if (offline) "on" else "off", on = offline, onClick = {
-                        container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) }
-                    })
-                    Text(
-                        if (offline) "only downloaded plex songs show and play. nothing streams or syncs." else "turn on to use only what's saved here, with no connection",
-                        style = type.status,
-                        color = colors.textSecondary,
-                    )
-                }
+                ToggleRow(
+                    title = "offline mode",
+                    sub = if (offline) "only downloaded plex songs show and play. nothing streams or syncs." else "turn on to use only what's saved here, with no connection",
+                    on = offline,
+                    onClick = { container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) } },
+                    modifier = Modifier.padding(vertical = MusicLayout.OfflineBlockPaddingY).entrance(entrance, 1),
+                )
             }
             if (allSaved.isNotEmpty()) {
                 item(key = "actions") {

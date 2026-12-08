@@ -72,9 +72,11 @@ class SettingsItemsTest {
             "5 of 7 rows on · 2 pinned · status lines on",
             SettingsCategory.Home.summary(s.copy(hiddenHomeRows = setOf("Camera", "Maps"), pinnedApps = listOf("a/.A", "b/.B")), isHome),
         )
-        // Until Due North is the home app, the home summary says so first.
-        assertEquals("not your home app yet · all rows on · status lines on", SettingsCategory.Home.summary(s, AccessState()))
-        assertEquals("offline · notifications + calendar", SettingsCategory.Privacy.summary(s, AccessState(true, true)))
+        // Until Due North is the home app, the permissions summary says so first.
+        assertEquals("not your home app yet · notifications + calendar", SettingsCategory.Permissions.summary(s, AccessState(true, true)))
+        assertEquals("notifications + calendar", SettingsCategory.Permissions.summary(s, AccessState(true, true, defaultHome = true)))
+        // Music offline mode leads the music summary when it's on.
+        assertTrue(SettingsCategory.Music.summary(s.copy(plexOffline = true), AccessState()).startsWith("offline mode on"))
         assertEquals("system · orange · your photo", SettingsCategory.Look.summary(s.copy(backgroundImage = 1L), AccessState()))
     }
 
@@ -131,8 +133,8 @@ class SettingsItemsTest {
     }
 
     @Test
-    fun `home starts with the default home app row and a way to switch launchers`() {
-        val home = items(SettingsCategory.Home)
+    fun `permissions starts with the default home app row and a way to switch launchers`() {
+        val home = items(SettingsCategory.Permissions)
         assertEquals(listOf("home_app_label", "default_home", "switch_home"), home.take(3).map { it.key })
         val row = home.filterIsInstance<SettingItem.Access>().first { it.key == "default_home" }
         assertTrue(!row.on)
@@ -141,5 +143,21 @@ class SettingsItemsTest {
         // Searching "launcher" finds both rows.
         val hits = searchSettings("launcher", all()).map { it.item.key }
         assertTrue("default_home" in hits && "switch_home" in hits)
+    }
+
+    @Test
+    fun `every category is split into labelled sections`() {
+        // Each of these categories has small-caps headings, so it scans in groups.
+        listOf(SettingsCategory.Home, SettingsCategory.Look, SettingsCategory.Music, SettingsCategory.Permissions, SettingsCategory.About).forEach { category ->
+            assertTrue("$category has no sections", items(category).count { it is SettingItem.Label } >= 2)
+        }
+    }
+
+    @Test
+    fun `music opens with an offline section`() {
+        val music = items(SettingsCategory.Music)
+        assertEquals("music_offline_label", music.first().key)
+        // Without plex, it says your own songs always work offline.
+        assertEquals("music_offline", music[1].key)
     }
 }

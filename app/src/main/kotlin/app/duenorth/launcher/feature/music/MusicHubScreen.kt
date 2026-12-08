@@ -66,6 +66,8 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.ListRow
+import app.duenorth.launcher.core.designsystem.components.ToggleRow
+import app.duenorth.launcher.data.music.plex.PlexState
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
@@ -144,6 +146,32 @@ fun MusicHubScreen(
     }
 }
 
+/**
+ * Signed in to Plex, the hub shows offline mode right under the pivot words,
+ * so you can switch to "downloaded songs only" before you lose signal:
+ *
+ *   recent  artists  albums …
+ *   offline mode                               ( ●)
+ *   only downloaded songs
+ *
+ * Without Plex every song is on the phone already, so there's nothing to switch.
+ */
+@Composable
+private fun OfflineModeBar() {
+    val container = appContainer()
+    val plex by container.plex.state.collectAsStateWithLifecycle()
+    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+    if (plex !is PlexState.SignedIn) return
+    val offline = settings?.plexOffline == true
+    ToggleRow(
+        title = "offline mode",
+        sub = if (offline) "only downloaded songs" else "streaming from plex",
+        on = offline,
+        onClick = { container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) } },
+        modifier = Modifier.padding(horizontal = DueNorthLayout.ContentPadding),
+    )
+}
+
 @Composable
 private fun Hub(
     library: MusicLibrary,
@@ -181,6 +209,7 @@ private fun Hub(
             PivotHeaders(pager, pivots) { page ->
                 scope.launch { if (fullMotion) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
             }
+            OfflineModeBar()
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.weight(1f),

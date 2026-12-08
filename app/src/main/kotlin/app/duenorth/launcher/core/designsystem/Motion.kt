@@ -13,6 +13,10 @@ object DueNorthMotion {
     const val ROW_PRESS_MS = 150
     const val PARALLAX_MS = 550
     const val CROSSFADE_MS = 160
+    /** A toggle's thumb sliding across, and its track filling with the accent. */
+    const val SWITCH_MS = 220
+    /** A locked toggle ("always") is drawn at this opacity: on, but not yours to change. */
+    const val LOCKED_SWITCH_ALPHA = 0.5f
     const val FADE_OUT_MS = 110
     const val THEME_CHANGE_MS = 400
     const val GLOW_DRIFT_MS = 20_000
