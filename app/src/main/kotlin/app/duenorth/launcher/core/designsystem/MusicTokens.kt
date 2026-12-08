@@ -10,8 +10,8 @@ import androidx.compose.ui.unit.sp
  * home/settings tokens.
  */
 object MusicLayout {
-    /** Pivot headers ("recent  artists  albums …"): gap between words. */
-    val PivotGap = 22.dp
+    /** Pivot headers ("recent  artists  albums  songs  playlists"): gap between words, sized so all five fit. */
+    val PivotGap = 14.dp
     val PivotRowHeight = 48.dp
 
     /** Album art sizes. */
@@ -193,8 +193,11 @@ object MusicMotion {
  * (the light theme's heavier weights, right-hand alignment) automatically.
  */
 
-/** Pivot headers: the 30sp section style. */
-val DueNorthTypography.pivot: TextStyle get() = section
+/**
+ * Pivot headers: the section style at 17sp, small enough that all five
+ * words fit across the screen, so every section is readable and one tap away.
+ */
+val DueNorthTypography.pivot: TextStyle get() = section.copy(fontSize = 17.sp, lineHeight = 22.sp)
 
 /** Album title on the album screen: 40sp Light. */
 val DueNorthTypography.albumTitle: TextStyle

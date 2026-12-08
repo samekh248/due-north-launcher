@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -52,7 +53,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -250,50 +250,47 @@ private fun Hub(
 }
 
 /**
- * The pivot words. The row slides so the current word sits at the left
- * edge, and it follows the pager continuously while your finger drags.
- * (Only graphicsLayer reads the scroll position: dragging redraws, never
- * re-composes.)
+ * The pivot words, all on one line:
+ *
+ *   recent  artists  albums  songs  playlists
+ *   ──────                                       the current word is bright
+ *
+ * Tap a word to jump there, or swipe the pages. With large text the line
+ * can outgrow the screen: then it scrolls sideways, and keeps the current
+ * word in view as you swipe.
  */
 @Composable
 private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (Int) -> Unit) {
     val colors = DueNorthTheme.colors
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val scroll = rememberScrollState()
     // Where each word starts inside the row, measured after layout.
-    val starts = remember { mutableStateListOf<Float>().apply { repeat(pivots.size) { add(0f) } } }
-    Box(
+    val starts = remember { mutableStateListOf<Int>().apply { repeat(pivots.size) { add(0) } } }
+    LaunchedEffect(pager.currentPage) {
+        val target = starts.getOrElse(pager.currentPage) { 0 }
+        if (fullMotion) scroll.animateScrollTo(target) else scroll.scrollTo(target)
+    }
+    Row(
         Modifier
             .fillMaxWidth()
             .height(MusicLayout.PivotRowHeight)
-            .padding(start = DueNorthLayout.ContentPadding),
+            .horizontalScroll(scroll)
+            .padding(horizontal = DueNorthLayout.ContentPadding),
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.PivotGap),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            // unbounded: every word is measured at its full width, even the ones past the
-            // screen edge, so each has a real position to slide to (and to tap).
-            Modifier
-                .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .graphicsLayer {
-                val page = pager.currentPage
-                val fraction = pager.currentPageOffsetFraction
-                val from = starts.getOrElse(page) { 0f }
-                val toPage = (page + if (fraction >= 0) 1 else -1).coerceIn(0, pivots.lastIndex)
-                val to = starts.getOrElse(toPage) { from }
-                translationX = -(from + (to - from) * kotlin.math.abs(fraction))
-            },
-            horizontalArrangement = Arrangement.spacedBy(MusicLayout.PivotGap),
-        ) {
-            pivots.forEachIndexed { index, p ->
-                val selected = pager.currentPage == index
-                Text(
-                    text = p.label,
-                    style = DueNorthTheme.type.pivot,
-                    color = if (selected) colors.text else colors.textSecondary,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .onGloballyPositioned { starts[index] = it.positionInParent().x }
-                        .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
-                )
-            }
+        pivots.forEachIndexed { index, p ->
+            val selected = pager.currentPage == index
+            Text(
+                text = p.label,
+                style = DueNorthTheme.type.pivot,
+                color = if (selected) colors.text else colors.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .onGloballyPositioned { starts[index] = it.positionInParent().x.toInt() }
+                    .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
+            )
         }
     }
 }
