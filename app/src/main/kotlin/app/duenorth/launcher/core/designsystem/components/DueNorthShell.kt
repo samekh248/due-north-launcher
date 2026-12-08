@@ -70,7 +70,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import app.duenorth.launcher.core.designsystem.DueNorthColors
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
@@ -361,14 +363,16 @@ private fun ShellTitle(chrome: ShellChrome) {
             .graphicsLayer { translationX = offsetX.toPx() },
     ) { (title, compact) ->
         if (title == null) return@AnimatedContent
+        val style = if (compact) type.titleSmall else type.title
         Text(
             text = title,
-            style = if (compact) type.titleSmall else type.title,
+            style = style,
             color = DueNorthTheme.colors.text,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible, // Metro-style: a long title may run off the edge
             modifier = Modifier
+                .descenderRoom(style.fontSize) // keeps the tails of g, p ("settings", "apps") whole
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
                 .semantics { heading() },
         )
@@ -452,7 +456,9 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
-            modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+            modifier = Modifier
+                .descenderRoom(DueNorthTheme.type.ghost.fontSize) // keeps the y of "monday" whole
+                .wrapContentWidth(align = Alignment.Start, unbounded = true),
         )
     }
 }
@@ -539,9 +545,10 @@ private fun MarqueeLine(text: String) {
                 color = DueNorthTheme.colors.marquee,
                 maxLines = 1,
                 softWrap = false,
-                // Draw past the line box too (the tails of g and y), never trimmed.
                 overflow = TextOverflow.Visible,
-                modifier = Modifier.onSizeChanged { textPx = it.width },
+                modifier = Modifier
+                    .descenderRoom(DueNorthTheme.type.marquee.fontSize) // the tails of g, y, p
+                    .onSizeChanged { textPx = it.width },
             )
         },
         modifier = Modifier.fillMaxWidth().onSizeChanged { lanePx = it.width },
@@ -559,6 +566,32 @@ private fun MarqueeLine(text: String) {
             }
         }
     }
+}
+
+/**
+ * Adds empty room under a big line of text so the tails of g, y, p and q stay
+ * inside its box.
+ *
+ * Our display styles set the line height equal to the font size, but Outfit's
+ * letters reach a little lower than that. Anything that clips to the box then
+ * slices the tails off: AnimatedContent does by default, the scrolling text's
+ * own moving layer is cut to its box, and any layer that is fading draws into
+ * a buffer exactly the size of its box. Rather than chase each one, make the
+ * box tall enough that no edge falls on a letter.
+ *
+ *   before                          after
+ *   ┌ line box ──────┐              ┌ line box ──────┐
+ *   │ monday         │              │ monday         │
+ *   └──────────┬─────┘ ✂ clipped    │          ╰y    │ ← room
+ *              ╰ y                  └────────────────┘
+ *
+ * Only the bottom grows and the text is placed at the top as before, so
+ * nothing moves on screen; the box just gets taller.
+ */
+private fun Modifier.descenderRoom(fontSize: TextUnit): Modifier = layout { measurable, constraints ->
+    val room = (fontSize.toPx() * DueNorthLayout.DescenderRoom).roundToInt()
+    val line = measurable.measure(constraints.offset(vertical = -room))
+    layout(line.width, line.height + room) { line.place(0, 0) }
 }
 
 /**
