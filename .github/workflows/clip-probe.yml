@@ -55,6 +55,27 @@ jobs:
             sleep 5
             adb exec-out screencap -p > probe/home_static.png || true
             adb logcat -d -t 3000 > probe/logcat-home.txt || true
+      - name: Print results into the log (artifacts can't be fetched from the sandbox)
+        if: always()
+        run: |
+          pip install -q pillow
+          cat probe/*-instrument.txt || true
+          grep -E "AndroidRuntime|FATAL|duenorth" probe/logcat-*.txt | tail -60 || true
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for p in sorted(glob.glob('probe/**/*.png', recursive=True)):
+              im = Image.open(p).convert('RGB')
+              print('IMG', p, im.size)
+              w, h = im.size
+              top = im.crop((0, 0, w, min(h, int(h * 0.30))))
+              buf = io.BytesIO(); top.save(buf, 'PNG', optimize=True)
+              b = base64.b64encode(buf.getvalue()).decode()
+              print('B64BEGIN', p)
+              for i in range(0, len(b), 4000):
+                  print('B64', b[i:i+4000])
+              print('B64END', p)
+          PY
       - uses: actions/upload-artifact@v7
         if: always()
         with:
