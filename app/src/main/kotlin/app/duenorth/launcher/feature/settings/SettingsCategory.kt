@@ -18,11 +18,11 @@ import app.duenorth.launcher.feature.home.toggleHomeRow
 
 /** The six settings categories (spec "Settings"). */
 enum class SettingsCategory(val label: String, val icon: ImageVector) {
-    Home("home", DueNorthIcons.Home),
+    Home("home screen", DueNorthIcons.Home),
     Look("look", DueNorthIcons.Look),
-    Privacy("privacy", DueNorthIcons.Privacy),
     Music("music", DueNorthIcons.Music),
     Accessibility("accessibility", DueNorthIcons.Accessibility),
+    Permissions("permissions", DueNorthIcons.Privacy),
     About("about", DueNorthIcons.About),
 }
 
@@ -234,7 +234,6 @@ val Licences = listOf(
 /** The accent status line under each category on the settings list. */
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
     SettingsCategory.Home -> listOfNotNull(
-        "not your home app yet".takeUnless { access.defaultHome },
         HomeRow.visible(s).size.let { on -> if (on == HomeRow.entries.size) "all rows on" else "$on of ${HomeRow.entries.size} rows on" },
         s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
         "quick access off".takeUnless { s.arrowShortcutsOn },
@@ -243,13 +242,18 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
     ).joinToString(" · ")
     SettingsCategory.Look -> listOfNotNull(s.themeMode.label, s.accent.label, "your photo".takeIf { s.backgroundImage != 0L })
         .joinToString(" · ")
-    SettingsCategory.Privacy -> "offline · " + when {
-        access.notifications && access.calendar -> "notifications + calendar"
-        access.notifications -> "notifications only"
-        access.calendar -> "calendar only"
-        else -> "no permissions"
-    }
+    SettingsCategory.Permissions -> listOfNotNull(
+        "not your home app yet".takeUnless { access.defaultHome },
+        when {
+            access.notifications && access.calendar -> "notifications + calendar"
+            access.notifications -> "notifications only"
+            access.calendar -> "calendar only"
+            else -> "no permissions"
+        },
+    ).joinToString(" · ")
     SettingsCategory.Music -> listOfNotNull(
+        // Offline mode leads, so you can see it's on without opening music.
+        "offline mode on".takeIf { s.plexOffline },
         if (s.musicOnHome) "now playing on home" else "hidden from home",
         when {
             s.onlineAlbumArt && s.onlineLyrics -> "art + lyrics online"
@@ -299,11 +303,11 @@ fun settingItems(
         // What's on home, in the order it appears there: rows, then pins, then how messages opens.
         // (How home *looks*, like the ghost word and glow, lives in look.)
         SettingsCategory.Home ->
-            homeAppItems(access, actions) +
-                homeRowItems(s, messaging.chosen.size, update) +
+            homeRowItems(s, messaging.chosen.size, update) +
                 pinnedItems(pinned, access, actions, update) +
                 arrowShortcutItems(s, shortcuts, update) +
                 messagingItems(messaging, update)
+        // Look: the two colour choices (each labels itself), then BACKGROUND, then TITLE.
         SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
                 key = "mode",
@@ -320,13 +324,7 @@ fun settingItems(
                     SettingItem.Choice.Option(accent.label, accent == s.accent, accent) { update { it.copy(accent = accent) } }
                 },
             ),
-            SettingItem.Choice(
-                key = "glass",
-                title = "glass",
-                options = GlassStrength.entries.map { strength ->
-                    SettingItem.Choice.Option(strength.label, strength == s.glass) { update { it.copy(glass = strength) } }
-                },
-            ),
+            SettingItem.Label("background_label", "background"),
             SettingItem.Action(
                 "background", "background image",
                 backgroundStatus ?: if (s.backgroundImage != 0L) "your photo · tap to change" else "glows only · tap to pick a photo",
@@ -351,6 +349,14 @@ fun settingItems(
             toggle("glow_drift", "glow drift", "the background drifts slowly and follows the tilt of your phone", s.glowDrift) {
                 it.copy(glowDrift = !it.glowDrift)
             },
+            SettingItem.Choice(
+                key = "glass",
+                title = "glass",
+                options = GlassStrength.entries.map { strength ->
+                    SettingItem.Choice.Option(strength.label, strength == s.glass) { update { it.copy(glass = strength) } }
+                },
+            ),
+            SettingItem.Label("title_label", "title"),
             toggle("ghost_word", "ghost word", "faint day name behind the title", s.showGhostWord) {
                 it.copy(showGhostWord = !it.showGhostWord)
             },
@@ -365,7 +371,9 @@ fun settingItems(
                 extraSearch = "marquee ticker message custom words",
             ),
         )
-        SettingsCategory.Privacy -> listOf(
+        // Permissions: what Android lets due north do, and what due north promises never to do.
+        SettingsCategory.Permissions -> homeAppItems(access, actions) + listOf(
+            SettingItem.Label("access_label", "access"),
             SettingItem.Access(
                 "notification_access", "notification access",
                 "missed calls, new messages, now playing and proton calendar reminders. read on the phone, never stored",
@@ -376,6 +384,7 @@ fun settingItems(
                 "today's events from every calendar synced to the phone",
                 access.calendar, actions::requestCalendarAccess,
             ),
+            SettingItem.Label("guarantees_label", "guarantees"),
             SettingItem.Locked(
                 "offline", "works offline",
                 "everything works without internet. only album art and lyrics look-ups (just names, each with a switch in music) and your plex server, if you sign in, go online",
@@ -409,21 +418,20 @@ fun settingItems(
         SettingsCategory.About -> listOf(
             SettingItem.Info("version", "due north ${BuildConfig.VERSION_NAME}", "home and settings"),
             SettingItem.Info("bytes", "0 bytes sent", "ever. due north has no internet permission"),
+            SettingItem.Label("backup_label", "backup"),
             SettingItem.Action("backup", "backup layout", backupStatus ?: "save settings to a file you keep", actions::backup),
             SettingItem.Action("restore", "restore from backup", "load a saved file. applies instantly", actions::restore),
+            SettingItem.Label("licences_label", "credits"),
             SettingItem.Expandable("licences", "open source licences", "fonts and libraries used", Licences),
         )
     }
 }
 
 /*
- * settings › home, top to bottom. Each row is its own list item, so when you
+ * settings › home screen, top to bottom. Each row is its own list item, so when you
  * move an app up, the rows slide past each other (animateItem), and opening a
  * picker fades its apps in under the word you tapped.
  *
- *   HOME APP                                (see homeAppItems)
- *   default home app .............. on
- *   switch home app ▸
  *   ROWS ON HOME
  *   music ......................... on      tap to hide it from home
  *   phone ......................... always  calls and texts can't be hidden
@@ -445,7 +453,7 @@ fun settingItems(
  */
 
 /**
- * The top of settings › home: is Due North what pressing Home opens?
+ * The top of settings › permissions: is Due North what pressing Home opens?
  *
  *   HOME APP
  *   default home app .............. on / off   off: asks Android to make it so

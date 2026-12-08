@@ -109,9 +109,9 @@ fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}): MusicOptions {
  *   signed in    plex · basement nas      4,210 songs · synced 5 min ago · tap to sync
  *                plex server              basement nas  dads server      (2+ servers)
  *                music · audiobooks       one switch per library            (2+ libraries)
- *                plex offline mode        only downloaded songs show and play
- *                manage downloads         1.2 gb saved for offline ▸ downloads screen
  *                sign out of plex
+ *
+ * (Plex offline mode and downloads live at the top of settings › music, under OFFLINE.)
  */
 private fun plexItems(
     s: LauncherSettings,
@@ -170,30 +170,65 @@ private fun plexItems(
             },
             shown, extraSearch = "plex library section audiobooks",
         ) { music.onPlexLibrary(library.key, !shown) }
-    } + listOfNotNull(
-        SettingItem.Toggle(
-            "plex_offline", "plex offline mode",
-            "only downloaded plex songs show and play. nothing streams or syncs",
-            s.plexOffline, extraSearch = "airplane no connection downloads",
-        ) { update { it.copy(plexOffline = !it.plexOffline) } },
-        SettingItem.Action(
-            "plex_downloads", "manage downloads",
-            music.downloads?.let { "$it saved for offline · see, play or remove them" } ?: "nothing saved yet",
-            music.onOpenDownloads, extraSearch = "offline storage remove",
-        ),
+    } + listOf(
         SettingItem.Action("plex_sign_out", "sign out of plex", "takes plex songs and downloads off the phone", music.onPlexSignOut, extraSearch = "log out"),
     )
 }
+
+/**
+ * settings › music › OFFLINE, the first thing in music:
+ *
+ *   signed in to plex   offline mode        ( ●)   only downloaded songs show and play
+ *                       manage downloads     ▸     1.2 gb saved for offline
+ *   no plex             works offline       (●)    locked: songs on the phone never need internet
+ */
+private fun offlineItems(
+    s: LauncherSettings,
+    music: MusicOptions,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = listOf(SettingItem.Label("music_offline_label", "offline")) +
+    if (music.plex is PlexState.SignedIn) {
+        listOf(
+            SettingItem.Toggle(
+                "plex_offline", "offline mode",
+                if (s.plexOffline) "only downloaded songs show and play. nothing streams or syncs"
+                else "switch on for planes and bad signal: only downloaded songs show and play",
+                s.plexOffline, extraSearch = "plex airplane no connection downloads",
+            ) { update { it.copy(plexOffline = !it.plexOffline) } },
+            SettingItem.Action(
+                "plex_downloads", "manage downloads",
+                music.downloads?.let { "$it saved for offline · see, play or remove them" } ?: "nothing saved yet",
+                music.onOpenDownloads, extraSearch = "offline storage remove",
+            ),
+        )
+    } else {
+        listOf(
+            SettingItem.Locked(
+                "music_offline", "works offline",
+                "songs on your phone always play without internet. sign in to plex below to download more",
+                extraSearch = "offline mode airplane",
+            ),
+        )
+    }
 
 /** settings › music. */
 internal fun musicItems(s: LauncherSettings, music: MusicOptions, update: ((LauncherSettings) -> LauncherSettings) -> Unit): List<SettingItem> {
     fun toggle(key: String, title: String, sub: String, on: Boolean, extraSearch: String = "", flip: (LauncherSettings) -> LauncherSettings) =
         SettingItem.Toggle(key, title, sub, on, extraSearch) { update(flip) }
-    return listOfNotNull(
+    return offlineItems(s, music, update) + listOfNotNull(
+        SettingItem.Label("music_library_label", "library"),
         music.library?.let { SettingItem.Info("music_library", "your library", it) },
         toggle("music_on_home", "now playing on home", "song and play state under music", s.musicOnHome) {
             it.copy(musicOnHome = !it.musicOnHome)
         },
+        SettingItem.Action(
+            "clear_history", "clear play history",
+            if (music.historySongs == 0) "nothing played yet" else "${songCount(music.historySongs)} remembered · resets most played and played lately",
+            music.onClearHistory,
+            extraSearch = "recently played most played forget",
+        ),
+    ) + listOf(SettingItem.Label("plex_label", "plex")) + plexItems(s, music, update) + listOfNotNull(
+        SettingItem.Label("music_online_label", "online look-ups"),
         toggle(
             "online_album_art", "find missing album art",
             "for albums without a cover. sends album and artist names to musicbrainz and cover art archive",
@@ -204,13 +239,6 @@ internal fun musicItems(s: LauncherSettings, music: MusicOptions, update: ((Laun
             "sends song, artist and album names to lrclib. lyrics on in now playing",
             s.onlineLyrics, extraSearch = "internet online words",
         ) { it.copy(onlineLyrics = !it.onlineLyrics) },
-        SettingItem.Action(
-            "clear_history", "clear play history",
-            if (music.historySongs == 0) "nothing played yet" else "${songCount(music.historySongs)} remembered · resets most played and played lately",
-            music.onClearHistory,
-            extraSearch = "recently played most played forget",
-        ),
-    ) + plexItems(s, music, update) + listOfNotNull(
         music.savedOnline?.let {
             SettingItem.Action(
                 "clear_saved_online", "remove saved art and lyrics",

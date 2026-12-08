@@ -82,6 +82,12 @@ object DueNorthLayout {
     val LabelBottom = 4.dp
     /** Gap between words in a pick-one row ("dark   light"). */
     val ChoiceGap = 24.dp
+
+    // Toggle switch (settings): a pill track with a round thumb that slides to the end when on.
+    val SwitchWidth = 46.dp
+    val SwitchHeight = 28.dp
+    val SwitchThumb = 20.dp
+    val SwitchStroke = 1.5.dp
     val SwatchGap = 18.dp
     val ChoiceMinHeight = 48.dp
 

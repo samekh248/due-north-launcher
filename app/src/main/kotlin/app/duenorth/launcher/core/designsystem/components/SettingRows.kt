@@ -58,11 +58,10 @@ import app.duenorth.launcher.data.settings.Hand
 import kotlinx.coroutines.flow.drop
 
 /*
- * The building blocks of a settings category (R7 settings mockup). Settings
- * are words, not widgets:
+ * The building blocks of a settings category (R7 settings mockup):
  *
- *   status lines                              on    ← WordSwitchRow
- *   one line of live data under each pin
+ *   status lines                            ( ●)    ← ToggleRow (ToggleSwitch.kt)
+ *   one line of live data under each row
  *
  *   MODE                                            ← ChoiceRow
  *   dark   light
@@ -71,72 +70,6 @@ import kotlinx.coroutines.flow.drop
  *   ever. due north has no internet permission
  */
 
-/** How a setting's value word looks (spec: "switches are words"). */
-enum class WordTone {
-    /** "on", or a chosen value: accent colour. */
-    Active,
-    /** "off": secondary colour. */
-    Inactive,
-    /** "always": a locked guarantee. Accent, because it's a fact about your data. */
-    Locked,
-}
-
-/**
- * A setting whose control is a word. Tapping runs [onClick] (toggle or ask
- * the system). A null [onClick] means read-only. The title and the word
- * share a baseline, like the mockup.
- */
-@Composable
-fun WordSwitchRow(
-    title: String,
-    sub: String?,
-    word: String,
-    tone: WordTone,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    val colors = DueNorthTheme.colors
-    val type = DueNorthTheme.type
-    val fullMotion = DueNorthTheme.motion.fullMotion
-    val wordColor = when (tone) {
-        WordTone.Active, WordTone.Locked -> colors.accentText
-        WordTone.Inactive -> colors.textSecondary
-    }
-    val clickModifier = if (onClick != null) {
-        Modifier.clickable(onClickLabel = "change $title", role = Role.Switch, onClick = onClick)
-    } else {
-        Modifier
-    }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = DueNorthLayout.TapTarget)
-            .then(clickModifier)
-            .semantics(mergeDescendants = true) { stateDescription = word }
-            .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.SettingRowPaddingVertical),
-        horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
-    ) {
-        Column(Modifier.weight(1f).alignBy(FirstBaseline)) {
-            Text(title, style = type.itemNameSmall, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (sub != null) Text(sub, style = type.status, color = colors.textSecondary)
-        }
-        AnimatedContent(
-            targetState = word,
-            transitionSpec = {
-                if (fullMotion) {
-                    (fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) + slideInVertically(tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo)) { it / 2 }) togetherWith
-                        (fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) + slideOutVertically(tween(DueNorthMotion.FADE_OUT_MS)) { -it / 2 })
-                } else {
-                    fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
-                }
-            },
-            label = "switchWord",
-            modifier = Modifier.alignBy(FirstBaseline),
-        ) { text ->
-            Text(text = text, style = type.switchWord, color = wordColor)
-        }
-    }
-}
 
 /** One word in a [ChoiceRow]. [color] overrides the usual accent/secondary (accent swatches). */
 data class ChoiceWord(val label: String, val selected: Boolean, val color: Color? = null, val onPick: () -> Unit)

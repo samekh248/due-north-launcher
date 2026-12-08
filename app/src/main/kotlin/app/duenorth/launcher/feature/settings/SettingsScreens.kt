@@ -57,8 +57,7 @@ import app.duenorth.launcher.core.designsystem.components.SearchField
 import app.duenorth.launcher.core.designsystem.components.SearchWithList
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.components.TextEntryRow
-import app.duenorth.launcher.core.designsystem.components.WordSwitchRow
-import app.duenorth.launcher.core.designsystem.components.WordTone
+import app.duenorth.launcher.core.designsystem.components.ToggleRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
@@ -221,26 +220,20 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     val dark = DueNorthTheme.colors.isDark
     when (item) {
-        is SettingItem.Toggle -> WordSwitchRow(
+        is SettingItem.Toggle -> ToggleRow(
             title = item.title,
             sub = item.sub,
-            word = onOff(item.on),
-            tone = if (item.on) WordTone.Active else WordTone.Inactive,
+            on = item.on,
             onClick = {
                 haptics.tick(turningOn = !item.on)
                 item.onFlip()
             },
             modifier = modifier,
         )
-        is SettingItem.Access -> WordSwitchRow(
-            title = item.title,
-            sub = item.sub,
-            word = onOff(item.on),
-            tone = if (item.on) WordTone.Active else WordTone.Inactive,
-            onClick = item.onTap,
-            modifier = modifier,
-        )
-        is SettingItem.Locked -> WordSwitchRow(item.title, item.sub, "always", WordTone.Locked, onClick = null, modifier = modifier)
+        // Access belongs to Android (a permission or a role), so tapping opens the system's
+        // own page; the toggle shows what Android says when you come back.
+        is SettingItem.Access -> ToggleRow(item.title, item.sub, item.on, onClick = item.onTap, modifier = modifier)
+        is SettingItem.Locked -> ToggleRow(item.title, item.sub, on = true, onClick = null, modifier = modifier)
         is SettingItem.Choice -> ChoiceRow(
             label = item.title,
             swatches = item.swatches,
