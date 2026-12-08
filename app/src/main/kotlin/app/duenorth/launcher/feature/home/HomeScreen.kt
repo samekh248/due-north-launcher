@@ -137,6 +137,8 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
 
     val entrance = rememberEntrance()
+    // settings › look › icons. The theme cross-fades it when you pick a new one.
+    val homeIcon = DueNorthTheme.colors.homeIcon
     LazyColumn(
         state = listState,
         // fillMaxSize matters: a LazyColumn otherwise shrinks to fit its rows,
@@ -168,6 +170,7 @@ fun HomeScreen(
                     ListRow(
                         name = pin.label,
                         icon = pin.icon,
+                        iconTint = homeIcon,
                         status = visibleStatus(pin, statuses[pin], settings),
                         onClick = {
                             when {
@@ -283,6 +286,7 @@ fun HomeScreen(
                     },
                     onClickLabel = "open ${app.label.lowercase()}",
                     icon = DueNorthIcons.PinnedApp,
+                    iconTint = homeIcon,
                     // The same app menu as in all apps: unpin, quick access, app info.
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -301,6 +305,7 @@ fun HomeScreen(
                 ListRow(
                     name = "settings",
                     icon = DueNorthIcons.Settings,
+                    iconTint = homeIcon,
                     onClick = { if (messagesOpen) messagesOpen = false else onOpenSettings() },
                     modifier = Modifier
                         .animateItem(placementSpec = if (fullMotion) tween(DueNorthMotion.ARROW_ROTATE_MS, easing = DueNorthMotion.EaseOutExpo) else null)

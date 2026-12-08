@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,8 @@ fun ListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    /** The line icon's colour. Home passes the icon colour from settings › look › icons. */
+    iconTint: Color = DueNorthTheme.colors.text,
     status: String? = null,
     onClickLabel: String? = null,
     compact: Boolean = false,
@@ -85,7 +88,7 @@ fun ListRow(
             leading()
         } else if (icon != null) {
             // Decorative: the name already says what it is, so TalkBack skips the icon.
-            LineIcon(icon, contentDescription = null)
+            LineIcon(icon, contentDescription = null, tint = iconTint)
         }
         // With trailing controls, the words take the space in between and the controls sit at the end.
         Column(if (trailing != null) Modifier.weight(1f) else Modifier) {

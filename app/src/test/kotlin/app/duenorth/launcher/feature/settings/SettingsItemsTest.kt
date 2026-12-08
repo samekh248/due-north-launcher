@@ -1,5 +1,6 @@
 package app.duenorth.launcher.feature.settings
 
+import app.duenorth.launcher.core.designsystem.IconColor
 import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.home.HomeRow
@@ -41,6 +42,23 @@ class SettingsItemsTest {
         val accent = items(SettingsCategory.Look).filterIsInstance<SettingItem.Choice>().first { it.key == "accent" }
         accent.options.first { it.label == "teal" }.onPick()
         assertEquals("teal", actions.settings.accent.label)
+    }
+
+    @Test
+    fun `picking an icon colour applies it, with a preview right under it`() {
+        val look = items(SettingsCategory.Look)
+        val choice = look.filterIsInstance<SettingItem.Choice>().first { it.key == "icon_color" }
+        // Neutral first and selected on a new install (the spec's look), then the accent shades.
+        assertEquals("neutral", choice.options.first().label)
+        assertTrue(choice.options.first().selected && choice.options.first().neutralSwatch)
+        assertEquals(IconColor.entries.size, choice.options.size)
+        // The live preview sits straight after the swatches.
+        assertEquals("icon_preview", look[look.indexOf(choice) + 1].key)
+
+        choice.options.first { it.label == "cyan" }.onPick()
+        assertEquals(IconColor.Cyan, actions.settings.iconColor)
+        assertTrue("cyan icons" in SettingsCategory.Look.summary(actions.settings, AccessState()))
+        assertTrue(searchSettings("icons", all()).any { it.item.key == "icon_color" })
     }
 
     @Test

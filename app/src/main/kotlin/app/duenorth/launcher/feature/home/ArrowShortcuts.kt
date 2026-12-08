@@ -66,7 +66,7 @@ fun rememberArrowShortcuts(settings: LauncherSettings, enabled: Boolean, onOpenS
 
     return remember(apps) {
         val settingsBubble = ArrowMenuItem(SETTINGS_KEY, "settings", hasOptions = false) {
-            LineIcon(DueNorthIcons.Settings, contentDescription = null, size = ArrowMenuTokens.LineIcon)
+            LineIcon(DueNorthIcons.Settings, contentDescription = null, size = ArrowMenuTokens.LineIcon, tint = DueNorthTheme.colors.homeIcon)
         }
         ArrowMenu(
             items = apps.map { app -> ArrowMenuItem(app.key, app.label.lowercase()) { ShortcutIcon(app) } } + settingsBubble,
@@ -99,9 +99,10 @@ fun rememberArrowShortcuts(settings: LauncherSettings, enabled: Boolean, onOpenS
 }
 
 /**
- * The app's icon inside its bubble: its one-colour glyph in the text colour
- * when it has one (icons stay neutral, like the line icons on home), else
- * its normal icon.
+ * The app's icon inside its bubble: its one-colour glyph, drawn in home's
+ * icon colour (settings › look › icons; neutral by default, like the line
+ * icons on home), when it has one. Otherwise its normal full-colour icon,
+ * which can't be recoloured without looking wrong.
  */
 @Composable
 private fun ShortcutIcon(app: LaunchableApp) {
@@ -119,7 +120,7 @@ private fun ShortcutIcon(app: LaunchableApp) {
         Image(
             bitmap = it.image,
             contentDescription = null, // the arrow's actions already name each shortcut
-            colorFilter = if (it.monochrome) ColorFilter.tint(DueNorthTheme.colors.text) else null,
+            colorFilter = if (it.monochrome) ColorFilter.tint(DueNorthTheme.colors.homeIcon) else null,
             modifier = Modifier.size(ArrowMenuTokens.Icon),
         )
     }
