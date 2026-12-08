@@ -78,27 +78,21 @@ class MarqueeClipProbe {
             scenario.onActivity { activity ->
                 activity.setContent {
                     val dark = LauncherSettings(themeMode = ThemeMode.Dark)
+                    val long = (text + " · good morning, everyone, enjoy your day · ").repeat(12)
                     when (step) {
-                        // 0: replica of Marquee (AnimatedContent clip=false > Layout > tall box > Text), white.
-                        0 -> Box(Modifier.fillMaxSize().background(Color.Black)) { MarqueeReplica(text, style) }
-                        // 1: same replica under the shell's two full-screen graphics layers.
-                        1 -> Box(Modifier.fillMaxSize().background(Color.Black)) {
-                            Box(Modifier.fillMaxSize().graphicsLayer { renderEffect = null }) {
-                                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f; translationX = 0f }) { MarqueeReplica(text, style) }
-                            }
-                        }
-                        // 2: the real shell, scrolling text only (no day word).
-                        2 -> DueNorthTheme(dark) {
+                        0 -> DueNorthTheme(dark) {
                             DueNorthShell(ShellChrome(title = null, marquee = text, arrowLabel = "x"), null, {}) {}
                         }
-                        // 3: the real shell with the day word too.
-                        else -> DueNorthTheme(dark) {
+                        1 -> DueNorthTheme(dark) {
                             DueNorthShell(ShellChrome(title = null, marquee = text, ghostWord = "tuesday", arrowLabel = "x"), null, {}) {}
+                        }
+                        else -> DueNorthTheme(dark) {
+                            DueNorthShell(ShellChrome(title = null, marquee = long, ghostWord = "tuesday", arrowLabel = "x"), null, {}) {}
                         }
                     }
                 }
             }
-            for (n in 0..3) {
+            for (n in 0..2) {
                 // Not onActivity: it can wait for the main thread to go idle, which never
                 // happens while the text scrolls.
                 android.os.Handler(android.os.Looper.getMainLooper()).post { step = n }

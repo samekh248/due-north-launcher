@@ -7,6 +7,13 @@ permissions:
   contents: read
 jobs:
   probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, scale: "1.0" }
+          - { api: 37, scale: "1.0" }
+          - { api: 35, scale: "1.3" }
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -26,7 +33,7 @@ jobs:
       - name: Run probe on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
@@ -37,10 +44,10 @@ jobs:
             mkdir -p probe
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell settings put system font_scale ${{ matrix.scale }}
             timeout 150 adb shell am instrument -w -e class app.duenorth.launcher.MarqueeClipProbe#bareVariants app.duenorth.launcher.test/androidx.test.runner.AndroidJUnitRunner > probe/bare-instrument.txt 2>&1 || true
-            adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/bare || true
-            adb logcat -d -t 3000 > probe/logcat-bare.txt || true
-            adb logcat -d -t 3000 > probe/logcat-home.txt || true
+            timeout 60 adb pull /sdcard/Android/data/app.duenorth.launcher/files/probe probe/bare || true
+            timeout 30 adb logcat -d -t 3000 > probe/logcat-bare.txt || true
       - name: Print results into the log (artifacts can't be fetched from the sandbox)
         if: always()
         run: |
@@ -65,5 +72,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: clip-probe
+          name: clip-probe-${{ matrix.api }}-${{ matrix.scale }}
           path: probe/
