@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -147,28 +148,29 @@ fun MusicHubScreen(
 }
 
 /**
- * Signed in to Plex, the hub shows offline mode right under the pivot words,
- * so you can switch to "downloaded songs only" before you lose signal:
+ * Signed in to Plex, the recent page opens with offline mode, so you can
+ * switch to "downloaded songs only" before you lose signal:
  *
  *   recent  artists  albums …
  *   offline mode                               ( ●)
  *   only downloaded songs
+ *   shuffle everything
  *
- * Without Plex every song is on the phone already, so there's nothing to switch.
+ * It's a list item (not fixed above the pages), so the pivot words and the
+ * swipe between pages stay exactly as they were. Without Plex every song is
+ * on the phone already, so there's nothing to switch.
  */
 @Composable
-private fun OfflineModeBar() {
+private fun OfflineModeRow(modifier: Modifier = Modifier) {
     val container = appContainer()
-    val plex by container.plex.state.collectAsStateWithLifecycle()
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
-    if (plex !is PlexState.SignedIn) return
     val offline = settings?.plexOffline == true
     ToggleRow(
         title = "offline mode",
         sub = if (offline) "only downloaded songs" else "streaming from plex",
         on = offline,
         onClick = { container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) } },
-        modifier = Modifier.padding(horizontal = DueNorthLayout.ContentPadding),
+        modifier = modifier,
     )
 }
 
@@ -209,7 +211,6 @@ private fun Hub(
             PivotHeaders(pager, pivots) { page ->
                 scope.launch { if (fullMotion) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
             }
-            OfflineModeBar()
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.weight(1f),
@@ -266,7 +267,11 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
             .padding(start = DueNorthLayout.ContentPadding),
     ) {
         Row(
-            Modifier.graphicsLayer {
+            // unbounded: every word is measured at its full width, even the ones past the
+            // screen edge, so each has a real position to slide to (and to tap).
+            Modifier
+                .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                .graphicsLayer {
                 val page = pager.currentPage
                 val fraction = pager.currentPageOffsetFraction
                 val from = starts.getOrElse(page) { 0f }
@@ -303,7 +308,11 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
     val newest = library.newestSongs
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
     val playedLately = remember(library, plays) { PlayHistory.albumsPlayedLately(plays, library) }
+    val plex by container.plex.state.collectAsStateWithLifecycle()
     LazyColumn(contentPadding = listPadding()) {
+        if (plex is PlexState.SignedIn) {
+            item(key = "offline") { OfflineModeRow(Modifier.entrance(entrance, 0)) }
+        }
         item(key = "shuffle") {
             ListRow(
                 name = "shuffle everything",
