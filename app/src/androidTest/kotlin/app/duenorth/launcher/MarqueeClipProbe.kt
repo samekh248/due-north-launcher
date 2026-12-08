@@ -104,7 +104,9 @@ class MarqueeClipProbe {
                 }
             }
             for (n in 0..3) {
-                scenario.onActivity { step = n }
+                // Not onActivity: it can wait for the main thread to go idle, which never
+                // happens while the text scrolls.
+                android.os.Handler(android.os.Looper.getMainLooper()).post { step = n }
                 Thread.sleep(2_500)
                 shot("variant_$n")
             }
