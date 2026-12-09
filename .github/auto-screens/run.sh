@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Boots the Android Automotive OS emulator, loads a small music library into
+# Due North, opens the car's media app on Due North and screenshots each
+# screen into shots/. Steps after boot are best effort: a missing button
+# leaves a note in the log and the next screen is still tried.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PKG=app.duenorth.launcher
+SERVICE=$PKG/$PKG.data.music.playback.PlaybackService
+mkdir -p shots
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+
+# ── Emulator ────────────────────────────────────────────────────────────────
+IMAGE=$(sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-3[5-9][^;]*;android-automotive;x86_64' | sort -u | tail -1)
+echo "image: $IMAGE"
+[ -n "$IMAGE" ] || { sdkmanager --list 2>/dev/null | grep -i automotive; exit 1; }
+yes | sdkmanager --licenses >/dev/null
+sdkmanager "emulator" "platform-tools" "$IMAGE" >/dev/null
+DEVICE=$(avdmanager list device -c | grep -i automotive | grep -i 1408 | head -1)
+[ -n "$DEVICE" ] || DEVICE=$(avdmanager list device -c | grep -i automotive | head -1)
+echo "device: $DEVICE"
+echo no | avdmanager create avd -n car -k "$IMAGE" -d "$DEVICE" --force
+emulator -avd car -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emulator.log 2>&1 &
+adb wait-for-device
+for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
+sleep 30 # let the car UI settle
+U=$(adb shell am get-current-user | tr -d '\r')
+echo "user: $U"
+
+shot() { sleep "${2:-3}"; adb exec-out screencap -p > "shots/$1.png"; python3 "$HERE/ui.py" dump "shots/$1.xml" > "shots/$1.txt"; echo "shot: $1"; }
+tap() { python3 "$HERE/ui.py" tap "$1" optional; }
+
+# ── App and music ───────────────────────────────────────────────────────────
+adb install -r -g app/build/outputs/apk/debug/*.apk
+adb shell pm grant --user "$U" $PKG android.permission.READ_MEDIA_AUDIO
+adb shell mkdir -p /storage/emulated/$U/Music
+for f in music/*.mp3; do adb push "$f" /storage/emulated/$U/Music/ >/dev/null; done
+adb shell content call --user "$U" --uri content://media/ --method scan_volume --arg external_primary || true
+for f in music/*.mp3; do adb shell am broadcast --user "$U" -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///storage/emulated/$U/Music/$(basename "$f")" >/dev/null; done
+sleep 10
+adb shell content query --user "$U" --uri content://media/external/audio/media --projection _id:title | tee shots/songs.txt
+id_of() { grep -m1 "title=$1\$" shots/songs.txt | sed -E 's/.*_id=([0-9]+),.*/\1/'; }
+uri() { echo "content://media/external/audio/media/$(id_of "$1")"; }
+
+# Music source = "files" (a DataStore protobuf: {"source": "Files"}).
+printf '\x0a\x11\x0a\x06source\x12\x07\x2a\x05Files' > music.preferences_pb
+now=$(date +%s)
+cat > playlists.json <<JSON
+[{"id":"p1","name":"sunday drive","songIds":["$(uri 'Road Trip')","$(uri 'Salt Air')","$(uri 'Glass Weather')","$(uri 'Long Way Home')","$(uri 'Neon Diner')"],"createdAtSec":$now},
+ {"id":"p2","name":"focus","songIds":["$(uri 'Field Notes')","$(uri 'Static Bloom')","$(uri 'Breakwater')"],"createdAtSec":$now}]
+JSON
+cat > play-history.json <<JSON
+{"$(uri 'Salt Air')":{"count":9,"lastPlayedSec":$((now-600))},"$(uri 'Glass Weather')":{"count":6,"lastPlayedSec":$((now-3600))},"$(uri 'Mile Marker')":{"count":3,"lastPlayedSec":$((now-7200))}}
+JSON
+cat playlists.json play-history.json
+adb shell am force-stop $PKG
+for f in music.preferences_pb playlists.json play-history.json; do adb push "$f" /data/local/tmp/ >/dev/null; adb shell chmod 644 /data/local/tmp/$f; done
+RUNAS="run-as $PKG --user $U"
+adb shell "$RUNAS mkdir -p files/datastore files/music"
+adb shell "$RUNAS cp /data/local/tmp/music.preferences_pb files/datastore/"
+adb shell "$RUNAS cp /data/local/tmp/playlists.json files/music/"
+adb shell "$RUNAS cp /data/local/tmp/play-history.json files/music/"
+adb shell "$RUNAS ls -R files"
+
+# ── Car screens ─────────────────────────────────────────────────────────────
+adb shell am start --user "$U" -a android.car.intent.action.MEDIA_TEMPLATE --es android.car.intent.extra.MEDIA_COMPONENT "$SERVICE"
+shot 01-recent 15
+tap "albums";    shot 02-albums
+tap "artists";   shot 03-artists
+tap "playlists"; shot 04-playlists
+tap "sunday drive"; shot 05-playlist-open
+tap "salt air";  shot 06-playing-in-list 6
+tap id:minimized_playback_controls || tap id:minimized_control_bar || tap "salt air"
+shot 07-now-playing 4
+tap "shuffle off"; shot 08-now-playing-shuffle-on
+tap "queue";     shot 09-queue
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap "search"
+adb shell input text harbor; adb shell input keyevent KEYCODE_ENTER
+shot 10-search 5
+adb logcat -d > shots/logcat.txt
+grep -A 20 "FATAL EXCEPTION" shots/logcat.txt || echo "no crashes"
+exit 0
