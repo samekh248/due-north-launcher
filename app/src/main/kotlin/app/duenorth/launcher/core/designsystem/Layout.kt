@@ -83,6 +83,8 @@ object DueNorthLayout {
     val RowPaddingVertical = 7.dp
     val IconSize = 28.dp
     val IconGap = 18.dp
+    /** Space between a row's name and a small glyph that sits right after it (messages' unfold chevron). */
+    val NameGlyphGap = 8.dp
     val RowMinHeight = 56.dp
     val CompactRowMinHeight = 50.dp
     val SettingRowPaddingVertical = 10.dp

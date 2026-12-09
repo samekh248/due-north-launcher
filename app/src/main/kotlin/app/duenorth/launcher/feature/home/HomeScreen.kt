@@ -206,10 +206,13 @@ fun HomeScreen(
                         } else {
                             null
                         },
+                        // The chevron sits right after the word "messages", so it reads as part of the name.
+                        nameTrailing = if (unfolds) {
+                            { UnfoldChevron(open = messagesOpen) }
+                        } else {
+                            null
+                        },
                         trailing = when {
-                            unfolds -> {
-                                { UnfoldChevron(open = messagesOpen) }
-                            }
                             pin == HomeRow.Music -> {
                                 {
                                     MusicRowControls(
