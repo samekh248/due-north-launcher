@@ -11,7 +11,12 @@ IMAGE=$(echo "$LIST" | grep -oE 'system-images;android-36;google_apis;x86_64' | 
 [ -n "$IMAGE" ] || IMAGE=$(echo "$LIST" | grep -oE 'system-images;android-3[5-9];google_apis;x86_64' | sort -u | tail -1)
 echo "image: $IMAGE"
 yes | sdkmanager --licenses >/dev/null
-sdkmanager "emulator" "platform-tools" "$IMAGE" >/dev/null
+# The image download sometimes arrives corrupt: retry a few times.
+for try in 1 2 3; do
+  sdkmanager "emulator" "platform-tools" "$IMAGE" >/dev/null 2>&1
+  [ -d "$ANDROID_HOME/system-images/$(echo "$IMAGE" | cut -d';' -f2)/google_apis/x86_64" ] && break
+  echo "image download failed, retry $try"; rm -rf "$ANDROID_HOME/.temp"; sleep 10
+done
 export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_9_pro --force -p "$ANDROID_AVD_HOME/phone.avd" \
   || echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_7_pro --force -p "$ANDROID_AVD_HOME/phone.avd"
