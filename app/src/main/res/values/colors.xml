@@ -3,4 +3,6 @@
     <!-- Light background (spec token "background"). Dark lives in values-night. -->
     <color name="dn_background">#FFE4E6EC</color>
     <color name="dn_icon_background">#FF1D1F25</color>
+    <!-- The default accent (orange, AccentColor.Orange), for car screens. -->
+    <color name="dn_car_accent">#FFF0640A</color>
 </resources>
