@@ -1,0 +1,28 @@
+# TEMPORARY: prints the marquee screenshots (top of the screen) into the log as base64.
+name: Marquee print (temporary)
+on:
+  push:
+    branches: [claude/project-thread-jzicti]
+    paths: [".github/workflows/marquee-print.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  print:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: marquee-screens
+          path: shots
+          run-id: 48391275056
+          github-token: ${{ github.token }}
+      - name: Print
+        run: |
+          ls -la shots
+          cd shots
+          for f in *.png; do
+            convert "$f" -crop 1280x1100+0+0 +repage -colors 128 "top-$f" || cp "$f" "top-$f"
+            echo "BEGIN $f"; base64 -w0 "top-$f"; echo; echo "END $f"
+          done
+          cat logcat.txt | tail -40
