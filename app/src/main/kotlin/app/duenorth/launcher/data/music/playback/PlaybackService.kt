@@ -94,7 +94,14 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, LibraryCallback(this, container, scope, packageName, ::playableUri))
             .setSessionActivity(openNowPlaying)
             .setBitmapLoader(ArtworkBitmapLoader(artwork, DataSourceBitmapLoader(this)))
+            .setMediaButtonPreferences(CarButtons.forPlayer(player))
             .build()
+        // Keep the shuffle/repeat buttons (car, notification) showing the
+        // current mode, whoever changed it.
+        player.addListener(object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
+            override fun onRepeatModeChanged(repeatMode: Int) = refreshButtons()
+        })
     }
 
     /**
@@ -113,6 +120,10 @@ class PlaybackService : MediaLibraryService() {
             ?: item.requestMetadata.extras?.getString(MusicPlayer.EXTRA_REMOTE_PATH)
             ?: return null
         return container.plex.streamUrl(path)?.let(Uri::parse)
+    }
+
+    private fun refreshButtons() {
+        session?.let { it.setMediaButtonPreferences(CarButtons.forPlayer(it.player)) }
     }
 
     /** Called when a controller (our UI, or the system) wants to connect. */

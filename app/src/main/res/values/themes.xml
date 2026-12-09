@@ -12,5 +12,11 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenBackground">@color/dn_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <!--
+          Car screens (Android Auto, Android Automotive) colour our seek bar and
+          highlights with the app's theme accent. Without this it was the
+          platform's default teal; now it's Due North's default orange.
+        -->
+        <item name="android:colorAccent">@color/dn_car_accent</item>
     </style>
 </resources>
