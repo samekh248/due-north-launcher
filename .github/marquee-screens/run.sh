@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boots a phone emulator, sets Due North as home with some scrolling text and
 # screenshots home a few times while the text moves.
-set -uo pipefail
+set -uxo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PKG=app.duenorth.launcher
 mkdir -p shots
@@ -13,7 +13,7 @@ echo "image: $IMAGE"
 yes | sdkmanager --licenses >/dev/null
 # The image download sometimes arrives corrupt: retry a few times.
 for try in 1 2 3; do
-  sdkmanager "emulator" "platform-tools" "$IMAGE" >/dev/null 2>&1
+  timeout 600 sdkmanager "emulator" "platform-tools" "$IMAGE" < /dev/null 2>&1 | tail -5
   [ -d "$ANDROID_HOME/system-images/$(echo "$IMAGE" | cut -d';' -f2)/google_apis/x86_64" ] && break
   echo "image download failed, retry $try"; rm -rf "$ANDROID_HOME/.temp"; sleep 10
 done
@@ -38,13 +38,12 @@ shoot() { # name, text
   adb push settings.preferences_pb /data/local/tmp/ >/dev/null; adb shell chmod 644 /data/local/tmp/settings.preferences_pb
   adb shell "run-as $PKG mkdir -p files/datastore && run-as $PKG cp /data/local/tmp/settings.preferences_pb files/datastore/"
   adb shell input keyevent KEYCODE_HOME; sleep 2
-  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $PKG/.MainActivity; sleep 4
-  for n in 1 2 3 4; do adb shell screencap -p /data/local/tmp/s.png; adb pull /data/local/tmp/s.png "shots/$1-$n.png" >/dev/null; sleep 1.3; done
+  timeout 30 adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $PKG/.MainActivity; sleep 4
+  for n in 1 2 3 4; do timeout 30 adb shell screencap -p /data/local/tmp/s.png; adb pull /data/local/tmp/s.png "shots/$1-$n.png" >/dev/null; sleep 1.3; done
   echo "shot $1"
 }
 shoot plain "good morning, dustin · enjoy your day jgypq"
 shoot emoji "café ☕ hello Élan jump 🙂 joy"
 adb shell settings put global animator_duration_scale 0
 shoot still "good morning, dustin · enjoy your day jgypq"
-adb exec-out uiautomator dump /dev/tty > shots/ui.xml 2>/dev/null || true
-adb logcat -d | grep -i -E "duenorth|AndroidRuntime" | tail -100 > shots/logcat.txt
+timeout 30 adb logcat -d | grep -i -E "duenorth|AndroidRuntime" | tail -100 > shots/logcat.txt
