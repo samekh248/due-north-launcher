@@ -26,7 +26,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Boot a phone emulator and take screenshots
-        run: bash .github/marquee-screens/run.sh
+        run: timeout 1500 bash .github/marquee-screens/run.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

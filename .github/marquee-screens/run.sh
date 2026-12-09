@@ -29,7 +29,7 @@ done
 echo "booted: $booted"; [ $booted = 1 ] || { tail -60 shots/emulator.log; exit 1; }
 sleep 20
 adb shell wm size; adb shell wm density
-adb install -r -g app/build/outputs/apk/debug/*.apk
+timeout 120 adb install -r -g app/build/outputs/apk/debug/*.apk
 adb shell cmd package set-home-activity $PKG/.MainActivity || adb shell cmd role add-role-holder android.app.role.HOME $PKG
 
 shoot() { # name, text
