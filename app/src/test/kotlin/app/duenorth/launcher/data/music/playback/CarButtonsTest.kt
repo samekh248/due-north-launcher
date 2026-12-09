@@ -8,8 +8,8 @@ import org.junit.Test
 class CarButtonsTest {
     @Test
     fun `repeat goes off, all, one, then back to off`() {
-        assertEquals(Player.REPEAT_MODE_ALL, CarButtons.nextRepeat(Player.REPEAT_MODE_OFF))
-        assertEquals(Player.REPEAT_MODE_ONE, CarButtons.nextRepeat(Player.REPEAT_MODE_ALL))
-        assertEquals(Player.REPEAT_MODE_OFF, CarButtons.nextRepeat(Player.REPEAT_MODE_ONE))
+        assertEquals(Player.REPEAT_MODE_ALL, nextRepeat(Player.REPEAT_MODE_OFF))
+        assertEquals(Player.REPEAT_MODE_ONE, nextRepeat(Player.REPEAT_MODE_ALL))
+        assertEquals(Player.REPEAT_MODE_OFF, nextRepeat(Player.REPEAT_MODE_ONE))
     }
 }

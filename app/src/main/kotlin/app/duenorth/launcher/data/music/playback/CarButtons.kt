@@ -65,10 +65,15 @@ internal object CarButtons {
         }
         return true
     }
+}
 
-    fun nextRepeat(mode: Int): Int = when (mode) {
-        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-        else -> Player.REPEAT_MODE_OFF
-    }
+/**
+ * off → all → one → off, the same order as the phone's repeat button.
+ * (Outside CarButtons so unit tests can call it without building its
+ * SessionCommands, which need a real Android Bundle.)
+ */
+internal fun nextRepeat(mode: Int): Int = when (mode) {
+    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+    else -> Player.REPEAT_MODE_OFF
 }
