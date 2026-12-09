@@ -23,7 +23,9 @@ sdkmanager "emulator" "platform-tools" "$IMAGE" >/dev/null
 DEVICE=$(avdmanager list device -c | grep -i automotive | grep -i 1408 | head -1)
 [ -n "$DEVICE" ] || DEVICE=$(avdmanager list device -c | grep -i automotive | head -1)
 echo "device: $DEVICE"
-echo no | avdmanager create avd -n car -k "$IMAGE" -d "$DEVICE" --force
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd -n car -k "$IMAGE" -d "$DEVICE" --force -p "$ANDROID_AVD_HOME/car.avd"
+ls -la "$ANDROID_AVD_HOME"; emulator -list-avds
 ls -l /dev/kvm; emulator -accel-check
 emulator -avd car -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emulator.log 2>&1 &
 booted=0
