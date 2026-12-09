@@ -42,7 +42,8 @@ U=$(adb shell am get-current-user | tr -d '\r')
 echo "user: $U"
 
 shot() { sleep "${2:-3}"; adb shell screencap -p /data/local/tmp/s.png 2>/dev/null; adb pull /data/local/tmp/s.png "shots/$1.png" >/dev/null; python3 "$HERE/ui.py" dump "shots/$1.xml" > "shots/$1.txt"; echo "shot: $1"; }
-tap() { python3 "$HERE/ui.py" tap "$1" optional; }
+tap() { local t="$1"; shift; python3 "$HERE/ui.py" tap "$t" optional=1 "$@"; }
+LIST="max_y=520 scrolls=3"   # rows in the browse list (above the mini player)
 
 # ── App and music ───────────────────────────────────────────────────────────
 adb install -r -g app/build/outputs/apk/debug/*.apk
@@ -81,19 +82,21 @@ adb shell "$RUNAS ls -R files"
 # ── Car screens ─────────────────────────────────────────────────────────────
 adb shell am start --user "$U" -a android.car.intent.action.MEDIA_TEMPLATE --es android.car.intent.extra.MEDIA_COMPONENT "$SERVICE"
 shot 01-recent 15
-tap "albums";    shot 02-albums
-tap "artists";   shot 03-artists
-tap "playlists"; shot 04-playlists
-tap "sunday drive"; shot 05-playlist-open
-tap "salt air";  shot 06-playing-in-list 6
-tap id:minimized_playback_controls || tap id:minimized_control_bar || tap "salt air"
+tap "albums" max_y=200;    shot 02-albums
+tap "artists" max_y=200;   shot 03-artists
+tap "playlists" max_y=200; shot 04-playlists
+adb shell input swipe 700 480 700 220 400; shot 04b-playlists-scrolled 2
+tap "sunday drive" $LIST;  shot 05-playlist-open
+tap "salt air" $LIST;      shot 06-playing-in-list 6
+# The mini player sits under the list; tapping its song title opens now playing.
+tap "salt air" min_y=530 max_y=700 || tap id:minimized_control_bar
 shot 07-now-playing 4
-tap "shuffle off"; shot 08-now-playing-shuffle-on
-tap "queue";     shot 09-queue
+tap "shuffle off" || tap "shuffle"; shot 08-now-playing-shuffle-on
+tap "queue";               shot 09-queue
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
-tap "search"
-adb shell input text harbor; adb shell input keyevent KEYCODE_ENTER
+tap "search" max_y=200
+sleep 2; adb shell input text harbor; adb shell input keyevent KEYCODE_ENTER
 shot 10-search 5
 adb logcat -d > shots/logcat.txt
 # Artifacts can't be downloaded where these are reviewed, so print each

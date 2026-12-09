@@ -24,8 +24,9 @@ def nodes():
     return "", []
 
 
-def find(target):
+def find(target, min_y=0, max_y=10_000):
     raw, all_nodes = nodes()
+    all_nodes = [n for n in all_nodes if n.get("bounds") and min_y <= centre(n)[1] <= max_y]
     if target.startswith("id:"):
         want = target[3:]
         return next((n for n in all_nodes if want in (n.get("resource-id") or "")), None)
@@ -36,15 +37,28 @@ def find(target):
     return (exact or partial or [None])[0]
 
 
-def tap(target, required=True):
-    node = find(target)
+def centre(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def tap(target, required=True, min_y=0, max_y=10_000, scrolls=0):
+    """Tap the first match whose centre lies between min_y and max_y,
+    scrolling the list up (up to `scrolls` times) to bring it into view."""
+    node = None
+    for attempt in range(scrolls + 1):
+        node = find(target, min_y, max_y)
+        if node is not None or attempt == scrolls:
+            break
+        adb("shell", "input", "swipe", "700", "480", "700", "220", "400")
+        time.sleep(1.5)
     if node is None:
         print(f"ui: '{target}' not found")
         if required:
             sys.exit(1)
         return False
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
-    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    x, y = centre(node)
+    adb("shell", "input", "tap", str(x), str(y))
     print(f"ui: tapped '{target}'")
     return True
 
@@ -52,7 +66,15 @@ def tap(target, required=True):
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "tap":
-        sys.exit(0 if tap(sys.argv[2], required=len(sys.argv) < 4) else 2)
+        opts = dict(a.split("=", 1) for a in sys.argv[3:])
+        ok = tap(
+            sys.argv[2],
+            required=opts.get("optional") is None,
+            min_y=int(opts.get("min_y", 0)),
+            max_y=int(opts.get("max_y", 10_000)),
+            scrolls=int(opts.get("scrolls", 0)),
+        )
+        sys.exit(0 if ok else 2)
     elif cmd == "dump":
         raw, all_nodes = nodes()
         open(sys.argv[2], "w").write(raw)
