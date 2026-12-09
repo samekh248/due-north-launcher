@@ -13,6 +13,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionError
 import app.duenorth.launcher.AppContainer
+import app.duenorth.launcher.data.music.artwork.ArtworkLoader
 import app.duenorth.launcher.data.music.artwork.ArtworkProvider
 import app.duenorth.launcher.data.music.library.LibraryState
 import app.duenorth.launcher.data.music.library.MusicLibrary
@@ -197,8 +198,36 @@ internal class LibraryCallback(
         return playableItems(items.mapNotNull { item -> item.mediaId.substringAfter(SEP).let { id -> library.song(id) ?: container.plex.song(id) }?.let(::toMediaItem) })
     }
 
+    /**
+     * Gives each item the address to play it from, and a cover that other
+     * apps can read.
+     *
+     * Our screens tag a cover with a private "duenorth-art:" URI that only
+     * this app understands. Whatever is playing gets shown by Android Auto's
+     * now-playing card too, which reads the cover URI straight from the
+     * session and can't open that one: it showed a blank square. So the cover
+     * is swapped for an ArtworkProvider content:// address, which the car
+     * apps are allowed to read:
+     *
+     *   duenorth-art:album:42  ──▶  content://…artwork/art/album%3A42
+     *                                 + read grant for Android Auto
+     *
+     * Our own screens and the notification still turn it back into a key
+     * (ArtworkLoader.fromUri), so nothing changes for them. All of this is
+     * local: covers come from the phone's own cache, so it works offline.
+     */
     private fun playableItems(items: List<MediaItem>): MutableList<MediaItem> =
-        items.mapNotNull { item -> resolve(item)?.let { item.buildUpon().setUri(it).build() } }.toMutableList()
+        items.mapNotNull { item ->
+            resolve(item)?.let { item.buildUpon().setUri(it).setMediaMetadata(carReadable(item.mediaMetadata)).build() }
+        }.toMutableList()
+
+    /** [metadata] with its cover swapped for a granted ArtworkProvider address (unchanged if it has none). */
+    private fun carReadable(metadata: MediaMetadata): MediaMetadata {
+        val key = metadata.artworkUri?.let(ArtworkLoader::fromUri) ?: return metadata
+        val uri = ArtworkProvider.uriFor(context, key) ?: return metadata
+        ArtworkProvider.grantToCars(context, uri)
+        return metadata.buildUpon().setArtworkUri(uri).build()
+    }
 
     // ── Bits ────────────────────────────────────────────────────────────────
 
