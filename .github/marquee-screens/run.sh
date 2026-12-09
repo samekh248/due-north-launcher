@@ -52,9 +52,13 @@ shoot still "walk through faith, not by sight · go your own way"
 python3 - <<'PY'
 import base64, glob, subprocess
 for f in sorted(glob.glob("shots/*.png")):
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f, "-vf", "crop=iw:ih*0.3:0:0", f + ".top.png"])
     try:
-        print("BEGIN", f); print(base64.b64encode(open(f + ".top.png", "rb").read()).decode()); print("END", f)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f, "-vf", "crop=iw:ih*0.3:0:0", f + ".top.png"])
+        src = f + ".top.png"
+    except OSError:
+        src = f  # no ffmpeg: print the whole screenshot
+    try:
+        print("BEGIN", f); print(base64.b64encode(open(src, "rb").read()).decode()); print("END", f)
     except OSError as e:
         print("skip", f, e)
 PY
