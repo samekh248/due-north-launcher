@@ -11,7 +11,11 @@ mkdir -p shots
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 
 # ── Emulator ────────────────────────────────────────────────────────────────
-IMAGE=$(sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-3[5-9][^;]*;android-automotive;x86_64' | sort -u | tail -1)
+LIST=$(sdkmanager --list 2>/dev/null)
+echo "$LIST" | grep -i automotive | sort -u
+# The documented stable car image with the templated media app; else the newest.
+IMAGE=$(echo "$LIST" | grep -oE 'system-images;android-35-ext15;android-automotive;x86_64' | head -1)
+[ -n "$IMAGE" ] || IMAGE=$(echo "$LIST" | grep -oE 'system-images;android-3[5-9][^;]*;android-automotive;x86_64' | sort -u | tail -1)
 echo "image: $IMAGE"
 [ -n "$IMAGE" ] || { sdkmanager --list 2>/dev/null | grep -i automotive; exit 1; }
 yes | sdkmanager --licenses >/dev/null
@@ -20,9 +24,15 @@ DEVICE=$(avdmanager list device -c | grep -i automotive | grep -i 1408 | head -1
 [ -n "$DEVICE" ] || DEVICE=$(avdmanager list device -c | grep -i automotive | head -1)
 echo "device: $DEVICE"
 echo no | avdmanager create avd -n car -k "$IMAGE" -d "$DEVICE" --force
+ls -l /dev/kvm; emulator -accel-check
 emulator -avd car -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emulator.log 2>&1 &
-adb wait-for-device
-for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
+booted=0
+for i in $(seq 1 120); do
+  [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && booted=1 && break
+  sleep 5
+done
+echo "booted: $booted"; tail -40 shots/emulator.log
+[ $booted = 1 ] || exit 1
 sleep 30 # let the car UI settle
 U=$(adb shell am get-current-user | tr -d '\r')
 echo "user: $U"
@@ -35,7 +45,7 @@ adb install -r -g app/build/outputs/apk/debug/*.apk
 adb shell pm grant --user "$U" $PKG android.permission.READ_MEDIA_AUDIO
 adb shell mkdir -p /storage/emulated/$U/Music
 for f in music/*.mp3; do adb push "$f" /storage/emulated/$U/Music/ >/dev/null; done
-adb shell content call --user "$U" --uri content://media/ --method scan_volume --arg external_primary || true
+timeout 60 adb shell content call --user "$U" --uri content://media/ --method scan_volume --arg external_primary || true
 for f in music/*.mp3; do adb shell am broadcast --user "$U" -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///storage/emulated/$U/Music/$(basename "$f")" >/dev/null; done
 sleep 10
 adb shell content query --user "$U" --uri content://media/external/audio/media --projection _id:title | tee shots/songs.txt
@@ -80,5 +90,22 @@ tap "search"
 adb shell input text harbor; adb shell input keyevent KEYCODE_ENTER
 shot 10-search 5
 adb logcat -d > shots/logcat.txt
+# Artifacts can't be downloaded where these are reviewed, so print each
+# screenshot (shrunk to half size) into the log as base64 between markers.
+for f in shots/*.png; do
+  python3 - "$f" <<'PY'
+import base64, subprocess, sys
+path = sys.argv[1]
+small = path.replace(".png", ".small.png")
+subprocess.run(["convert", path, "-resize", "50%", small], check=False)
+try:
+    data = open(small, "rb").read()
+except FileNotFoundError:
+    data = open(path, "rb").read()
+print(f"=====BEGIN {path}=====")
+print(base64.b64encode(data).decode())
+print(f"=====END {path}=====")
+PY
+done
 grep -A 20 "FATAL EXCEPTION" shots/logcat.txt || echo "no crashes"
 exit 0
