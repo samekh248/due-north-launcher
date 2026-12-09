@@ -34,6 +34,20 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+
+        // The real release key never lives in the repo. When CI (or your machine)
+        // provides these four environment variables, release builds are signed
+        // with that key. Until then they fall back to the debug key above, so the
+        // APK still installs, and installs as an update over the debug build.
+        val releaseKeystore = System.getenv("DUE_NORTH_KEYSTORE_PATH")
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("DUE_NORTH_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DUE_NORTH_KEY_ALIAS")
+                keyPassword = System.getenv("DUE_NORTH_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -45,6 +59,7 @@ android {
             // so release builds are always minified.
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
