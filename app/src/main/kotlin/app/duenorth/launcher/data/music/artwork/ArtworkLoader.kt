@@ -154,9 +154,14 @@ class ArtworkLoader(
          * Artwork travels to the player service inside the song's metadata as
          * a URI. This made-up scheme marks it as one of our keys, which the
          * service's bitmap loader (ArtworkBitmapLoader) understands.
+         *
+         * Other apps can't open it, so once a song is queued the service swaps
+         * it for an [ArtworkProvider] content:// address (see
+         * LibraryCallback.playableItems). [fromUri] reads both kinds back.
          */
         const val URI_SCHEME = "duenorth-art"
         fun toUri(key: String): Uri = Uri.Builder().scheme(URI_SCHEME).opaquePart(key).build()
-        fun fromUri(uri: Uri): String? = if (uri.scheme == URI_SCHEME) uri.schemeSpecificPart else null
+        fun fromUri(uri: Uri): String? =
+            if (uri.scheme == URI_SCHEME) uri.schemeSpecificPart else ArtworkProvider.keyFrom(uri)
     }
 }
