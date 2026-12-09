@@ -2,6 +2,7 @@ package app.duenorth.launcher.data.music.playback
 
 import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -46,8 +47,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   "album:<id>"             a folder
  *   "album:<id>|<song id>"   a song, inside that folder
  *
- * Voice ("play harbor & pine on due north") arrives as a search, handled by
- * [onSetMediaItems].
+ * Voice ("play harbor & pine on due north", "play my road trip playlist")
+ * arrives as a search, handled by [onSetMediaItems]. A playlist's name plays
+ * that playlist; anything else searches songs.
  */
 @OptIn(UnstableApi::class) // onSetMediaItems is marked "unstable" (its API may still change)
 internal class LibraryCallback(
@@ -74,7 +76,8 @@ internal class LibraryCallback(
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> = future {
         val library = library()
-        val song = library.song(mediaId.substringAfter(SEP))
+        val id = mediaId.substringAfter(SEP)
+        val song = library.song(id) ?: container.plex.song(id)
         if (song != null) LibraryResult.ofItem(playable(mediaId.substringBefore(SEP), song).grantedTo(browser), null)
         else LibraryResult.ofError<MediaItem>(SessionError.ERROR_BAD_VALUE)
     }
@@ -103,15 +106,7 @@ internal class LibraryCallback(
             parentId == ARTISTS -> library.artists.map {
                 folder(ARTIST + it.name, it.name, MediaMetadata.MEDIA_TYPE_ARTIST, subtitle = songCount(it.songs.size), artworkKey = it.albums.firstOrNull()?.artworkKey)
             }
-            parentId == PLAYLISTS -> buildList {
-                if (container.playHistory.plays.value.isNotEmpty()) {
-                    add(folder(PLAYLIST + AUTO_MOST, "most played", MediaMetadata.MEDIA_TYPE_PLAYLIST))
-                    add(folder(PLAYLIST + AUTO_RECENT, "recently played", MediaMetadata.MEDIA_TYPE_PLAYLIST))
-                }
-                container.playlists.playlists.value.forEach { add(folder(PLAYLIST + it.id, it.name, MediaMetadata.MEDIA_TYPE_PLAYLIST, subtitle = songCount(it.songIds.size))) }
-                // Your Plex server's playlists (made in Plexamp or Plex).
-                container.plex.playlists.value.forEach { add(folder(PLAYLIST + it.id, it.name, MediaMetadata.MEDIA_TYPE_PLAYLIST, subtitle = "plex · ${songCount(it.songIds.size)}")) }
-            }
+            parentId == PLAYLISTS -> playlists().map(::playlistFolder)
             else -> songsIn(parentId, library).map { playable(parentId, it) }
         }
         LibraryResult.ofItemList(children.page(page, pageSize).onEach { it.grantedTo(browser) }, params)
@@ -125,7 +120,7 @@ internal class LibraryCallback(
         query: String,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> = future {
-        session.notifySearchResultChanged(browser, query, search(query, library()).size, params)
+        session.notifySearchResultChanged(browser, query, searchResults(query, library()).size, params)
         LibraryResult.ofVoid()
     }
 
@@ -137,7 +132,13 @@ internal class LibraryCallback(
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-        LibraryResult.ofItemList(search(query, library()).map { playable(SEARCH, it) }.page(page, pageSize).onEach { it.grantedTo(browser) }, params)
+        LibraryResult.ofItemList(searchResults(query, library()).page(page, pageSize).onEach { it.grantedTo(browser) }, params)
+    }
+
+    /** Playlists whose name matches come first (tap one to open it), then songs. */
+    private fun searchResults(query: String, library: MusicLibrary): List<MediaItem> {
+        val matching = playlists().filter { AutoQueue.matchPlaylist(query, listOf(it.name), loose = true) == 0 }
+        return matching.map(::playlistFolder) + search(query, library).map { playable(SEARCH, it) }
     }
 
     // ── Playing ─────────────────────────────────────────────────────────────
@@ -157,27 +158,68 @@ internal class LibraryCallback(
         val query = single?.requestMetadata?.searchQuery
         val (songs, start) = when {
             // Voice: "play <something> on due north". Empty query = "play some music".
-            single != null && single.mediaId.isEmpty() && query != null -> {
-                val library = library()
-                (if (query.isBlank()) library.songs.shuffled() else search(query, library)) to 0
-            }
-            // A song tapped in Auto: queue its folder, starting at it.
+            single != null && single.mediaId.isEmpty() && query != null -> voice(query, single.requestMetadata.extras, library()) to 0
+            // A song tapped in Auto: queue its folder (album, artist, playlist…), starting at it.
             single != null && SEP in single.mediaId && controller.packageName != ownPackage -> {
                 val parent = single.mediaId.substringBefore(SEP)
                 val songId = single.mediaId.substringAfter(SEP)
                 val library = library()
-                val list = if (parent == SHUFFLE) library.songs.shuffled() else songsIn(parent, library).ifEmpty { listOfNotNull(library.song(songId)) }
+                val list = if (parent == SHUFFLE) library.songs.shuffled() else songsIn(parent, library).ifEmpty { listOfNotNull(library.song(songId) ?: container.plex.song(songId)) }
                 list to list.indexOfFirst { it.id == songId }.coerceAtLeast(0)
             }
             else -> null to startIndex
         }
         if (songs != null) {
-            MediaSession.MediaItemsWithStartPosition(playableItems(songs.map(::toMediaItem)), start, 0L)
+            // Some songs may not be playable right now (a Plex song offline,
+            // with no download). They're left out, so the start position has
+            // to be worked out again on what's left: the old index could point
+            // at the wrong song, or past the end, and then nothing played.
+            val candidates = songs.map(::toMediaItem)
+            val (items, index) = AutoQueue.keepPlayable(candidates.map { it to resolve(it) }, start) { it.second != null }
+            if (items.isEmpty()) tellNothingPlays(mediaSession, controller, found = songs.isNotEmpty())
+            MediaSession.MediaItemsWithStartPosition(items.mapNotNull { (item, uri) -> uri?.let { playableItem(item, it) } }.toMutableList(), index, 0L)
         } else {
             val items = accepted(controller, mediaItems)
             val index = if (startIndex == C.INDEX_UNSET) startIndex else startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
             MediaSession.MediaItemsWithStartPosition(items, index, startPositionMs)
         }
+    }
+
+    /**
+     * What a voice request should play.
+     *
+     *   "play road trip"            a playlist called that? play it
+     *   "play my road trip playlist" (the assistant also tags it as a playlist)
+     *   "play harbor & pine"        otherwise, songs matching the words
+     *
+     * Before this, a playlist's name was only searched among song titles,
+     * artists and albums, so asking for a playlist found nothing.
+     */
+    private fun voice(query: String, extras: android.os.Bundle?, library: MusicLibrary): List<Song> {
+        val named = extras?.getString(MediaStore.EXTRA_MEDIA_PLAYLIST).orEmpty()
+        val askedForPlaylist = named.isNotBlank() ||
+            extras?.getString(MediaStore.EXTRA_MEDIA_FOCUS) == MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE
+        if (query.isBlank() && named.isBlank()) return library.songs.shuffled()
+        val playlists = playlists()
+        val names = playlists.map { it.name }
+        fun playlistSongs(i: Int) = playlists.getOrNull(i)?.let { songsIn(it.id, library) }.orEmpty()
+        val spoken = named.ifBlank { query }
+        val playlist = playlistSongs(AutoQueue.matchPlaylist(spoken, names, loose = askedForPlaylist))
+        if (playlist.isNotEmpty()) return playlist
+        val found = search(query, library)
+        if (found.isNotEmpty()) return found
+        // Nothing by that name in songs either: try part of a playlist's name.
+        return playlistSongs(AutoQueue.matchPlaylist(spoken, names, loose = true))
+    }
+
+    /**
+     * Nothing to play: say so on the car screen instead of sitting silent.
+     * Sent as a non-fatal error, so the session stays usable for the next try.
+     */
+    private fun tellNothingPlays(session: MediaSession, controller: MediaSession.ControllerInfo, found: Boolean) {
+        if (controller.packageName == ownPackage) return
+        val message = if (found) "these songs need a connection to plex" else "couldn't find that in your music"
+        runCatching { session.sendError(controller, SessionError(SessionError.ERROR_NOT_SUPPORTED, message)) }
     }
 
     /** Adding to the queue ("play next", "add to queue"). */
@@ -217,9 +259,10 @@ internal class LibraryCallback(
      * local: covers come from the phone's own cache, so it works offline.
      */
     private fun playableItems(items: List<MediaItem>): MutableList<MediaItem> =
-        items.mapNotNull { item ->
-            resolve(item)?.let { item.buildUpon().setUri(it).setMediaMetadata(carReadable(item.mediaMetadata)).build() }
-        }.toMutableList()
+        items.mapNotNull { item -> resolve(item)?.let { playableItem(item, it) } }.toMutableList()
+
+    private fun playableItem(item: MediaItem, uri: Uri): MediaItem =
+        item.buildUpon().setUri(uri).setMediaMetadata(carReadable(item.mediaMetadata)).build()
 
     /** [metadata] with its cover swapped for a granted ArtworkProvider address (unchanged if it has none). */
     private fun carReadable(metadata: MediaMetadata): MediaMetadata {
@@ -236,6 +279,22 @@ internal class LibraryCallback(
         val state = withTimeoutOrNull(LIBRARY_WAIT_MS) { container.musicLibrary.state.first { it !is LibraryState.Loading } }
         return (state as? LibraryState.Ready)?.library ?: MusicLibrary.Empty
     }
+
+    /** A playlist as Auto sees it: its folder id ("playlist:…"), name and song count. */
+    private class AutoPlaylist(val id: String, val name: String, val subtitle: String? = null)
+
+    /** Every playlist Auto offers, in the order the playlists tab shows them. */
+    private fun playlists(): List<AutoPlaylist> = buildList {
+        if (container.playHistory.plays.value.isNotEmpty()) {
+            add(AutoPlaylist(PLAYLIST + AUTO_MOST, "most played"))
+            add(AutoPlaylist(PLAYLIST + AUTO_RECENT, "recently played"))
+        }
+        container.playlists.playlists.value.forEach { add(AutoPlaylist(PLAYLIST + it.id, it.name, songCount(it.songIds.size))) }
+        // Your Plex server's playlists (made in Plexamp or Plex).
+        container.plex.playlists.value.forEach { add(AutoPlaylist(PLAYLIST + it.id, it.name, "plex · ${songCount(it.songIds.size)}")) }
+    }
+
+    private fun playlistFolder(p: AutoPlaylist) = folder(p.id, p.name, MediaMetadata.MEDIA_TYPE_PLAYLIST, subtitle = p.subtitle)
 
     private fun songsIn(parent: String, library: MusicLibrary): List<Song> {
         val plays = container.playHistory.plays.value
