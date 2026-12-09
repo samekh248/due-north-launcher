@@ -41,14 +41,16 @@ adb root; sleep 5; adb wait-for-device
 U=$(adb shell am get-current-user | tr -d '\r')
 echo "user: $U"
 
-shot() { sleep "${2:-3}"; adb exec-out screencap -p > "shots/$1.png"; python3 "$HERE/ui.py" dump "shots/$1.xml" > "shots/$1.txt"; echo "shot: $1"; }
+shot() { sleep "${2:-3}"; adb shell screencap -p /data/local/tmp/s.png 2>/dev/null; adb pull /data/local/tmp/s.png "shots/$1.png" >/dev/null; python3 "$HERE/ui.py" dump "shots/$1.xml" > "shots/$1.txt"; echo "shot: $1"; }
 tap() { python3 "$HERE/ui.py" tap "$1" optional; }
 
 # ── App and music ───────────────────────────────────────────────────────────
 adb install -r -g app/build/outputs/apk/debug/*.apk
 adb shell pm grant --user "$U" $PKG android.permission.READ_MEDIA_AUDIO
-adb shell mkdir -p /storage/emulated/$U/Music
-for f in music/*.mp3; do adb push "$f" /storage/emulated/$U/Music/ >/dev/null; done
+# The driver's storage is only reachable through its backing folder, as root.
+adb shell mkdir -p /data/local/tmp/music
+for f in music/*.mp3; do adb push "$f" /data/local/tmp/music/ >/dev/null; done
+adb shell "mkdir -p /data/media/$U/Music && cp /data/local/tmp/music/*.mp3 /data/media/$U/Music/ && chown -R media_rw:media_rw /data/media/$U/Music && restorecon -R /data/media/$U/Music; ls -l /data/media/$U/Music"
 timeout 60 adb shell content call --user "$U" --uri content://media/ --method scan_volume --arg external_primary || true
 for f in music/*.mp3; do adb shell am broadcast --user "$U" -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///storage/emulated/$U/Music/$(basename "$f")" >/dev/null; done
 sleep 10

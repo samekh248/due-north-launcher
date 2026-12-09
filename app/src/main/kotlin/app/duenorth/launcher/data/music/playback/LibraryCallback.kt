@@ -489,14 +489,19 @@ internal class LibraryCallback(
     private fun artistFolder(artist: Artist) =
         folder(ARTIST + artist.name, artist.name, MediaMetadata.MEDIA_TYPE_ARTIST, subtitle = songCount(artist.songs.size), artworkKey = artist.albums.firstOrNull()?.artworkKey)
 
-    /** A line of text in a list (an empty state): can't be opened or played. */
+    /**
+     * A line of text in a list (an empty state). Marked "browsable" only
+     * because car screens hide rows that are neither browsable nor playable
+     * (seen on the car emulator: the list said "media isn't available"
+     * instead). Opening it shows an empty list.
+     */
     private fun note(title: String, subtitle: String) = MediaItem.Builder()
         .setMediaId(NOTE + title)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setSubtitle(subtitle)
-                .setIsBrowsable(false)
+                .setIsBrowsable(true)
                 .setIsPlayable(false)
                 .build(),
         )
