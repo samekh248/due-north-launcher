@@ -92,7 +92,15 @@ tap "salt air" $LIST;      shot 06-playing-in-list 6
 # its play button) to open now playing.
 adb shell input tap 350 610; shot 07-now-playing 4
 # Shuffle and repeat are the outer buttons on now playing (no labels to find).
-adb shell input tap 240 620; adb shell input tap 1166 620; shot 08-shuffle-and-repeat-on 3
+adb shell dumpsys media_session | grep -A 25 -i "duenorth" | head -60
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+for n in ET.parse("shots/07-now-playing.xml").iter("node"):
+    if n.get("clickable") == "true":
+        print("  button", n.get("resource-id"), n.get("content-desc"), "enabled=" + n.get("enabled"), n.get("bounds"))
+PY
+adb shell input tap 240 620; sleep 2; adb shell input tap 1166 620; shot 08-shuffle-and-repeat-on 3
+adb shell dumpsys media_session | grep -i -E "shuffle|repeat|custom" | head -20
 adb shell input tap 1290 124; shot 09-queue 3
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
