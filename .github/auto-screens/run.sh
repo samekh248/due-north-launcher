@@ -36,6 +36,8 @@ done
 echo "booted: $booted"; tail -40 shots/emulator.log
 [ $booted = 1 ] || exit 1
 sleep 30 # let the car UI settle
+# Root, so files can be copied into the driver's (user 10's) storage.
+adb root; sleep 5; adb wait-for-device
 U=$(adb shell am get-current-user | tr -d '\r')
 echo "user: $U"
 
@@ -94,12 +96,13 @@ shot 10-search 5
 adb logcat -d > shots/logcat.txt
 # Artifacts can't be downloaded where these are reviewed, so print each
 # screenshot (shrunk to half size) into the log as base64 between markers.
+for f in shots/*.txt; do echo "── $f"; head -60 "$f"; done
 for f in shots/*.png; do
   python3 - "$f" <<'PY'
 import base64, subprocess, sys
 path = sys.argv[1]
 small = path.replace(".png", ".small.png")
-subprocess.run(["convert", path, "-resize", "50%", small], check=False)
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-vf", "scale=iw/2:-1", small], check=False)
 try:
     data = open(small, "rb").read()
 except FileNotFoundError:
