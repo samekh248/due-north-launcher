@@ -1,6 +1,7 @@
 package app.duenorth.launcher.data.music.playback
 
 import android.content.Context
+import android.os.Bundle
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.annotation.OptIn
@@ -9,10 +10,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import app.duenorth.launcher.AppContainer
 import app.duenorth.launcher.data.music.artwork.ArtworkLoader
 import app.duenorth.launcher.data.music.artwork.ArtworkProvider
@@ -41,7 +45,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   ├─ artists     every artist ─▶ their songs
  *   └─ playlists   most played, recently played, yours ─▶ their songs
  *
- * Auto shows the four as tabs along the top. Ids say where an item lives,
+ * Auto shows the four as tabs along the top. Albums and artists show as a
+ * grid of covers; songs and playlists as lists. Every album, artist and
+ * playlist starts with a "shuffle" row. Ids say where an item lives,
  * so tapping a song can queue the rest of its album or playlist:
  *
  *   "album:<id>"             a folder
@@ -61,6 +67,31 @@ internal class LibraryCallback(
     private val resolve: (MediaItem) -> Uri?,
 ) : MediaLibrarySession.Callback {
 
+    // ── Connecting ──────────────────────────────────────────────────────────
+
+    /**
+     * Every app that connects (Auto, a watch, our own screens) may also send
+     * the shuffle and repeat buttons' commands (see CarButtons).
+     */
+    override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+        val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+            .add(CarButtons.SHUFFLE)
+            .add(CarButtons.REPEAT)
+            .build()
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
+    }
+
+    /** A shuffle or repeat button was tapped on now playing. */
+    override fun onCustomCommand(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        customCommand: SessionCommand,
+        args: Bundle,
+    ): ListenableFuture<SessionResult> = immediate(
+        if (CarButtons.handle(customCommand, session.player)) SessionResult(SessionResult.RESULT_SUCCESS)
+        else SessionResult(SessionError.ERROR_NOT_SUPPORTED),
+    )
+
     // ── Browsing ────────────────────────────────────────────────────────────
 
     override fun onGetLibraryRoot(
@@ -68,7 +99,7 @@ internal class LibraryCallback(
         browser: MediaSession.ControllerInfo,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> =
-        immediate(LibraryResult.ofItem(folder(ROOT, "due north", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), params))
+        immediate(LibraryResult.ofItem(folder(ROOT, "due north", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), rootParams()))
 
     override fun onGetItem(
         session: MediaLibrarySession,
@@ -94,8 +125,8 @@ internal class LibraryCallback(
         val children: List<MediaItem> = when {
             parentId == ROOT -> listOf(
                 folder(RECENT, "recent", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-                folder(ALBUMS, "albums", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
-                folder(ARTISTS, "artists", MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
+                folder(ALBUMS, "albums", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS, childStyle = GRID),
+                folder(ARTISTS, "artists", MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS, childStyle = GRID),
                 folder(PLAYLISTS, "playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
             )
             parentId == RECENT -> buildList {
@@ -106,8 +137,12 @@ internal class LibraryCallback(
             parentId == ARTISTS -> library.artists.map {
                 folder(ARTIST + it.name, it.name, MediaMetadata.MEDIA_TYPE_ARTIST, subtitle = songCount(it.songs.size), artworkKey = it.albums.firstOrNull()?.artworkKey)
             }
-            parentId == PLAYLISTS -> playlists().map(::playlistFolder)
-            else -> songsIn(parentId, library).map { playable(parentId, it) }
+            parentId == PLAYLISTS -> playlists(library).map(::playlistFolder)
+            else -> {
+                val songs = songsIn(parentId, library)
+                // A "shuffle" row first, when there's something to shuffle.
+                (if (songs.size > 1) listOf(shuffleRow(parentId, songs.size)) else emptyList()) + songs.map { playable(parentId, it) }
+            }
         }
         LibraryResult.ofItemList(children.page(page, pageSize).onEach { it.grantedTo(browser) }, params)
     }
@@ -137,7 +172,7 @@ internal class LibraryCallback(
 
     /** Playlists whose name matches come first (tap one to open it), then songs. */
     private fun searchResults(query: String, library: MusicLibrary): List<MediaItem> {
-        val matching = playlists().filter { AutoQueue.matchPlaylist(query, listOf(it.name), loose = true) == 0 }
+        val matching = playlists(library).filter { AutoQueue.matchPlaylist(query, listOf(it.name), loose = true) == 0 }
         return matching.map(::playlistFolder) + search(query, library).map { playable(SEARCH, it) }
     }
 
@@ -164,8 +199,21 @@ internal class LibraryCallback(
                 val parent = single.mediaId.substringBefore(SEP)
                 val songId = single.mediaId.substringAfter(SEP)
                 val library = library()
-                val list = if (parent == SHUFFLE) library.songs.shuffled() else songsIn(parent, library).ifEmpty { listOfNotNull(library.song(songId) ?: container.plex.song(songId)) }
-                list to list.indexOfFirst { it.id == songId }.coerceAtLeast(0)
+                when {
+                    parent == SHUFFLE -> library.songs.shuffled() to 0
+                    // "shuffle" at the top of an album, artist or playlist:
+                    // queue it in order with shuffle mode on, from a random
+                    // song, so turning shuffle off returns to the real order.
+                    parent.startsWith(SHUFFLE_IN) -> {
+                        val list = songsIn(parent.removePrefix(SHUFFLE_IN), library)
+                        mediaSession.player.shuffleModeEnabled = true
+                        list to (if (list.isEmpty()) 0 else list.indices.random())
+                    }
+                    else -> {
+                        val list = songsIn(parent, library).ifEmpty { listOfNotNull(library.song(songId) ?: container.plex.song(songId)) }
+                        list to list.indexOfFirst { it.id == songId }.coerceAtLeast(0)
+                    }
+                }
             }
             else -> null to startIndex
         }
@@ -200,7 +248,7 @@ internal class LibraryCallback(
         val askedForPlaylist = named.isNotBlank() ||
             extras?.getString(MediaStore.EXTRA_MEDIA_FOCUS) == MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE
         if (query.isBlank() && named.isBlank()) return library.songs.shuffled()
-        val playlists = playlists()
+        val playlists = playlists(library)
         val names = playlists.map { it.name }
         fun playlistSongs(i: Int) = playlists.getOrNull(i)?.let { songsIn(it.id, library) }.orEmpty()
         val spoken = named.ifBlank { query }
@@ -281,20 +329,43 @@ internal class LibraryCallback(
     }
 
     /** A playlist as Auto sees it: its folder id ("playlist:…"), name and song count. */
-    private class AutoPlaylist(val id: String, val name: String, val subtitle: String? = null)
+    private class AutoPlaylist(val id: String, val name: String, val subtitle: String? = null, val artworkKey: String? = null)
 
-    /** Every playlist Auto offers, in the order the playlists tab shows them. */
-    private fun playlists(): List<AutoPlaylist> = buildList {
-        if (container.playHistory.plays.value.isNotEmpty()) {
-            add(AutoPlaylist(PLAYLIST + AUTO_MOST, "most played"))
-            add(AutoPlaylist(PLAYLIST + AUTO_RECENT, "recently played"))
+    /**
+     * Every playlist Auto offers, in the order the playlists tab shows them.
+     * Each borrows its first song's cover, so the list isn't blank squares.
+     */
+    private fun playlists(library: MusicLibrary): List<AutoPlaylist> = buildList {
+        val plays = container.playHistory.plays.value
+        if (plays.isNotEmpty()) {
+            add(AutoPlaylist(PLAYLIST + AUTO_MOST, "most played", artworkKey = PlayHistory.mostPlayed(plays, library).firstOrNull()?.artworkKey))
+            add(AutoPlaylist(PLAYLIST + AUTO_RECENT, "recently played", artworkKey = PlayHistory.recentlyPlayed(plays, library).firstOrNull()?.artworkKey))
         }
-        container.playlists.playlists.value.forEach { add(AutoPlaylist(PLAYLIST + it.id, it.name, songCount(it.songIds.size))) }
+        container.playlists.playlists.value.forEach {
+            add(AutoPlaylist(PLAYLIST + it.id, it.name, songCount(it.songIds.size), it.songIds.firstNotNullOfOrNull(library::song)?.artworkKey))
+        }
         // Your Plex server's playlists (made in Plexamp or Plex).
-        container.plex.playlists.value.forEach { add(AutoPlaylist(PLAYLIST + it.id, it.name, "plex · ${songCount(it.songIds.size)}")) }
+        container.plex.playlists.value.forEach {
+            val first = it.songIds.firstNotNullOfOrNull { id -> library.song(id) ?: container.plex.song(id) }
+            add(AutoPlaylist(PLAYLIST + it.id, it.name, "plex · ${songCount(it.songIds.size)}", first?.artworkKey))
+        }
     }
 
-    private fun playlistFolder(p: AutoPlaylist) = folder(p.id, p.name, MediaMetadata.MEDIA_TYPE_PLAYLIST, subtitle = p.subtitle)
+    private fun playlistFolder(p: AutoPlaylist) =
+        folder(p.id, p.name, MediaMetadata.MEDIA_TYPE_PLAYLIST, subtitle = p.subtitle, artworkKey = p.artworkKey)
+
+    /**
+     * Tells Auto how to lay the library out: folders of folders as a grid
+     * of covers, songs as a list. (Folders can override it; see [folder].)
+     */
+    private fun rootParams(): LibraryParams = LibraryParams.Builder()
+        .setExtras(
+            Bundle().apply {
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+            },
+        )
+        .build()
 
     private fun songsIn(parent: String, library: MusicLibrary): List<Song> {
         val plays = container.playHistory.plays.value
@@ -323,10 +394,12 @@ internal class LibraryCallback(
         return this
     }
 
-    private fun folder(id: String, title: String, type: Int, subtitle: String? = null, artworkKey: String? = null) = MediaItem.Builder()
+    /** A folder Auto can open. [childStyle] = how its contents lay out (null: Auto's default, a list). */
+    private fun folder(id: String, title: String, type: Int, subtitle: String? = null, artworkKey: String? = null, childStyle: Int? = null) = MediaItem.Builder()
         .setMediaId(id)
         .setMediaMetadata(
             MediaMetadata.Builder()
+                .setExtras(childStyle?.let { Bundle().apply { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it) } })
                 .setTitle(title.lowercase())
                 .setSubtitle(subtitle?.lowercase())
                 .setArtworkUri(artworkKey?.let { ArtworkProvider.uriFor(context, it) })
@@ -365,6 +438,20 @@ internal class LibraryCallback(
         )
         .build()
 
+    /** "shuffle" at the top of an album, artist or playlist. Its id: "shuffle-in:<folder>|". */
+    private fun shuffleRow(parent: String, count: Int) = MediaItem.Builder()
+        .setMediaId(SHUFFLE_IN + parent + SEP)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle("shuffle")
+                .setSubtitle(songCount(count))
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                .build(),
+        )
+        .build()
+
     private fun <T> List<T>.page(page: Int, pageSize: Int): ImmutableList<T> {
         if (pageSize <= 0 || pageSize == Int.MAX_VALUE) return ImmutableList.copyOf(this)
         return ImmutableList.copyOf(drop(page * pageSize).take(pageSize))
@@ -393,6 +480,8 @@ internal class LibraryCallback(
         const val PLAYLISTS = "playlists"
         const val SEARCH = "search"
         const val SHUFFLE = "shuffle"
+        const val SHUFFLE_IN = "shuffle-in:"
+        const val GRID = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
         const val ALBUM = "album:"
         const val ARTIST = "artist:"
         const val PLAYLIST = "playlist:"
