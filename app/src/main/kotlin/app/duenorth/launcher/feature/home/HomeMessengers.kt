@@ -46,7 +46,7 @@ fun MessengerRow(app: LaunchableApp, status: String?, onClick: () -> Unit, modif
     )
 }
 
-/** The small chevron at the end of the messages row: flips up while the messengers are open. */
+/** The small chevron right after the word "messages": flips up while the messengers are open. */
 @Composable
 fun UnfoldChevron(open: Boolean) {
     val fullMotion = DueNorthTheme.motion.fullMotion

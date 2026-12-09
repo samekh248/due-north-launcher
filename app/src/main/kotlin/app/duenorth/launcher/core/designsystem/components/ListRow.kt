@@ -34,6 +34,7 @@ import app.duenorth.launcher.core.designsystem.revealLight
  * The basic list row used on home, all apps and the settings list:
  *
  *   ♪  music                     ← optional line icon + name (27sp, or 22sp when [compact])
+ *                                   (a small glyph can follow the name: "messages ⌄")
  *      northern lights · paused  ← optional status line, in the accent colour
  *
  * When the status changes, the new words slide up into place and the old
@@ -57,6 +58,11 @@ fun ListRow(
     compact: Boolean = false,
     /** Replaces [icon] with your own leading content (home's music row shows album art here). */
     leading: (@Composable () -> Unit)? = null,
+    /**
+     * A small glyph that sits right after the name, on the same line (home's messages row: the
+     * unfold chevron). If the name is too long it gets cut short with "…" so the glyph stays visible.
+     */
+    nameTrailing: (@Composable () -> Unit)? = null,
     /** Extra controls at the far end of the row (home's music row: play/pause, next). */
     trailing: (@Composable () -> Unit)? = null,
     /** Press and hold (all apps: pin to home). TalkBack offers it as a second action, named [onLongClickLabel]. */
@@ -92,13 +98,22 @@ fun ListRow(
         }
         // With trailing controls, the words take the space in between and the controls sit at the end.
         Column(if (trailing != null) Modifier.weight(1f) else Modifier) {
-            Text(
-                text = name,
-                style = if (compact) type.itemNameSmall else type.itemName,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.NameGlyphGap),
+            ) {
+                Text(
+                    text = name,
+                    style = if (compact) type.itemNameSmall else type.itemName,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // weight(fill = false): the name only takes the width it needs, but gives way
+                    // (and ellipsizes) before it can push the glyph after it off the row.
+                    modifier = if (nameTrailing != null) Modifier.weight(1f, fill = false) else Modifier,
+                )
+                nameTrailing?.invoke()
+            }
             AnimatedContent(
                 targetState = status,
                 transitionSpec = {
