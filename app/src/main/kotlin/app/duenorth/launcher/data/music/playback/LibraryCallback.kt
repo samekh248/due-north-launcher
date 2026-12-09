@@ -246,7 +246,7 @@ internal class LibraryCallback(
             if (items.isEmpty()) tellNothingPlays(mediaSession, controller, found = songs.isNotEmpty())
             // Names the queue ("road trip", "harbor & pine"): Auto shows it above the queue list.
             mediaSession.player.playlistMetadata = MediaMetadata.Builder().setTitle(queueTitle(single, query, library())).build()
-            MediaSession.MediaItemsWithStartPosition(items.mapNotNull { (item, uri) -> uri?.let { playableItem(item, it) } }.toMutableList(), index, 0L)
+            MediaSession.MediaItemsWithStartPosition(items.mapNotNull { (item, uri) -> uri?.let { playableItem(item.lowercased(), it) } }.toMutableList(), index, 0L)
         } else {
             val items = accepted(controller, mediaItems)
             val index = if (startIndex == C.INDEX_UNSET) startIndex else startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
@@ -345,6 +345,20 @@ internal class LibraryCallback(
      */
     private fun playableItems(items: List<MediaItem>): MutableList<MediaItem> =
         items.mapNotNull { item -> resolve(item)?.let { playableItem(item, it) } }.toMutableList()
+
+    /**
+     * Due North writes everything in lowercase, and the car's browse lists
+     * already do. The car's now playing screen shows the queued song's own
+     * tags, which kept their capitals ("Salt Air") until this.
+     */
+    private fun MediaItem.lowercased(): MediaItem = buildUpon().setMediaMetadata(
+        mediaMetadata.buildUpon()
+            .setTitle(mediaMetadata.title?.toString()?.lowercase())
+            .setArtist(mediaMetadata.artist?.toString()?.lowercase())
+            .setAlbumTitle(mediaMetadata.albumTitle?.toString()?.lowercase())
+            .setAlbumArtist(mediaMetadata.albumArtist?.toString()?.lowercase())
+            .build(),
+    ).build()
 
     private fun playableItem(item: MediaItem, uri: Uri): MediaItem =
         item.buildUpon().setUri(uri).setMediaMetadata(carReadable(item.mediaMetadata)).build()

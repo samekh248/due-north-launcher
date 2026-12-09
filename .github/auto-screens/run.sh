@@ -88,11 +88,12 @@ tap "playlists" max_y=200; shot 04-playlists
 adb shell input swipe 700 480 700 220 400; shot 04b-playlists-scrolled 2
 tap "sunday drive" $LIST;  shot 05-playlist-open
 tap "salt air" $LIST;      shot 06-playing-in-list 6
-# The mini player sits under the list; tapping its song title opens now playing.
-tap "salt air" min_y=530 max_y=700 || tap id:minimized_control_bar
-shot 07-now-playing 4
-tap "shuffle off" || tap "shuffle"; shot 08-now-playing-shuffle-on
-tap "queue";               shot 09-queue
+# The mini player sits under the list; tap its left side (the song, not
+# its play button) to open now playing.
+adb shell input tap 350 610; shot 07-now-playing 4
+# Shuffle and repeat are the outer buttons on now playing (no labels to find).
+adb shell input tap 240 620; adb shell input tap 1166 620; shot 08-shuffle-and-repeat-on 3
+adb shell input tap 1290 124; shot 09-queue 3
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tap "search" max_y=200
