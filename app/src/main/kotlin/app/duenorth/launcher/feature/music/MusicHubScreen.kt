@@ -78,6 +78,7 @@ import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.ToggleRow
+import app.duenorth.launcher.data.music.plex.PlexPlaylist
 import app.duenorth.launcher.data.music.plex.PlexState
 import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.entrance
@@ -96,14 +97,14 @@ import app.duenorth.launcher.data.music.library.songCount
 import kotlinx.coroutines.launch
 
 /** The hub's sections, in swipe order. Their labels are the pivot words and the ghost word. */
-enum class MusicPivot(val label: String) { Recent("recent"), Artists("artists"), Albums("albums"), Songs("songs"), Playlists("playlists") }
+enum class MusicPivot(val label: String) { Home("home"), Artists("artists"), Albums("albums"), Songs("songs"), Playlists("playlists") }
 
 /**
  * The music hub: big pivot words you swipe between, the library underneath,
  * and the mini player at the bottom.
  *
  *   music                      ← shell title; slides left a step per pivot
- *   recent  artists  albums …  ← pivot words: the current one bright, the row
+ *   home  artists  albums …    ← pivot words: the current one bright, the row
  *   ─────────────────────────     follows your finger as you swipe
  *   [ list for the pivot ]
  *   ──── mini player ────
@@ -172,7 +173,7 @@ fun MusicHubScreen(
  *     offline ( ●)  ⚙ (→)
  *
  *   two-handed: the arrow is up top, so there's no bottom strip; it's the
- *   first row of the recent page instead ([OfflineModeRow]).
+ *   first row of music home instead ([OfflineModeRow]).
  *
  * Without Plex every song is on the phone already, so there's nothing to switch.
  */
@@ -256,6 +257,13 @@ private fun Hub(
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.collect { reportPivot(it) }
     }
+    // And the other way: the Home button asks for music home (pivot 0), so go there.
+    // (Our own swipes report the page we're already on, so they never land here.)
+    LaunchedEffect(pivot) {
+        if (pager.currentPage != pivot && !pager.isScrollInProgress) {
+            if (fullMotion) pager.animateScrollToPage(pivot) else pager.scrollToPage(pivot)
+        }
+    }
 
     // The jump grid (A–Z) is open for this list, or null.
     var jumpFor by rememberSaveable { mutableStateOf<MusicPivot?>(null) }
@@ -274,7 +282,7 @@ private fun Hub(
                 beyondViewportPageCount = 1,
             ) { page ->
                 when (pivots[page]) {
-                    MusicPivot.Recent -> RecentPage(library, menus, onOpenAlbum, onOpenArtist)
+                    MusicPivot.Home -> HomePage(library, menus, onOpenAlbum, onOpenArtist, onOpenPlaylist)
                     MusicPivot.Artists -> ArtistsPage(library, artistList, menus, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
                     MusicPivot.Albums -> AlbumsPage(library.albums, menus, onOpenAlbum, onOpenArtist)
                     MusicPivot.Songs -> SongsPage(library, currentSongId, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
@@ -310,6 +318,12 @@ private fun Hub(
  * edge, and it follows the pager continuously while your finger drags.
  * (Only graphicsLayer reads the scroll position: dragging redraws, never
  * re-composes.)
+ *
+ * The words wrap round, like a panorama: after the last one the first ones
+ * come again, so every section is always in sight and one tap away.
+ *
+ *   on home        home  artists  albums  songs  playlists
+ *   on playlists   playlists  home  artists  albums …     ← the repeat
  */
 @Composable
 private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (Int) -> Unit) {
@@ -317,8 +331,8 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
     // Right-handed mode mirrors the layout (right to left): the row starts at the right
     // edge and the words run leftwards, so "slide to the current word" goes the other way.
     //
-    //   left to right   |recent  artists  albums …        slides left  (−x)
-    //   right to left    … albums  artists  recent|       slides right (+x)
+    //   left to right   |home  artists  albums …          slides left  (−x)
+    //   right to left    … albums  artists  home|         slides right (+x)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // How far each word starts from the row's start edge (left, or right when mirrored).
     val starts = remember { mutableStateListOf<Float>().apply { repeat(pivots.size) { add(0f) } } }
@@ -362,20 +376,62 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
                         .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
                 )
             }
+            // The repeat: the same words again, after the last. Never the current one
+            // (that's always the first copy), so they're all in the dimmer colour.
+            pivots.forEachIndexed { index, p ->
+                Text(
+                    text = p.label,
+                    style = DueNorthTheme.type.pivot,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
+                )
+            }
         }
     }
 }
 
 // ── Pages ───────────────────────────────────────────────────────────────────
 
+/**
+ * Music home: the hub's first section, and where the Home button lands in
+ * music only mode. What you'd most likely want next, most personal first:
+ *
+ *   shuffle everything             1,203 songs · 82 h of music
+ *   PLAYED LATELY     [▢][▢][▢] →   albums you've played from, newest first
+ *   YOUR PLAYLISTS    road trip     the ones you play from most
+ *                     focus
+ *   ON REPEAT         song · artist your most played songs
+ *   RECENTLY ADDED    [▢][▢][▢] →
+ *   NEWEST SONGS      song · artist
+ *
+ * Sections you have nothing for yet (no plays, no playlists) stay out of the way.
+ */
 @Composable
-private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (Album) -> Unit, onOpenArtist: (String) -> Unit) {
+private fun HomePage(
+    library: MusicLibrary,
+    menus: MusicMenus,
+    onOpenAlbum: (Album) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenPlaylist: (id: String, name: String) -> Unit,
+) {
     val container = appContainer()
     val musicPlayer = container.musicPlayer
     val entrance = rememberEntrance()
     val newest = library.newestSongs
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
+    val playlists by container.playlists.playlists.collectAsStateWithLifecycle()
+    val plexPlaylists by container.plex.playlists.collectAsStateWithLifecycle()
     val playedLately = remember(library, plays) { PlayHistory.albumsPlayedLately(plays, library) }
+    val onRepeat = remember(library, plays) { PlayHistory.mostPlayed(plays, library, limit = HOME_ON_REPEAT) }
+    // Your playlists and Plex's, ranked by how much you play from them: (id, name, songs).
+    val usedPlaylists = remember(library, plays, playlists, plexPlaylists) {
+        val all = playlists.map { Triple(it.id, it.name, it.songs(library)) } +
+            plexPlaylists.map { Triple(it.id, it.name, container.plex.playlistSongs(it, library)) }
+        val ranked = PlayHistory.playlistsUsedMost(all.map { (id, _, songs) -> id to songs.map { it.id } }, plays, limit = HOME_PLAYLISTS)
+        ranked.mapNotNull { id -> all.firstOrNull { it.first == id } }
+    }
     val plex by container.plex.state.collectAsStateWithLifecycle()
     // One-handed, offline mode is in the bottom strip instead (see OfflineStripSwitch).
     val oneHanded = DueNorthTheme.hand.oneHanded
@@ -398,11 +454,41 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
                 AlbumStrip(playedLately, "lately", menus, onOpenAlbum, onOpenArtist, Modifier.entrance(entrance, 1))
             }
         }
-        item(key = "added-label") { SectionLabel("recently added", Modifier.entrance(entrance, 2)) }
-        item(key = "added") {
-            AlbumStrip(library.recentlyAdded, "added", menus, onOpenAlbum, onOpenArtist, Modifier.entrance(entrance, 2))
+        if (usedPlaylists.isNotEmpty()) {
+            item(key = "playlists-label") { SectionLabel("your playlists", Modifier.entrance(entrance, 2)) }
+            items(usedPlaylists.size, key = { "pl-${usedPlaylists[it].first}" }) { i ->
+                val (id, name, songs) = usedPlaylists[i]
+                ListRow(
+                    name = name.lowercase(),
+                    icon = if (id.startsWith(PlexPlaylist.ID_PREFIX)) MusicIcons.Server else MusicIcons.Playlist,
+                    status = songCount(songs.size),
+                    onClick = { onOpenPlaylist(id, name) },
+                    modifier = Modifier.entrance(entrance, 2),
+                )
+            }
         }
-        item(key = "newest-label") { SectionLabel("newest songs", Modifier.entrance(entrance, 3)) }
+        if (onRepeat.isNotEmpty()) {
+            item(key = "repeat-label") { SectionLabel("on repeat", Modifier.entrance(entrance, 3)) }
+            items(onRepeat.size, key = { "rep-${onRepeat[it].id}" }) { i ->
+                val song = onRepeat[i]
+                Box {
+                    SongRow(
+                        song = song,
+                        isCurrent = false,
+                        showArt = true,
+                        onClick = { musicPlayer.play(onRepeat, i) },
+                        onLongClick = { menus.openFor = "rep-${song.id}" },
+                        modifier = Modifier.entrance(entrance, 3),
+                    )
+                    if (menus.openFor == "rep-${song.id}") SongMenu(song, menus, onOpenAlbum, onOpenArtist)
+                }
+            }
+        }
+        item(key = "added-label") { SectionLabel("recently added", Modifier.entrance(entrance, 4)) }
+        item(key = "added") {
+            AlbumStrip(library.recentlyAdded, "added", menus, onOpenAlbum, onOpenArtist, Modifier.entrance(entrance, 4))
+        }
+        item(key = "newest-label") { SectionLabel("newest songs", Modifier.entrance(entrance, 5)) }
         items(newest.size, key = { "new-${newest[it].id}" }) { i ->
             val song = newest[i]
             Box {
@@ -412,13 +498,17 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
                     showArt = true,
                     onClick = { musicPlayer.play(newest, i) },
                     onLongClick = { menus.openFor = "new-${song.id}" },
-                    modifier = Modifier.entrance(entrance, 4 + i),
+                    modifier = Modifier.entrance(entrance, 6 + i),
                 )
                 if (menus.openFor == "new-${song.id}") SongMenu(song, menus, onOpenAlbum, onOpenArtist)
             }
         }
     }
 }
+
+/** How many of your playlists and most played songs music home shows. */
+private const val HOME_PLAYLISTS = 4
+private const val HOME_ON_REPEAT = 5
 
 @Composable
 private fun ArtistsPage(library: MusicLibrary, state: LazyListState, menus: MusicMenus, onOpenArtist: (String) -> Unit, onJump: () -> Unit) {

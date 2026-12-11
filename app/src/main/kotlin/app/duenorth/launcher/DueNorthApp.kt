@@ -68,6 +68,7 @@ import app.duenorth.launcher.navigation.AllAppsRoute
 import app.duenorth.launcher.navigation.ArtistRoute
 import app.duenorth.launcher.navigation.DownloadsRoute
 import app.duenorth.launcher.navigation.HomeRoute
+import app.duenorth.launcher.feature.music.MusicPivot
 import app.duenorth.launcher.data.music.library.MusicShortcut
 import app.duenorth.launcher.navigation.MusicChrome
 import app.duenorth.launcher.navigation.MusicRoute
@@ -105,9 +106,6 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     // one): swap the root. Settings stays open on top; Back lands on the new root.
     LaunchedEffect(rootRoute) { navigator.setRoot(rootRoute) }
 
-    // Home button pressed while we're already in front → back to home.
-    LaunchedEffect(homePresses) { if (homePresses > 0) navigator.goHome() }
-
     // Leaving the launcher (you opened an app): let go of any text field.
     //
     // Why: Compose remembers which text field had focus. If the all-apps search
@@ -137,6 +135,15 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     // Which music hub pivot is showing. Lives here (not in the hub) because
     // the shell's ghost word and title parallax follow it too.
     var musicPivot by rememberSaveable { mutableIntStateOf(0) }
+
+    // Home button pressed while we're already in front → back to the root (home, or the
+    // music hub in music only mode), and music lands on its own home section next time.
+    LaunchedEffect(homePresses) {
+        if (homePresses > 0) {
+            navigator.goHome()
+            musicPivot = MusicPivot.Home.ordinal
+        }
+    }
     val container = appContainer()
     // The root only needs the artist's name (for now playing's ghost word).
     // derivedStateOf: we hold the player's State without reading it here, and
@@ -269,7 +276,11 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                             ) { modeId ->
                                 HomeScreen(
                                     settings = settings.copy(activeModeId = modeId),
-                                    onOpenMusic = navigator::openMusic,
+                                    // Opening music from home starts on music home.
+                                    onOpenMusic = {
+                                        musicPivot = MusicPivot.Home.ordinal
+                                        navigator.openMusic()
+                                    },
                                     onOpenNowPlaying = navigator::openNowPlaying,
                                     onOpenSettings = navigator::openSettings,
                                     onSwipeToAllApps = {

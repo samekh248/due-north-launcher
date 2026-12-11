@@ -38,7 +38,7 @@ fun shellChromeFor(
         // Music: the hub's ghost word is the pivot you're on, and the title
         // slides a step left per pivot (panorama parallax).
         is MusicRoute -> ShellChrome(
-            title = "music", compactTitle = true, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Recent }.label),
+            title = "music", compactTitle = true, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Home }.label),
             parallax = music.pivot,
             arrowPointsBack = !musicOnly, arrowLabel = if (musicOnly) "all apps" else "back to home",
             settingsShortcut = musicOnly && !quickAccessOn,
