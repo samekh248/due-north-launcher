@@ -11,36 +11,62 @@ import androidx.navigation3.runtime.NavKey
  * setting is at most 2 taps from home, and home is always at the bottom.
  * Music goes deeper (home → music → album → now playing → up next), but
  * every music screen has the mini player, so now playing is always one tap.
+ *
+ * Music only mode swaps what sits at the bottom of the stack (the "root"):
+ *
+ *   normal       [home] ─ all apps / settings / music …
+ *   music only   [music] ─ all apps / settings / album …
+ *
+ * Everything else ("go home", "back", the arrow) works on whatever the root
+ * is, so the rest of the app doesn't need to know which mode is on.
  */
 class Navigator(private val backStack: MutableList<NavKey>) {
 
     val current: NavKey get() = backStack.last()
+
+    /** The bottom of the stack: home, or the music hub in music only mode. */
+    val root: NavKey get() = backStack.first()
+
+    /** True on the root screen (nothing to go back to). */
+    val atRoot: Boolean get() = backStack.size == 1
+
+    /**
+     * Music only switched on or off: put the right screen at the bottom of
+     * the stack. Screens above it stay, so the settings you were changing
+     * stay open; Back now lands on the new root.
+     */
+    fun setRoot(route: NavKey) {
+        if (root == route) return
+        backStack[0] = route
+        // [home, music] → [music, music]: drop the copy above the new root.
+        if (backStack.size > 1 && backStack[1] == route) backStack.removeAt(1)
+    }
 
     fun open(route: NavKey) {
         if (current == route) return
         backStack.add(route)
     }
 
-    /** Returns false at home (nothing to go back to). */
+    /** Returns false at the root (nothing to go back to). */
     fun back(): Boolean {
         if (backStack.size <= 1) return false
         backStack.removeAt(backStack.lastIndex)
         return true
     }
 
-    /** Pressing the Home button, or a fresh start: clear everything above home. */
+    /** Pressing the Home button, or a fresh start: clear everything above the root. */
     fun goHome() {
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 
-    fun openAllApps(focusSearch: Boolean = false) = replaceAboveHome(AllAppsRoute(focusSearch))
+    fun openAllApps(focusSearch: Boolean = false) = replaceAboveRoot(AllAppsRoute(focusSearch))
 
     fun openSettings() {
         if (current is SettingsRoute) return
-        replaceAboveHome(SettingsRoute)
+        replaceAboveRoot(SettingsRoute)
     }
 
-    fun openMusic() = replaceAboveHome(MusicRoute)
+    fun openMusic() = replaceAboveRoot(MusicRoute)
 
     /** Now playing, from inside the app. Doesn't stack a second copy. */
     fun openNowPlaying() {
@@ -59,17 +85,18 @@ class Navigator(private val backStack: MutableList<NavKey>) {
      * underneath, so Back lands somewhere sensible.
      */
     fun showNowPlayingFromOutside() {
-        replaceAboveHome(MusicRoute)
+        replaceAboveRoot(MusicRoute)
         backStack.add(NowPlayingRoute)
     }
 
-    /** The circled arrow: forward to all apps from home, otherwise back. */
+    /** The circled arrow: forward to all apps from the root, otherwise back. */
     fun onArrow() {
-        if (current is HomeRoute) openAllApps() else back()
+        if (atRoot) openAllApps() else back()
     }
 
-    private fun replaceAboveHome(route: NavKey) {
-        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-        backStack.add(route)
+    /** Clears everything above the root, then opens [route] (unless it *is* the root). */
+    private fun replaceAboveRoot(route: NavKey) {
+        goHome()
+        if (root != route) backStack.add(route)
     }
 }

@@ -149,6 +149,19 @@ flowchart LR
 Max depth is home → settings → category: every setting is 2 taps away.
 The Home button always returns to home; Back never leaves the launcher.
 
+**Music only mode** (settings › home screen › music only) swaps the root: the
+launcher opens to the music hub and home is never shown.
+
+```mermaid
+flowchart LR
+    hub((music hub)) -- "(→)" --> apps[all apps A–Z]
+    hub -- "⚙ beside the arrow" --> settings
+    hub -- "album, artist, mini player…" --> deeper[album · artist · now playing]
+    settings --> cat[category]
+```
+
+The Home button and Back then return to the hub instead (see `Navigator.setRoot`).
+
 ## Libraries (verified 2026-12-05)
 
 All versions live in `gradle/libs.versions.toml`.

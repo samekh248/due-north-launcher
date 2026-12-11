@@ -1,7 +1,9 @@
 package app.duenorth.launcher.navigation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Your scrolling text: only on home, tidied onto one lowercase line. */
@@ -29,5 +31,20 @@ class ShellChromeForTest {
         val chrome = shellChromeFor(HomeRoute, dayWord = "sunday", showGhostWord = false, marqueeText = "hello")
         assertNull(chrome.ghostWord)
         assertEquals("hello", chrome.marquee)
+    }
+
+    @Test
+    fun `music only - the hub's arrow points forward to all apps, with a settings gear beside it`() {
+        val hub = shellChromeFor(MusicRoute, dayWord = "sunday", showGhostWord = true, musicOnly = true)
+        assertFalse(hub.arrowPointsBack)
+        assertEquals("all apps", hub.arrowLabel)
+        assertTrue(hub.settingsShortcut)
+        assertEquals("back to music", shellChromeFor(AllAppsRoute(), "sunday", true, musicOnly = true).arrowLabel)
+        // Normally the hub is a screen above home: arrow back, no gear.
+        val normal = shellChromeFor(MusicRoute, dayWord = "sunday", showGhostWord = true)
+        assertTrue(normal.arrowPointsBack)
+        assertFalse(normal.settingsShortcut)
+        // Deeper music screens never show the gear.
+        assertFalse(shellChromeFor(NowPlayingRoute, "sunday", true, musicOnly = true).settingsShortcut)
     }
 }

@@ -74,9 +74,18 @@ import app.duenorth.launcher.navigation.shellChromeFor
 @OptIn(ExperimentalSharedTransitionApi::class) // SharedTransitionLayout (album art flight, SharedArt.kt)
 @Composable
 fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests: Int, settingsRequests: Int) {
+    // Music only (settings › home screen): the music hub takes home's place at
+    // the bottom of the back stack, so the launcher opens straight to it and
+    // home is never shown. Picked before the first frame, so there's no flash of home.
+    val rootRoute = if (settings.musicOnly) MusicRoute else HomeRoute
+
     // The back stack is a list we own. It survives rotation and process death.
-    val backStack = rememberNavBackStack(HomeRoute)
+    val backStack = rememberNavBackStack(rootRoute)
     val navigator = remember(backStack) { Navigator(backStack) }
+
+    // Switched on or off in settings (or a restored back stack from the other
+    // mode): swap the root. Settings stays open on top; Back lands on the new root.
+    LaunchedEffect(rootRoute) { navigator.setRoot(rootRoute) }
 
     // Home button pressed while we're already in front → back to home.
     LaunchedEffect(homePresses) { if (homePresses > 0) navigator.goHome() }
@@ -124,6 +133,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         showGhostWord = settings.showGhostWord,
         marqueeText = settings.marqueeText,
         music = MusicChrome(pivot = musicPivot, artist = artist),
+        musicOnly = settings.musicOnly,
     )
 
     // Your own photo behind the glass, if you picked one (settings › look).
@@ -149,20 +159,23 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     // so all apps opened by a swipe also pans when you go back with the arrow.
     var panSideways by remember { mutableStateOf(false) }
     val current = backStack.last()
-    LaunchedEffect(current) { if (current is HomeRoute) panSideways = false }
+    // At the root: home, or the music hub in music only mode.
+    val atRoot = backStack.size == 1
+    LaunchedEffect(current) { if (atRoot) panSideways = false }
     val swipeHome = {
         panSideways = true
         navigator.goHome()
     }
 
-    // Press and hold the arrow on home: your shortcuts bloom out around it.
-    val arrowMenu = rememberArrowShortcuts(settings, enabled = current == HomeRoute, onOpenSettings = navigator::openSettings)
+    // Press and hold the arrow on home (or the music hub standing in for it): your shortcuts bloom out around it.
+    val arrowMenu = rememberArrowShortcuts(settings, enabled = atRoot, onOpenSettings = navigator::openSettings)
 
     DueNorthShell(
         chrome = chrome,
         arrowMenu = arrowMenu,
         backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
+        onOpenSettings = navigator::openSettings,
         // Home only: double-tap beside the one-handed arrow → the other thumb.
         // Saved like any setting: it changes now and is written to disk in the background.
         onSwitchHand = if (current == HomeRoute) {

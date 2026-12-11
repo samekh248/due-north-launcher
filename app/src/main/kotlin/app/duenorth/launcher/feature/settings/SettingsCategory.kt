@@ -253,7 +253,8 @@ val Licences = listOf(
 
 /** The accent status line under each category on the settings list. */
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
-    SettingsCategory.Home -> listOfNotNull(
+    // Music only: home is hidden, so its rows and pins don't matter until you switch it off.
+    SettingsCategory.Home -> if (s.musicOnly) "music only · home hidden" else listOfNotNull(
         HomeRow.visible(s).size.let { on -> if (on == HomeRow.entries.size) "all rows on" else "$on of ${HomeRow.entries.size} rows on" },
         s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
         "quick access off".takeUnless { s.arrowShortcutsOn },
@@ -279,6 +280,7 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
     SettingsCategory.Music -> listOfNotNull(
         // Offline mode leads, so you can see it's on without opening music.
         "offline mode on".takeIf { s.plexOffline },
+        "music only".takeIf { s.musicOnly },
         if (s.musicOnHome) "now playing on home" else "hidden from home",
         when {
             s.onlineAlbumArt && s.onlineLyrics -> "art + lyrics online"
@@ -328,7 +330,8 @@ fun settingItems(
         // What's on home, in the order it appears there: rows, then pins, then how messages opens.
         // (How home *looks*, like the ghost word and glow, lives in look.)
         SettingsCategory.Home ->
-            homeRowItems(s, messaging.chosen.size, update) +
+            musicOnlyItems(s, update) +
+                homeRowItems(s, messaging.chosen.size, update) +
                 pinnedItems(pinned, access, actions, update) +
                 arrowShortcutItems(s, shortcuts, update) +
                 messagingItems(messaging, update)
@@ -523,6 +526,29 @@ private fun homeAppItems(access: AccessState, actions: SettingsActions): List<Se
 
 /** Words that make search find a home row, whichever row it is. */
 private const val HOME_ROW_SEARCH = "rows on home show hide menu"
+
+/**
+ * settings › home screen › music only, the first switch in home screen:
+ *
+ *   music only                    off
+ *   open straight to music and hide home
+ *
+ * On: the launcher opens to the music hub, Home goes back to it, and a gear
+ * beside the arrow opens settings. The rest of this category still works;
+ * it's just not on screen until you switch music only off again.
+ */
+private fun musicOnlyItems(
+    s: LauncherSettings,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = listOf(
+    SettingItem.Toggle(
+        "music_only", "music only",
+        if (s.musicOnly) "due north opens straight to music and home is hidden. settings is the gear beside the arrow"
+        else "open straight to music and hide home. settings moves to a gear beside the arrow",
+        s.musicOnly,
+        extraSearch = "music mode player hide home start default view",
+    ) { update { it.copy(musicOnly = !it.musicOnly) } },
+)
 
 private fun homeRowItems(
     s: LauncherSettings,

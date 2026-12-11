@@ -81,6 +81,7 @@ object SettingsCodec {
             setProperty("pinned_apps", SavedList.encode(s.pinnedApps))
             setProperty("arrow_shortcuts", SavedList.encode(s.arrowShortcuts))
             setProperty("arrow_shortcuts_on", s.arrowShortcutsOn.toString())
+            setProperty("music_only", s.musicOnly.toString())
             setProperty("music_on_home", s.musicOnHome.toString())
             setProperty("online_album_art", s.onlineAlbumArt.toString())
             setProperty("online_lyrics", s.onlineLyrics.toString())
@@ -120,6 +121,7 @@ object SettingsCodec {
             pinnedApps = SavedList.decode(props.getProperty("pinned_apps")),
             arrowShortcuts = SavedList.decode(props.getProperty("arrow_shortcuts")),
             arrowShortcutsOn = bool("arrow_shortcuts_on", d.arrowShortcutsOn),
+            musicOnly = bool("music_only", d.musicOnly),
             musicOnHome = bool("music_on_home", d.musicOnHome),
             onlineAlbumArt = bool("online_album_art", d.onlineAlbumArt),
             onlineLyrics = bool("online_lyrics", d.onlineLyrics),

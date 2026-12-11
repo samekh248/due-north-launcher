@@ -13,6 +13,10 @@ data class MusicChrome(val pivot: Int = 0, val artist: String? = null)
  *
  * Home has no title: the faint day word behind the rows is enough.
  * Every other screen names itself with the big lowercase title.
+ *
+ * [musicOnly]: the music hub stands in for home (settings › home screen ›
+ * music only). Its arrow points forward to all apps, like home's, a gear
+ * beside it opens settings, and "back to home" becomes "back to music".
  */
 fun shellChromeFor(
     route: NavKey,
@@ -20,17 +24,21 @@ fun shellChromeFor(
     showGhostWord: Boolean,
     marqueeText: String = "",
     music: MusicChrome = MusicChrome(),
+    musicOnly: Boolean = false,
 ): ShellChrome {
     fun ghost(word: String?) = word?.lowercase()?.takeIf { showGhostWord }
+    val backToRoot = if (musicOnly) "back to music" else "back to home"
     return when (route) {
         is AllAppsRoute -> ShellChrome(
-            title = "apps", arrowPointsBack = true, arrowLabel = "back to home",
+            title = "apps", arrowPointsBack = true, arrowLabel = backToRoot,
         )
         // Music: the hub's ghost word is the pivot you're on, and the title
         // slides a step left per pivot (panorama parallax).
         is MusicRoute -> ShellChrome(
             title = "music", compactTitle = true, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Recent }.label),
-            parallax = music.pivot, arrowPointsBack = true, arrowLabel = "back to home",
+            parallax = music.pivot,
+            arrowPointsBack = !musicOnly, arrowLabel = if (musicOnly) "all apps" else "back to home",
+            settingsShortcut = musicOnly,
         )
         is AlbumRoute -> ShellChrome(
             title = "music", compactTitle = true, ghostWord = ghost(route.artist),
@@ -59,7 +67,7 @@ fun shellChromeFor(
         )
         is SettingsRoute -> ShellChrome(
             title = "settings", compactTitle = true, ghostWord = ghost("due north"),
-            arrowPointsBack = true, arrowLabel = "back to home",
+            arrowPointsBack = true, arrowLabel = backToRoot,
         )
         is SettingsCategoryRoute -> ShellChrome(
             title = "settings", compactTitle = true, ghostWord = ghost(route.category.label),

@@ -132,6 +132,17 @@ class SettingsItemsTest {
     }
 
     @Test
+    fun `music only is the first switch in home screen, and leads both summaries`() {
+        val first = items(SettingsCategory.Home).first()
+        assertEquals("music_only", first.key)
+        (first as SettingItem.Toggle).onFlip()
+        assertTrue(actions.settings.musicOnly)
+        assertEquals("music only · home hidden", SettingsCategory.Home.summary(actions.settings, AccessState(defaultHome = true)))
+        assertTrue("music only" in SettingsCategory.Music.summary(actions.settings, AccessState()))
+        assertTrue(searchSettings("hide home", all()).any { it.item.key == "music_only" })
+    }
+
+    @Test
     fun `phone and messages stay on even if a backup says they're hidden`() {
         val s = LauncherSettings(hiddenHomeRows = setOf("Phone", "Messages", "Music"))
         assertEquals(HomeRow.entries - HomeRow.Music, HomeRow.visible(s))
