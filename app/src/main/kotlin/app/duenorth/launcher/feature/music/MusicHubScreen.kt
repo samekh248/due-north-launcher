@@ -262,9 +262,14 @@ private fun Hub(
     // was on. If the Home button changed [pivot] meanwhile, [pivot] must win:
     // so the pager's first page is never reported back (it would undo the Home
     // button), and a page that doesn't match [pivot] jumps there straight away.
+    //
+    // Only the *settled* page is reported. Reporting every page passed on the way
+    // (currentPage) cut the Home button's glide short: songs → home passes artists,
+    // reporting it changed [pivot], which restarted the effect below and stopped
+    // the glide there.
     val reportPivot by rememberUpdatedState(onPivotChange)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.currentPage }.drop(1).collect { reportPivot(it) }
+        snapshotFlow { pager.settledPage }.drop(1).collect { reportPivot(it) }
     }
     var arrived by remember { mutableStateOf(false) }
     LaunchedEffect(pivot) {
