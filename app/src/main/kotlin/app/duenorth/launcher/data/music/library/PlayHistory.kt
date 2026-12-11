@@ -64,6 +64,27 @@ class PlayHistory(context: Context, private val scope: CoroutineScope) {
     }
 
     companion object {
+        /**
+         * The playlists you use most: each one scores the plays of its songs, so a
+         * playlist you play from often rises, wherever you started those songs from.
+         * Ties: the one played from most recently first. Playlists you've never
+         * played from are left out. [playlists] are (id, song ids) pairs.
+         *
+         *   road trip   12 + 4 + 9 plays  → 25   ┐
+         *   focus        3 + 0 + 1 plays  →  4   ├─▶ road trip, focus
+         *   new list     0 plays          →  –   ┘
+         */
+        fun playlistsUsedMost(playlists: List<Pair<String, List<String>>>, plays: Map<String, PlayRecord>, limit: Int = 4): List<String> =
+            playlists
+                .map { (id, songIds) ->
+                    val records = songIds.mapNotNull(plays::get)
+                    Triple(id, records.sumOf { it.count }, records.maxOfOrNull { it.lastPlayedSec } ?: 0L)
+                }
+                .filter { it.second > 0 }
+                .sortedWith(compareByDescending<Triple<String, Int, Long>> { it.second }.thenByDescending { it.third })
+                .map { it.first }
+                .take(limit)
+
         /** Songs you've played most, most first (ties: the more recent first). */
         fun mostPlayed(plays: Map<String, PlayRecord>, library: MusicLibrary, limit: Int = AUTO_LIMIT): List<Song> =
             plays.entries

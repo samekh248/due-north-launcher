@@ -31,4 +31,21 @@ class PlayHistoryTest {
         )
         assertEquals(listOf("road", "sea"), PlayHistory.albumsPlayedLately(plays, library).map { it.title })
     }
+
+    @Test
+    fun `playlists used most score their songs' plays and leave out unplayed ones`() {
+        val plays = mapOf(
+            "a" to PlayRecord(count = 3, lastPlayedSec = 10),
+            "b" to PlayRecord(count = 1, lastPlayedSec = 50),
+            "c" to PlayRecord(count = 4, lastPlayedSec = 5),
+        )
+        val lists = listOf(
+            "quiet" to listOf("b"),            // 1
+            "road" to listOf("a", "c"),        // 7
+            "mixed" to listOf("a", "b", "x"),  // 4, unknown songs ignored
+            "new" to listOf("z"),              // never played
+            "tie" to listOf("c"),              // 4, but played longer ago than mixed
+        )
+        assertEquals(listOf("road", "mixed", "tie", "quiet"), PlayHistory.playlistsUsedMost(lists, plays))
+    }
 }
