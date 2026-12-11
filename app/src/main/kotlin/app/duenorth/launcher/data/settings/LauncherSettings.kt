@@ -58,6 +58,12 @@ data class LauncherSettings(
     val arrowShortcuts: List<String> = emptyList(),
     /** Holding the arrow opens the shortcuts. Off: holding does nothing, a tap still opens all apps. */
     val arrowShortcutsOn: Boolean = true,
+    /**
+     * Quick access in music only mode: the albums, artists, playlists and songs
+     * that bloom out when you hold the arrow on the music hub (instead of apps).
+     * Keys like "album:<id>" (see MusicShortcutRef). Empty = albums you played lately.
+     */
+    val musicShortcuts: List<String> = emptyList(),
     // music
     /**
      * settings › home screen › music only: the launcher opens straight to the

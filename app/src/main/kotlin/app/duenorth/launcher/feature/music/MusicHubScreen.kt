@@ -38,6 +38,16 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
+import app.duenorth.launcher.core.designsystem.components.BottomStrip
+import app.duenorth.launcher.core.designsystem.components.ToggleSwitch
+import app.duenorth.launcher.data.settings.Hand
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,6 +144,11 @@ fun MusicHubScreen(
                     modifier,
                 )
             } else {
+                // One-handed: offline mode lives in the bottom strip, beside the gear and arrow.
+                val plex by container.plex.state.collectAsStateWithLifecycle()
+                if (plex is PlexState.SignedIn && DueNorthTheme.hand.oneHanded) {
+                    BottomStrip { OfflineStripSwitch() }
+                }
                 Column(modifier.fillMaxSize()) {
                     Hub(state.library, player.current?.id, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
                     MiniPlayer(
@@ -148,17 +163,18 @@ fun MusicHubScreen(
 }
 
 /**
- * Signed in to Plex, the recent page opens with offline mode, so you can
- * switch to "downloaded songs only" before you lose signal:
+ * Offline mode, signed in to Plex, so you can switch to "downloaded songs
+ * only" before you lose signal. Where it sits depends on where the buttons are:
  *
- *   recent  artists  albums …
- *   offline mode                               ( ●)
- *   only downloaded songs
- *   shuffle everything
+ *   one-handed: in the bottom strip, beside the gear and the arrow
  *
- * It's a list item (not fixed above the pages), so the pivot words and the
- * swipe between pages stay exactly as they were. Without Plex every song is
- * on the phone already, so there's nothing to switch.
+ *     ──── mini player ────
+ *     offline ( ●)  ⚙ (→)
+ *
+ *   two-handed: the arrow is up top, so there's no bottom strip; it's the
+ *   first row of the recent page instead ([OfflineModeRow]).
+ *
+ * Without Plex every song is on the phone already, so there's nothing to switch.
  */
 @Composable
 private fun OfflineModeRow(modifier: Modifier = Modifier) {
@@ -172,6 +188,46 @@ private fun OfflineModeRow(modifier: Modifier = Modifier) {
         onClick = { container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) } },
         modifier = modifier,
     )
+}
+
+/**
+ * The compact offline switch for the one-handed bottom strip: the word and
+ * the switch, one 60dp tap target. It hugs the gear/arrow side of the strip.
+ */
+@Composable
+private fun OfflineStripSwitch() {
+    val container = appContainer()
+    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+    val offline = settings?.plexOffline == true
+    val hand = DueNorthTheme.hand
+    // The strip is mirrored for the right hand; text and switch should still read
+    // "offline ( ●)" left to right, so lay this part out left to right and place it
+    // with absolute alignment: next to the arrow's side of the screen.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = if (hand == Hand.Left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight,
+        ) {
+            Row(
+                Modifier
+                    .height(DueNorthLayout.TapTarget)
+                    .clickable(onClickLabel = "change offline mode", role = Role.Switch) {
+                        container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) }
+                    }
+                    // TalkBack reads it as one switch: "offline mode, on".
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "offline mode"
+                        stateDescription = if (offline) "on" else "off"
+                    }
+                    .padding(horizontal = DueNorthLayout.RowInset),
+                horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("offline", style = DueNorthTheme.type.itemNameSmall, color = DueNorthTheme.colors.text, maxLines = 1)
+                ToggleSwitch(on = offline)
+            }
+        }
+    }
 }
 
 @Composable
@@ -219,7 +275,7 @@ private fun Hub(
             ) { page ->
                 when (pivots[page]) {
                     MusicPivot.Recent -> RecentPage(library, menus, onOpenAlbum, onOpenArtist)
-                    MusicPivot.Artists -> ArtistsPage(library, artistList, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
+                    MusicPivot.Artists -> ArtistsPage(library, artistList, menus, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
                     MusicPivot.Albums -> AlbumsPage(library.albums, menus, onOpenAlbum, onOpenArtist)
                     MusicPivot.Songs -> SongsPage(library, currentSongId, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
                         musicPlayer.play(library.songs, index)
@@ -258,7 +314,13 @@ private fun Hub(
 @Composable
 private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (Int) -> Unit) {
     val colors = DueNorthTheme.colors
-    // Where each word starts inside the row, measured after layout.
+    // Right-handed mode mirrors the layout (right to left): the row starts at the right
+    // edge and the words run leftwards, so "slide to the current word" goes the other way.
+    //
+    //   left to right   |recent  artists  albums …        slides left  (−x)
+    //   right to left    … albums  artists  recent|       slides right (+x)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // How far each word starts from the row's start edge (left, or right when mirrored).
     val starts = remember { mutableStateListOf<Float>().apply { repeat(pivots.size) { add(0f) } } }
     Box(
         Modifier
@@ -277,7 +339,8 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
                 val from = starts.getOrElse(page) { 0f }
                 val toPage = (page + if (fraction >= 0) 1 else -1).coerceIn(0, pivots.lastIndex)
                 val to = starts.getOrElse(toPage) { from }
-                translationX = -(from + (to - from) * kotlin.math.abs(fraction))
+                val shift = from + (to - from) * kotlin.math.abs(fraction)
+                translationX = if (rtl) shift else -shift
             },
             horizontalArrangement = Arrangement.spacedBy(MusicLayout.PivotGap),
         ) {
@@ -290,7 +353,12 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .onGloballyPositioned { starts[index] = it.positionInParent().x }
+                        .onGloballyPositioned {
+                            val left = it.positionInParent().x
+                            val rowWidth = it.parentLayoutCoordinates?.size?.width ?: 0
+                            // Mirrored: measure from the row's right edge to the word's right edge.
+                            starts[index] = if (rtl) rowWidth - (left + it.size.width) else left
+                        }
                         .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
                 )
             }
@@ -309,8 +377,10 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
     val playedLately = remember(library, plays) { PlayHistory.albumsPlayedLately(plays, library) }
     val plex by container.plex.state.collectAsStateWithLifecycle()
+    // One-handed, offline mode is in the bottom strip instead (see OfflineStripSwitch).
+    val oneHanded = DueNorthTheme.hand.oneHanded
     LazyColumn(contentPadding = listPadding()) {
-        if (plex is PlexState.SignedIn) {
+        if (plex is PlexState.SignedIn && !oneHanded) {
             item(key = "offline") { OfflineModeRow(Modifier.entrance(entrance, 0)) }
         }
         item(key = "shuffle") {
@@ -351,7 +421,7 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
 }
 
 @Composable
-private fun ArtistsPage(library: MusicLibrary, state: LazyListState, onOpenArtist: (String) -> Unit, onJump: () -> Unit) {
+private fun ArtistsPage(library: MusicLibrary, state: LazyListState, menus: MusicMenus, onOpenArtist: (String) -> Unit, onJump: () -> Unit) {
     val entrance = rememberEntrance()
     LazyColumn(state = state, contentPadding = listPadding()) {
         // One header item per letter, then that letter's artists. items() only
@@ -363,12 +433,17 @@ private fun ArtistsPage(library: MusicLibrary, state: LazyListState, onOpenArtis
                 LetterTile(section.letter, onJump, Modifier.entrance(entrance, firstRow - 1))
             }
             itemsIndexed(section.items, key = { _, artist -> "a-${artist.name}" }, contentType = { _, _ -> "artist" }) { i, artist ->
-                ListRow(
-                    name = artist.name.lowercase(),
-                    status = artistStatus(artist.albums.size, artist.songs.size),
-                    onClick = { onOpenArtist(artist.name) },
-                    modifier = Modifier.entrance(entrance, firstRow + i),
-                )
+                Box {
+                    ListRow(
+                        name = artist.name.lowercase(),
+                        status = artistStatus(artist.albums.size, artist.songs.size),
+                        onClick = { onOpenArtist(artist.name) },
+                        onLongClick = { menus.openFor = "artist-${artist.name}" },
+                        onLongClickLabel = "more options",
+                        modifier = Modifier.entrance(entrance, firstRow + i),
+                    )
+                    if (menus.openFor == "artist-${artist.name}") ArtistMenu(artist, menus)
+                }
             }
             headerRow = firstRow + section.items.size
         }

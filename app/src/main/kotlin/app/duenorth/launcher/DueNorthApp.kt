@@ -51,6 +51,7 @@ import app.duenorth.launcher.navigation.AllAppsRoute
 import app.duenorth.launcher.navigation.ArtistRoute
 import app.duenorth.launcher.navigation.DownloadsRoute
 import app.duenorth.launcher.navigation.HomeRoute
+import app.duenorth.launcher.data.music.library.MusicShortcut
 import app.duenorth.launcher.navigation.MusicChrome
 import app.duenorth.launcher.navigation.MusicRoute
 import app.duenorth.launcher.navigation.Navigator
@@ -134,6 +135,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         marqueeText = settings.marqueeText,
         music = MusicChrome(pivot = musicPivot, artist = artist),
         musicOnly = settings.musicOnly,
+        quickAccessOn = settings.arrowShortcutsOn,
     )
 
     // Your own photo behind the glass, if you picked one (settings › look).
@@ -167,8 +169,21 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         navigator.goHome()
     }
 
-    // Press and hold the arrow on home (or the music hub standing in for it): your shortcuts bloom out around it.
-    val arrowMenu = rememberArrowShortcuts(settings, enabled = atRoot, onOpenSettings = navigator::openSettings)
+    // Press and hold the arrow on home (or the music hub standing in for it): your shortcuts
+    // bloom out around it. Apps on home; your music in music only mode (MusicShortcuts.kt).
+    val arrowMenu = rememberArrowShortcuts(
+        settings,
+        enabled = atRoot,
+        onOpenSettings = navigator::openSettings,
+        onOpenMusic = { shortcut ->
+            when (shortcut) {
+                is MusicShortcut.AlbumItem -> shortcut.album.let { navigator.open(AlbumRoute(it.id, it.title, it.artist)) }
+                is MusicShortcut.ArtistItem -> navigator.open(ArtistRoute(shortcut.artist.name))
+                is MusicShortcut.PlaylistItem -> navigator.open(PlaylistRoute(shortcut.id, shortcut.name))
+                is MusicShortcut.SongItem -> Unit // songs play right away (MusicShortcuts.kt)
+            }
+        },
+    )
 
     DueNorthShell(
         chrome = chrome,

@@ -9,6 +9,7 @@ import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.music.artwork.ArtworkLoader
 import app.duenorth.launcher.data.music.library.LibraryRepository
 import app.duenorth.launcher.data.music.library.MusicPrefs
+import app.duenorth.launcher.data.music.library.MusicQuickAccess
 import app.duenorth.launcher.data.music.library.PlayHistory
 import app.duenorth.launcher.data.music.library.PlaylistStore
 import app.duenorth.launcher.data.music.online.LyricsRepository
@@ -64,6 +65,9 @@ class AppContainer(app: Application) {
     ) // songs, albums, artists
     val playHistory = PlayHistory(app, appScope)                    // what you've played, on the phone only
     val playlists = PlaylistStore(app, appScope)                    // playlists you made
+    val musicQuickAccess = MusicQuickAccess(                         // hold the arrow in music only mode
+        settingsRepository, musicLibrary.state, playHistory.plays, playlists.playlists, plex.playlists, appScope,
+    )
     val musicPlayer = MusicPlayer(app, appScope, QueueStore(app), playHistory) // controls PlaybackService
 
     // Home status lines. See data/status/ for what each one reads and why.

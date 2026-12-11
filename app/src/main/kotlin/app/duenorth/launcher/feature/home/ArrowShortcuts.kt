@@ -30,6 +30,8 @@ import app.duenorth.launcher.data.apps.AppIcon
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.appmenu.AppContextMenu
+import app.duenorth.launcher.data.music.library.MusicShortcut
+import app.duenorth.launcher.feature.music.rememberMusicArrowShortcuts
 
 /*
  * What's in quick access: your apps, kept by QuickAccessRepository (your
@@ -48,10 +50,24 @@ private const val SETTINGS_KEY = "due-north/settings"
 
 /**
  * The arrow menu for home, or null when it's switched off. [enabled] is
- * false on every screen but home. [onOpenSettings] runs for the settings bubble.
+ * false on every screen but home (or the music hub, in music only mode).
+ * [onOpenSettings] runs for the settings bubble. In music only mode the
+ * bubbles are your music instead of apps (feature/music/MusicShortcuts.kt),
+ * and [onOpenMusic] opens an album, artist or playlist.
  */
 @Composable
-fun rememberArrowShortcuts(settings: LauncherSettings, enabled: Boolean, onOpenSettings: () -> Unit): ArrowMenu? {
+fun rememberArrowShortcuts(
+    settings: LauncherSettings,
+    enabled: Boolean,
+    onOpenSettings: () -> Unit,
+    onOpenMusic: (MusicShortcut) -> Unit = {},
+): ArrowMenu? {
+    if (settings.musicOnly) {
+        // Always composed in music only mode (an if on a setting, not on the screen),
+        // so the bubbles' list stays warm while you move around.
+        val music = rememberMusicArrowShortcuts(onOpenSettings, onOpenMusic)
+        return music.takeIf { enabled && settings.arrowShortcutsOn }
+    }
     val container = appContainer()
     val context = LocalContext.current
     val view = LocalView.current

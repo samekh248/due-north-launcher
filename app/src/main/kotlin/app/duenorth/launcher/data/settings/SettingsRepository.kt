@@ -115,6 +115,7 @@ class SettingsRepository(
         this[Keys.pinnedApps] = SavedList.encode(s.pinnedApps)
         this[Keys.arrowShortcuts] = SavedList.encode(s.arrowShortcuts)
         this[Keys.arrowShortcutsOn] = s.arrowShortcutsOn
+        this[Keys.musicShortcuts] = SavedList.encode(s.musicShortcuts)
         this[Keys.glowDrift] = s.glowDrift
         this[Keys.albumArtBackground] = s.albumArtBackground
         this[Keys.backgroundImage] = s.backgroundImage
@@ -145,6 +146,7 @@ class SettingsRepository(
             pinnedApps = SavedList.decode(this[Keys.pinnedApps]),
             arrowShortcuts = SavedList.decode(this[Keys.arrowShortcuts]),
             arrowShortcutsOn = this[Keys.arrowShortcutsOn] ?: defaults.arrowShortcutsOn,
+            musicShortcuts = SavedList.decode(this[Keys.musicShortcuts]),
             glowDrift = this[Keys.glowDrift] ?: defaults.glowDrift,
             albumArtBackground = this[Keys.albumArtBackground] ?: defaults.albumArtBackground,
             backgroundImage = this[Keys.backgroundImage] ?: defaults.backgroundImage,
@@ -179,6 +181,7 @@ class SettingsRepository(
         val pinnedApps = stringPreferencesKey("pinned_apps")
         val arrowShortcuts = stringPreferencesKey("arrow_shortcuts")
         val arrowShortcutsOn = booleanPreferencesKey("arrow_shortcuts_on")
+        val musicShortcuts = stringPreferencesKey("music_shortcuts")
         val glowDrift = booleanPreferencesKey("glow_drift")
         val albumArtBackground = booleanPreferencesKey("album_art_background")
         val backgroundImage = longPreferencesKey("background_image")

@@ -1,5 +1,7 @@
 package app.duenorth.launcher.feature.music
 
+import app.duenorth.launcher.data.music.library.MusicQuickAccess
+import app.duenorth.launcher.data.music.library.MusicShortcutRef
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,7 +69,7 @@ import app.duenorth.launcher.data.music.plex.PlexState
 
 /** Ids of the two automatic playlists. Yours are UUIDs, so these never clash. */
 const val AUTO_MOST_PLAYED = "auto:most"
-const val AUTO_RECENTLY_PLAYED = "auto:recent"
+const val AUTO_RECENTLY_PLAYED = MusicQuickAccess.RECENTLY_PLAYED_ID
 
 /** What a playlist screen shows: a name and its songs, whichever kind it is. */
 private data class ShownPlaylist(val name: String, val songs: List<Song>, val editable: Boolean, val about: String? = null)
@@ -171,14 +173,16 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                     modifier = Modifier.entrance(entrance, 4 + index),
                 )
                 if (menus.openFor == playlist.id) {
+                    val quickAccess = musicQuickAccessItem(MusicShortcutRef.playlist(playlist.id)) // music only mode
                     ContextMenu(
                         title = playlist.name.lowercase(),
-                        items = listOf(
+                        items = listOfNotNull(
                             ContextMenuItem("play", enabled = songs.isNotEmpty()) { player.play(songs) },
                             ContextMenuItem("play next", enabled = songs.isNotEmpty()) { player.playNext(songs) },
                             ContextMenuItem("add to queue", enabled = songs.isNotEmpty()) { player.addToQueue(songs) },
                             ContextMenuItem("rename") { renaming = playlist },
                             ContextMenuItem("delete") { store.delete(playlist.id) },
+                            quickAccess,
                         ),
                         onDismiss = menus::close,
                     )
@@ -202,6 +206,7 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                     modifier = Modifier.entrance(entrance, 5 + playlists.size + index),
                 )
                 if (menus.openFor == playlist.id) {
+                    val quickAccess = musicQuickAccessItem(MusicShortcutRef.playlist(playlist.id)) // music only mode
                     ContextMenu(
                         title = playlist.name.lowercase(),
                         items = listOfNotNull(
@@ -209,6 +214,7 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                             ContextMenuItem("shuffle", enabled = songs.isNotEmpty()) { player.play(songs, shuffle = true) },
                             ContextMenuItem("add to queue", enabled = songs.isNotEmpty()) { player.addToQueue(songs) },
                             downloadItem(songs),
+                            quickAccess,
                         ),
                         onDismiss = menus::close,
                     )
