@@ -46,7 +46,7 @@ class SettingsBackup(private val contentResolver: ContentResolver) {
     }
 
     private companion object {
-        const val MAX_BYTES = 16 * 1024
+        const val MAX_BYTES = 64 * 1024
     }
 }
 
@@ -61,7 +61,8 @@ class SettingsBackup(private val contentResolver: ContentResolver) {
  *   …
  */
 object SettingsCodec {
-    private const val FORMAT = "1"
+    /** 2: modes. A format 1 file (from before modes) still restores: its home becomes everyday. */
+    private const val FORMAT = "2"
 
     fun encode(s: LauncherSettings): String {
         val props = Properties().apply {
@@ -77,12 +78,9 @@ object SettingsCodec {
             setProperty("marquee_text", s.marqueeText)
             setProperty("show_glow", s.showGlow.toString())
             setProperty("messaging_apps", SavedList.encode(s.messagingApps))
-            setProperty("hidden_home_rows", SavedList.encode(s.hiddenHomeRows.sorted()))
-            setProperty("pinned_apps", SavedList.encode(s.pinnedApps))
-            setProperty("arrow_shortcuts", SavedList.encode(s.arrowShortcuts))
-            setProperty("arrow_shortcuts_on", s.arrowShortcutsOn.toString())
-            setProperty("music_shortcuts", SavedList.encode(s.musicShortcuts))
-            setProperty("music_only", s.musicOnly.toString())
+            setProperty("modes", ModesJson.encode(s.modes))
+            setProperty("active_mode", s.activeModeId)
+            setProperty("default_mode", s.defaultModeId)
             setProperty("music_on_home", s.musicOnHome.toString())
             setProperty("online_album_art", s.onlineAlbumArt.toString())
             setProperty("online_lyrics", s.onlineLyrics.toString())
@@ -106,6 +104,20 @@ object SettingsCodec {
         if (props.getProperty("format") == null) return null
         val d = LauncherSettings()
         fun bool(key: String, default: Boolean) = props.getProperty(key)?.toBooleanStrictOrNull() ?: default
+        // Format 1 had no modes: build them from its home, like an app update does.
+        val saved = ModesJson.decode(props.getProperty("modes"))
+        val modes = if (saved == null) {
+            Modes.fromLegacy(
+                hiddenHomeRows = SavedList.decode(props.getProperty("hidden_home_rows")).toSet(),
+                pinnedApps = SavedList.decode(props.getProperty("pinned_apps")),
+                quickAccess = SavedList.decode(props.getProperty("arrow_shortcuts")),
+                quickAccessOn = bool("arrow_shortcuts_on", true),
+                musicShortcuts = SavedList.decode(props.getProperty("music_shortcuts")),
+                musicOnly = bool("music_only", false),
+            )
+        } else {
+            Modes.Migrated(saved, props.getProperty("active_mode") ?: d.activeModeId, props.getProperty("default_mode") ?: d.defaultModeId)
+        }
         return LauncherSettings(
             themeMode = enumOr(props.getProperty("theme_mode"), d.themeMode),
             accent = enumOr(props.getProperty("accent"), d.accent),
@@ -118,12 +130,9 @@ object SettingsCodec {
             marqueeText = props.getProperty("marquee_text") ?: d.marqueeText,
             showGlow = bool("show_glow", d.showGlow),
             messagingApps = SavedList.decode(props.getProperty("messaging_apps")),
-            hiddenHomeRows = SavedList.decode(props.getProperty("hidden_home_rows")).toSet(),
-            pinnedApps = SavedList.decode(props.getProperty("pinned_apps")),
-            arrowShortcuts = SavedList.decode(props.getProperty("arrow_shortcuts")),
-            arrowShortcutsOn = bool("arrow_shortcuts_on", d.arrowShortcutsOn),
-            musicShortcuts = SavedList.decode(props.getProperty("music_shortcuts")),
-            musicOnly = bool("music_only", d.musicOnly),
+            modes = modes.modes,
+            activeModeId = Modes.find(modes.modes, modes.activeId).id,
+            defaultModeId = Modes.find(modes.modes, modes.defaultId).id,
             musicOnHome = bool("music_on_home", d.musicOnHome),
             onlineAlbumArt = bool("online_album_art", d.onlineAlbumArt),
             onlineLyrics = bool("online_lyrics", d.onlineLyrics),

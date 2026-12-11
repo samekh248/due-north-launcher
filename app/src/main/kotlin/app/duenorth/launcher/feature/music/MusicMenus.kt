@@ -113,7 +113,7 @@ fun SongMenu(
     val libraryState by container.musicLibrary.state.collectAsStateWithLifecycle()
     val library = (libraryState as? LibraryState.Ready)?.library
     val album = library?.album(MusicLibrary.albumId(song.albumArtist, song.album))
-    val quickAccess = musicQuickAccessItem(MusicShortcutRef.song(song)) // music only mode
+    val quickAccess = musicQuickAccessItem(MusicShortcutRef.song(song)) // a music mode
     val items = buildList {
         add(ContextMenuItem("play next") { player.playNext(listOf(song)) })
         add(ContextMenuItem("add to queue") { player.addToQueue(listOf(song)) })
@@ -131,7 +131,7 @@ fun SongMenu(
 @Composable
 fun ArtistMenu(artist: Artist, menus: MusicMenus) {
     val player = appContainer().musicPlayer
-    val quickAccess = musicQuickAccessItem(MusicShortcutRef.artist(artist.name)) // music only mode
+    val quickAccess = musicQuickAccessItem(MusicShortcutRef.artist(artist.name)) // a music mode
     val items = listOfNotNull(
         ContextMenuItem("shuffle") { player.play(artist.songs, shuffle = true) },
         ContextMenuItem("play next") { player.playNext(artist.songs) },
@@ -145,7 +145,7 @@ fun ArtistMenu(artist: Artist, menus: MusicMenus) {
 @Composable
 fun AlbumMenu(album: Album, menus: MusicMenus, onOpenArtist: ((String) -> Unit)?) {
     val player = appContainer().musicPlayer
-    val quickAccess = musicQuickAccessItem(MusicShortcutRef.album(album)) // music only mode
+    val quickAccess = musicQuickAccessItem(MusicShortcutRef.album(album)) // a music mode
     val items = buildList {
         add(ContextMenuItem("play next") { player.playNext(album.songs) })
         add(ContextMenuItem("add to queue") { player.addToQueue(album.songs) })

@@ -24,8 +24,8 @@ import app.duenorth.launcher.data.music.library.MusicShortcutRef
 import app.duenorth.launcher.data.music.library.Song
 
 /*
- * Music only mode's quick access: hold the arrow on the music hub and your
- * music blooms out round it, with settings as the last bubble (music only
+ * A music mode's quick access: hold the arrow on the music hub and your
+ * music blooms out round it, with settings as the last bubble (a music
  * mode has no home screen, so this is where settings lives).
  *
  *        (settings)
@@ -43,7 +43,7 @@ import app.duenorth.launcher.data.music.library.Song
 private const val SETTINGS_KEY = "due-north/settings"
 
 /**
- * The arrow menu for the music hub in music only mode. [onOpen] opens an
+ * The arrow menu for the music hub in a music mode. [onOpen] opens an
  * album, artist or playlist (navigation lives in DueNorthApp); songs just play.
  */
 @Composable
@@ -108,7 +108,7 @@ private fun ShortcutPicture(item: MusicShortcut) {
 
 /**
  * "add to quick access" / "remove from quick access" for a music menu, in
- * music only mode. null otherwise: on the normal home screen quick access
+ * a music mode. null otherwise: on the normal home screen quick access
  * holds apps, so the word would mean something else there.
  */
 @Composable

@@ -50,8 +50,8 @@ private const val SETTINGS_KEY = "due-north/settings"
 
 /**
  * The arrow menu for home, or null when it's switched off. [enabled] is
- * false on every screen but home (or the music hub, in music only mode).
- * [onOpenSettings] runs for the settings bubble. In music only mode the
+ * false on every screen but home (or the music hub, in a music mode).
+ * [onOpenSettings] runs for the settings bubble. In a music mode the
  * bubbles are your music instead of apps (feature/music/MusicShortcuts.kt),
  * and [onOpenMusic] opens an album, artist or playlist.
  */
@@ -63,7 +63,7 @@ fun rememberArrowShortcuts(
     onOpenMusic: (MusicShortcut) -> Unit = {},
 ): ArrowMenu? {
     if (settings.musicOnly) {
-        // Always composed in music only mode (an if on a setting, not on the screen),
+        // Always composed in a music mode (an if on a setting, not on the screen),
         // so the bubbles' list stays warm while you move around.
         val music = rememberMusicArrowShortcuts(onOpenSettings, onOpenMusic)
         return music.takeIf { enabled && settings.arrowShortcutsOn }

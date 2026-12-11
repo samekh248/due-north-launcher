@@ -12,10 +12,10 @@ import androidx.navigation3.runtime.NavKey
  * Music goes deeper (home → music → album → now playing → up next), but
  * every music screen has the mini player, so now playing is always one tap.
  *
- * Music only mode swaps what sits at the bottom of the stack (the "root"):
+ * A music mode (see LauncherMode) swaps what sits at the bottom of the stack (the "root"):
  *
- *   normal       [home] ─ all apps / settings / music …
- *   music only   [music] ─ all apps / settings / album …
+ *   home mode    [home] ─ all apps / settings / music …
+ *   music mode   [music] ─ all apps / settings / album …
  *
  * Everything else ("go home", "back", the arrow) works on whatever the root
  * is, so the rest of the app doesn't need to know which mode is on.
@@ -24,14 +24,14 @@ class Navigator(private val backStack: MutableList<NavKey>) {
 
     val current: NavKey get() = backStack.last()
 
-    /** The bottom of the stack: home, or the music hub in music only mode. */
+    /** The bottom of the stack: home, or the music hub in a music mode. */
     val root: NavKey get() = backStack.first()
 
     /** True on the root screen (nothing to go back to). */
     val atRoot: Boolean get() = backStack.size == 1
 
     /**
-     * Music only switched on or off: put the right screen at the bottom of
+     * Switched to or from a music mode: put the right screen at the bottom of
      * the stack. Screens above it stay, so the settings you were changing
      * stay open; Back now lands on the new root.
      */

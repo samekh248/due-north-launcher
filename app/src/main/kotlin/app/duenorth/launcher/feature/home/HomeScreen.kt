@@ -235,7 +235,7 @@ fun HomeScreen(
                             title = pin.label,
                             items = listOf(
                                 ContextMenuItem("hide from home") {
-                                    container.settingsRepository.update { it.toggleHomeRow(pin) }
+                                    container.settingsRepository.update { s -> s.editMode(settings.activeModeId) { it.toggleHomeRow(pin) } }
                                 },
                             ),
                             onDismiss = { menuFor = null },

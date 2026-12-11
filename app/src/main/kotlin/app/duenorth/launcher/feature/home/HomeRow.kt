@@ -2,6 +2,7 @@ package app.duenorth.launcher.feature.home
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
+import app.duenorth.launcher.data.settings.LauncherMode
 import app.duenorth.launcher.data.settings.LauncherSettings
 
 /**
@@ -31,14 +32,17 @@ enum class HomeRow(val label: String, val icon: ImageVector, val alwaysOn: Boole
     ;
 
     companion object {
-        /** The built-in rows home shows with these settings, in order. Pure, so it's unit-tested. */
-        fun visible(settings: LauncherSettings): List<HomeRow> =
-            entries.filter { it.alwaysOn || it.name !in settings.hiddenHomeRows }
+        /** The built-in rows home shows in the mode you're in, in order. Pure, so it's unit-tested. */
+        fun visible(settings: LauncherSettings): List<HomeRow> = visible(settings.mode)
+
+        /** The built-in rows [mode] shows, in order. */
+        fun visible(mode: LauncherMode): List<HomeRow> =
+            entries.filter { it.alwaysOn || it.name !in mode.hiddenHomeRows }
     }
 }
 
-/** Shows or hides one row. Rows that are always on ignore it. */
-fun LauncherSettings.toggleHomeRow(row: HomeRow): LauncherSettings = when {
+/** Shows or hides one row in this mode. Rows that are always on ignore it. */
+fun LauncherMode.toggleHomeRow(row: HomeRow): LauncherMode = when {
     row.alwaysOn -> this
     row.name in hiddenHomeRows -> copy(hiddenHomeRows = hiddenHomeRows - row.name)
     else -> copy(hiddenHomeRows = hiddenHomeRows + row.name)

@@ -73,7 +73,7 @@ fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     val dark = settings.themeMode.isDark(systemIsDark = isSystemInDarkTheme())
     val target = dueNorthColors(
         dark = dark,
-        accent = settings.accent,
+        accent = settings.activeAccent, // the mode's own accent, or look's
         highContrast = settings.highContrast,
         glow = settings.showGlow,
         glassAlpha = settings.glass.tintAlpha,

@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /*
- * Quick access in music only mode: hold the arrow on the music hub and your
+ * Quick access in a music mode: hold the arrow on the music hub and your
  * albums, artists, playlists and songs bloom out round it, with settings last.
  * (On the normal home screen, quick access is apps: QuickAccessRepository.)
  *
@@ -106,7 +106,7 @@ class MusicQuickAccess(
             val lib = (state as? LibraryState.Ready)?.library ?: return@combine emptyList()
             resolve(s?.musicShortcuts.orEmpty(), lib, played, mine, plex)
         }
-            // Only while something shows it (the music hub's arrow, in music only mode), so
+            // Only while something shows it (the music hub's arrow, in a music mode), so
             // the library isn't kept loaded for nothing on the normal home screen.
             .stateIn(appScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -114,17 +114,17 @@ class MusicQuickAccess(
 
     val isFull: Boolean get() = shortcuts.value.size >= MAX
 
-    fun add(ref: MusicShortcutRef) = settings.update {
-        it.copy(musicShortcuts = QuickAccessList.add(written(it.musicShortcuts), ref.key, MAX))
+    fun add(ref: MusicShortcutRef) = settings.update { s ->
+        s.editMode { it.copy(musicShortcuts = QuickAccessList.add(written(it.musicShortcuts), ref.key, MAX)) }
     }
 
-    fun remove(ref: MusicShortcutRef) = settings.update {
-        it.copy(musicShortcuts = QuickAccessList.remove(written(it.musicShortcuts), ref.key))
+    fun remove(ref: MusicShortcutRef) = settings.update { s ->
+        s.editMode { it.copy(musicShortcuts = QuickAccessList.remove(written(it.musicShortcuts), ref.key)) }
     }
 
     /** One place earlier round the arrow (towards slot 1). */
-    fun moveEarlier(ref: MusicShortcutRef) = settings.update {
-        it.copy(musicShortcuts = SavedList.moveUp(written(it.musicShortcuts), ref.key))
+    fun moveEarlier(ref: MusicShortcutRef) = settings.update { s ->
+        s.editMode { it.copy(musicShortcuts = SavedList.moveUp(written(it.musicShortcuts), ref.key)) }
     }
 
     /** What's showing, written down as yours (same rules as app quick access). */

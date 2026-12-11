@@ -23,14 +23,35 @@ class SettingsCodecTest {
             highContrast = true,
             hand = Hand.Right,
             messagingApps = listOf("org.thoughtcrime.securesms/.RoutingActivity", "com.whatsapp/.Main", "a/.B", "c/.D"),
-            hiddenHomeRows = setOf("Camera", "Maps"),
-            pinnedApps = listOf("com.spotify.music/.MainActivity", "notion.id/.MainActivity"),
-            arrowShortcuts = listOf("com.google.android.apps.maps/.MapsActivity", "a/.B"),
-            arrowShortcutsOn = false,
-            musicShortcuts = listOf("album:tom+petty%00wildflowers", "playlist:auto%3Arecent"),
-            musicOnly = true,
+            modes = Modes.builtIns.map { mode ->
+                if (mode.id == Modes.EVERYDAY) {
+                    mode.copy(
+                        hiddenHomeRows = setOf("Camera", "Maps"),
+                        pinnedApps = listOf("com.spotify.music/.MainActivity", "notion.id/.MainActivity"),
+                        quickAccess = listOf("com.google.android.apps.maps/.MapsActivity", "a/.B"),
+                        quickAccessOn = false,
+                        marqueeText = "rise = shine",
+                    )
+                } else {
+                    mode.copy(musicShortcuts = listOf("album:tom+petty%00wildflowers", "playlist:auto%3Arecent"))
+                }
+            } + LauncherMode("my-1", "road trip", opensTo = ModeRoot.Music, accent = AccentColor.Cyan),
+            activeModeId = Modes.WORKOUT,
+            defaultModeId = "my-1",
         )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
+    }
+
+    @Test
+    fun `a backup from before modes restores its home as everyday`() {
+        val old = "format=1\nhidden_home_rows=Camera\npinned_apps=a/.A\nmusic_only=true\nmusic_shortcuts=album:x\n"
+        val decoded = SettingsCodec.decode(old)!!
+        assertEquals(setOf("Camera"), Modes.find(decoded.modes, Modes.EVERYDAY).hiddenHomeRows)
+        assertEquals(listOf("a/.A"), Modes.find(decoded.modes, Modes.EVERYDAY).pinnedApps)
+        // Music only was on: you land in music, and it's your default.
+        assertEquals(Modes.MUSIC, decoded.activeModeId)
+        assertEquals(Modes.MUSIC, decoded.defaultModeId)
+        assertEquals(listOf("album:x"), decoded.musicShortcuts)
     }
 
     @Test
