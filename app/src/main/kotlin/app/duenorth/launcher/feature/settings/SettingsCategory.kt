@@ -353,15 +353,7 @@ fun settingItems(
         // What's on home, in the order it appears there: rows, then pins, then how messages opens.
         // (How home *looks*, like the ghost word and glow, lives in look.)
         // Rows, pins and quick access belong to a mode: the one at the top ("editing workout").
-        SettingsCategory.Home -> {
-            val mode = s.modeOrActive(modes.editingId)
-            val updateMode: ((LauncherMode) -> LauncherMode) -> Unit = { change -> update { it.editMode(mode.id, change) } }
-            editingModeItems(s, mode, modes) +
-                homeRowItems(s, mode, messaging.chosen.size, updateMode, update) +
-                pinnedItems(pinned, access, actions, updateMode) +
-                arrowShortcutItems(mode, shortcuts, updateMode) +
-                messagingItems(messaging, update)
-        }
+        SettingsCategory.Home -> homeScreenItems(s, modes, access, actions, messaging, pinned, shortcuts)
         SettingsCategory.Modes -> modeItems(s, modes, update)
         // Look: the colour choices (each labels itself), then BACKGROUND, then TITLE.
         SettingsCategory.Modes -> listOfNotNull(
@@ -560,6 +552,26 @@ private fun homeAppItems(access: AccessState, actions: SettingsActions): List<Se
 
 /** Words that make search find a home row, whichever row it is. */
 private const val HOME_ROW_SEARCH = "rows on home show hide menu"
+
+/** settings › home screen, for the mode being edited (see [ModeOptions.editingId]). */
+private fun homeScreenItems(
+    s: LauncherSettings,
+    modes: ModeOptions,
+    access: AccessState,
+    actions: SettingsActions,
+    messaging: MessagingOptions,
+    pinned: PinnedOptions,
+    shortcuts: ArrowShortcutOptions,
+): List<SettingItem> {
+    val mode = s.modeOrActive(modes.editingId)
+    val update: ((LauncherSettings) -> LauncherSettings) -> Unit = { change -> actions.update(change) }
+    val updateMode: ((LauncherMode) -> LauncherMode) -> Unit = { change -> actions.update { it.editMode(mode.id, change) } }
+    return editingModeItems(s, mode, modes) +
+        homeRowItems(s, mode, messaging.chosen.size, updateMode, update) +
+        pinnedItems(pinned, access, actions, updateMode) +
+        arrowShortcutItems(mode, shortcuts, updateMode) +
+        messagingItems(messaging, update)
+}
 
 /**
  * The first line of settings › home screen: whose home you're changing.
