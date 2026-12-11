@@ -62,7 +62,4 @@ object ModeMotion {
     const val PICKED_FILL_ALPHA = 0.10f
     const val PICKED_EDGE_ALPHA = 0.55f
     const val ROW_EDGE_ALPHA = 0.16f
-    /** The picker sheet over home (high contrast: solid). */
-    const val SHEET_ALPHA = 0.72f
-    const val SOLID_SHEET_ALPHA = 0.96f
 }
