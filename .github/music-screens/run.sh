@@ -41,6 +41,8 @@ done; done
 adb shell mkdir -p /sdcard/Music
 for f in songs/*.mp3; do adb push "$f" /sdcard/Music/ >/dev/null; done
 adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
+for f in songs/*.mp3; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$(basename $f) >/dev/null; done
+adb shell content query --uri content://media/external/audio/media --projection title:album | head
 sleep 5
 
 python3 "$HERE/prefs.py" music.preferences_pb "source=s:Files"
@@ -63,7 +65,7 @@ for hand in Right Both; do
   ARROW=$(python3 "$HERE/find.py" "shots/$hand-hub.xml" "all apps")
   echo "arrow at $ARROW"
   if [ -n "$ARROW" ]; then
-    adb shell input swipe $ARROW $ARROW 1500; sleep 1; shot "$hand-2-quick"
+    adb shell input swipe $ARROW $ARROW 1500; sleep 1; shot "$hand-2-quick"; dump "$hand-quick"
     adb shell input keyevent KEYCODE_BACK; sleep 1
   fi
   # Albums page, hold the first album.

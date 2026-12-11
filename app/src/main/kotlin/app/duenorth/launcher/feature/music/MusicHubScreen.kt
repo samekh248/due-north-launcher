@@ -38,6 +38,16 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
+import app.duenorth.launcher.core.designsystem.components.BottomStrip
+import app.duenorth.launcher.core.designsystem.components.ToggleSwitch
+import app.duenorth.launcher.data.settings.Hand
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,6 +144,11 @@ fun MusicHubScreen(
                     modifier,
                 )
             } else {
+                // One-handed: offline mode lives in the bottom strip, beside the gear and arrow.
+                val plex by container.plex.state.collectAsStateWithLifecycle()
+                if (plex is PlexState.SignedIn && DueNorthTheme.hand.oneHanded) {
+                    BottomStrip { OfflineStripSwitch() }
+                }
                 Column(modifier.fillMaxSize()) {
                     Hub(state.library, player.current?.id, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
                     MiniPlayer(
@@ -148,17 +163,18 @@ fun MusicHubScreen(
 }
 
 /**
- * Signed in to Plex, the recent page opens with offline mode, so you can
- * switch to "downloaded songs only" before you lose signal:
+ * Offline mode, signed in to Plex, so you can switch to "downloaded songs
+ * only" before you lose signal. Where it sits depends on where the buttons are:
  *
- *   recent  artists  albums …
- *   offline mode                               ( ●)
- *   only downloaded songs
- *   shuffle everything
+ *   one-handed: in the bottom strip, beside the gear and the arrow
  *
- * It's a list item (not fixed above the pages), so the pivot words and the
- * swipe between pages stay exactly as they were. Without Plex every song is
- * on the phone already, so there's nothing to switch.
+ *     ──── mini player ────
+ *     offline ( ●)  ⚙ (→)
+ *
+ *   two-handed: the arrow is up top, so there's no bottom strip; it's the
+ *   first row of the recent page instead ([OfflineModeRow]).
+ *
+ * Without Plex every song is on the phone already, so there's nothing to switch.
  */
 @Composable
 private fun OfflineModeRow(modifier: Modifier = Modifier) {
@@ -172,6 +188,46 @@ private fun OfflineModeRow(modifier: Modifier = Modifier) {
         onClick = { container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) } },
         modifier = modifier,
     )
+}
+
+/**
+ * The compact offline switch for the one-handed bottom strip: the word and
+ * the switch, one 60dp tap target. It hugs the gear/arrow side of the strip.
+ */
+@Composable
+private fun OfflineStripSwitch() {
+    val container = appContainer()
+    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+    val offline = settings?.plexOffline == true
+    val hand = DueNorthTheme.hand
+    // The strip is mirrored for the right hand; text and switch should still read
+    // "offline ( ●)" left to right, so lay this part out left to right and place it
+    // with absolute alignment: next to the arrow's side of the screen.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = if (hand == Hand.Left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight,
+        ) {
+            Row(
+                Modifier
+                    .height(DueNorthLayout.TapTarget)
+                    .clickable(onClickLabel = "change offline mode", role = Role.Switch) {
+                        container.settingsRepository.update { it.copy(plexOffline = !it.plexOffline) }
+                    }
+                    // TalkBack reads it as one switch: "offline mode, on".
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "offline mode"
+                        stateDescription = if (offline) "on" else "off"
+                    }
+                    .padding(horizontal = DueNorthLayout.RowInset),
+                horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("offline", style = DueNorthTheme.type.itemNameSmall, color = DueNorthTheme.colors.text, maxLines = 1)
+                ToggleSwitch(on = offline)
+            }
+        }
+    }
 }
 
 @Composable
@@ -310,7 +366,8 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
     val playedLately = remember(library, plays) { PlayHistory.albumsPlayedLately(plays, library) }
     val plex by container.plex.state.collectAsStateWithLifecycle()
     LazyColumn(contentPadding = listPadding()) {
-        if (plex is PlexState.SignedIn) {
+        // One-handed, offline mode is in the bottom strip instead (see OfflineStripSwitch).
+        if (plex is PlexState.SignedIn && !DueNorthTheme.hand.oneHanded) {
             item(key = "offline") { OfflineModeRow(Modifier.entrance(entrance, 0)) }
         }
         item(key = "shuffle") {

@@ -243,7 +243,7 @@ fun DueNorthShell(
                         }
                         if (hand.oneHanded) {
                             bottomStrip.content?.let { stripContent ->
-                                BottomStripSlot(hand) { ScaledText(stripContent) }
+                                BottomStripSlot(hand, besideGear = chrome.settingsShortcut) { ScaledText(stripContent) }
                             }
                         }
                         // Inside the mirrored layer: during a hand switch it fades and slides with the rows.
@@ -320,12 +320,15 @@ private fun Modifier.bottomArrowInsets(navigationBars: WindowInsets): Modifier =
 
 /**
  * The one-handed bottom strip: a 60dp-tall lane level with the arrow, from the
- * screen edge to just short of the arrow. It sits above the gesture bar, or
- * on top of the keyboard while you type.
+ * screen edge to just short of the arrow (or of the gear, when it shows). It
+ * sits above the gesture bar, or on top of the keyboard while you type.
+ *
+ *   │ strip …………………………… │ ⚙ (→) │   ← [besideGear]: stops before the gear
  */
 @Composable
-private fun BottomStripSlot(hand: Hand, content: @Composable () -> Unit) {
-    val besideArrow = DueNorthLayout.ArrowEnd - tapSlack() + DueNorthLayout.TapTarget + DueNorthLayout.IconGap
+private fun BottomStripSlot(hand: Hand, besideGear: Boolean, content: @Composable () -> Unit) {
+    val buttons = if (besideGear) 2 else 1
+    val besideArrow = DueNorthLayout.ArrowEnd - tapSlack() + DueNorthLayout.TapTarget * buttons + DueNorthLayout.IconGap
     val edge = DueNorthLayout.ContentPadding
     Box(
         Modifier
