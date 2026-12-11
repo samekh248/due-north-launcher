@@ -42,7 +42,8 @@ class AppContainer(app: Application) {
      */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val settingsRepository = SettingsRepository(app.settingsDataStore, appScope)
+    // BOOT_COUNT tells settings when the phone has restarted, so modes can start in your default.
+    val settingsRepository = SettingsRepository(app.settingsDataStore, appScope, bootCount(app))
     val settingsBackup = SettingsBackup(app.contentResolver)
     val appsRepository = AppsRepository(app, appScope)
     val appIcons = AppIconLoader(app)                                // neutral app icons for all apps
@@ -65,7 +66,7 @@ class AppContainer(app: Application) {
     ) // songs, albums, artists
     val playHistory = PlayHistory(app, appScope)                    // what you've played, on the phone only
     val playlists = PlaylistStore(app, appScope)                    // playlists you made
-    val musicQuickAccess = MusicQuickAccess(                         // hold the arrow in music only mode
+    val musicQuickAccess = MusicQuickAccess(                         // hold the arrow in a music mode
         settingsRepository, musicLibrary.state, playHistory.plays, playlists.playlists, plex.playlists, appScope,
     )
     val musicPlayer = MusicPlayer(app, appScope, QueueStore(app), playHistory) // controls PlaybackService
@@ -97,3 +98,11 @@ class AppContainer(app: Application) {
         }
     }
 }
+
+/**
+ * How many times this phone has booted. Readable by any app with no permission
+ * (Settings.Global). Null if a device doesn't report it: then modes just stay
+ * where you left them.
+ */
+private fun bootCount(app: Application): Int? =
+    android.provider.Settings.Global.getInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1).takeIf { it >= 0 }

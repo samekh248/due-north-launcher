@@ -76,6 +76,11 @@ data class DueNorthTypography(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 27.sp,
         letterSpacing = (-0.01).em, lineHeight = 31.sp,
     ),
+    /** Mode names in the mode picker: 40 Light, big enough to hit with a glance. */
+    val modeName: TextStyle = TextStyle(
+        fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 40.sp,
+        letterSpacing = (-0.01).em, lineHeight = 46.sp,
+    ),
     /** Denser rows (all apps) and setting titles: 22 Light. */
     val itemNameSmall: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 22.sp, lineHeight = 26.sp,

@@ -62,6 +62,23 @@ class SettingsViewModel(
     private val addingPin = MutableStateFlow(false)
     private val addingShortcut = MutableStateFlow(false)
 
+    /** settings › home screen: whose home you're changing (null = the mode you're in). */
+    private val editingModeId = MutableStateFlow<String?>(null)
+
+    /** settings › modes: the mode whose options are open, if any. */
+    private val openModeId = MutableStateFlow<String?>(null)
+
+    /** Which modes settings is working on, plus the taps that change that. */
+    val modes: StateFlow<ModeOptions> =
+        combine(editingModeId, openModeId) { editing, open ->
+            ModeOptions(
+                editingId = editing,
+                onEdit = { editingModeId.value = it },
+                openId = open,
+                onOpen = { openModeId.value = it },
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, ModeOptions())
+
     /** Installed apps, A–Z, each once (the same app can be in the personal and work profile). */
     private val installedSorted = apps.apps.map { installed ->
         installed.orEmpty().distinctBy { it.settingsKey }.sortedBy { it.label.lowercase() }
@@ -96,8 +113,8 @@ class SettingsViewModel(
 
     /** settings › home › pinned apps: your pins, plus every other app while "pin an app" is open. */
     val pinned: StateFlow<PinnedOptions> =
-        combine(repository.settings, installedSorted, addingPin) { settings, all, adding ->
-            val chosen = SavedList.resolve(settings?.pinnedApps.orEmpty(), all) { it.settingsKey }
+        combine(repository.settings, installedSorted, addingPin, editingModeId) { settings, all, adding, editing ->
+            val chosen = SavedList.resolve(settings?.modeOrActive(editing)?.pinnedApps.orEmpty(), all) { it.settingsKey }
             PinnedOptions(
                 chosen = chosen,
                 adding = adding,
@@ -108,8 +125,8 @@ class SettingsViewModel(
 
     /** settings › home › quick access: your shortcuts, plus every other app while "add an app" is open. */
     val arrowShortcuts: StateFlow<ArrowShortcutOptions> =
-        combine(repository.settings, installedSorted, addingShortcut) { settings, all, adding ->
-            val chosen = SavedList.resolve(settings?.arrowShortcuts.orEmpty(), all) { it.settingsKey }
+        combine(repository.settings, installedSorted, addingShortcut, editingModeId) { settings, all, adding, editing ->
+            val chosen = SavedList.resolve(settings?.modeOrActive(editing)?.quickAccess.orEmpty(), all) { it.settingsKey }
             ArrowShortcutOptions(
                 chosen = chosen,
                 adding = adding,

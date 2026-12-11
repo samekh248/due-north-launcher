@@ -52,17 +52,18 @@ class QuickAccessRepository(
 
     val isFull: Boolean get() = shortcuts.value.size >= MAX
 
-    fun add(app: LaunchableApp) = settings.update {
-        it.copy(arrowShortcuts = QuickAccessList.add(written(it.arrowShortcuts), app.settingsKey, MAX))
+    // Each mode has its own quick access: these change the mode you're in.
+    fun add(app: LaunchableApp) = settings.update { s ->
+        s.editMode { it.copy(quickAccess = QuickAccessList.add(written(it.quickAccess), app.settingsKey, MAX)) }
     }
 
-    fun remove(app: LaunchableApp) = settings.update {
-        it.copy(arrowShortcuts = QuickAccessList.remove(written(it.arrowShortcuts), app.settingsKey))
+    fun remove(app: LaunchableApp) = settings.update { s ->
+        s.editMode { it.copy(quickAccess = QuickAccessList.remove(written(it.quickAccess), app.settingsKey)) }
     }
 
     /** One place earlier round the arrow (towards slot 1). */
-    fun moveEarlier(app: LaunchableApp) = settings.update {
-        it.copy(arrowShortcuts = SavedList.moveUp(written(it.arrowShortcuts), app.settingsKey))
+    fun moveEarlier(app: LaunchableApp) = settings.update { s ->
+        s.editMode { it.copy(quickAccess = SavedList.moveUp(written(it.quickAccess), app.settingsKey)) }
     }
 
     /** What's showing, written down as yours (see [QuickAccessList.editable]). */

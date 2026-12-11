@@ -173,7 +173,7 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                     modifier = Modifier.entrance(entrance, 4 + index),
                 )
                 if (menus.openFor == playlist.id) {
-                    val quickAccess = musicQuickAccessItem(MusicShortcutRef.playlist(playlist.id)) // music only mode
+                    val quickAccess = musicQuickAccessItem(MusicShortcutRef.playlist(playlist.id)) // a music mode
                     ContextMenu(
                         title = playlist.name.lowercase(),
                         items = listOfNotNull(
@@ -206,7 +206,7 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                     modifier = Modifier.entrance(entrance, 5 + playlists.size + index),
                 )
                 if (menus.openFor == playlist.id) {
-                    val quickAccess = musicQuickAccessItem(MusicShortcutRef.playlist(playlist.id)) // music only mode
+                    val quickAccess = musicQuickAccessItem(MusicShortcutRef.playlist(playlist.id)) // a music mode
                     ContextMenu(
                         title = playlist.name.lowercase(),
                         items = listOfNotNull(

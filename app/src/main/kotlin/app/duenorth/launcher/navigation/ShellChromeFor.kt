@@ -14,8 +14,8 @@ data class MusicChrome(val pivot: Int = 0, val artist: String? = null)
  * Home has no title: the faint day word behind the rows is enough.
  * Every other screen names itself with the big lowercase title.
  *
- * [musicOnly]: the music hub stands in for home (settings › home screen ›
- * music only). Its arrow points forward to all apps, like home's, and "back
+ * [musicOnly]: the mode you're in opens to the music hub, which stands in
+ * for home (see LauncherMode). Its arrow points forward to all apps, like home's, and "back
  * to home" becomes "back to music". Settings is the last bubble of quick
  * access (hold the arrow); only with quick access switched off
  * ([quickAccessOn] false) does a gear beside the arrow stand in for it.
@@ -42,6 +42,8 @@ fun shellChromeFor(
             parallax = music.pivot,
             arrowPointsBack = !musicOnly, arrowLabel = if (musicOnly) "all apps" else "back to home",
             settingsShortcut = musicOnly && !quickAccessOn,
+            // The mode dots sit wherever you land when you press Home.
+            showModeDots = musicOnly,
         )
         is AlbumRoute -> ShellChrome(
             title = "music", compactTitle = true, ghostWord = ghost(route.artist),
@@ -78,7 +80,7 @@ fun shellChromeFor(
         )
         else -> ShellChrome( // HomeRoute
             title = null, ghostWord = ghost(dayWord), marquee = homeMarquee(marqueeText),
-            arrowPointsBack = false, arrowLabel = "all apps",
+            arrowPointsBack = false, arrowLabel = "all apps", showModeDots = true,
         )
     }
 }

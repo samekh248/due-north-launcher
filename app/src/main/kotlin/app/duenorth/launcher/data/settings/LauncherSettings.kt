@@ -34,44 +34,21 @@ data class LauncherSettings(
     // home
     val showStatusLines: Boolean = true,
     /**
-     * settings › home › rows on home: the built-in rows you've switched off,
-     * by name ("Camera", "Maps"…, see HomeRow). Saving the *hidden* ones means
-     * a row added in a future version shows up on its own.
-     * Phone, messages and settings can't be hidden.
+     * settings › modes: every mode, in picker order (see LauncherMode).
+     * Rows on home, pinned apps and quick access live inside each mode.
      */
-    val hiddenHomeRows: Set<String> = emptySet(),
-    /**
-     * settings › home › pinned apps: installed apps with their own row on
-     * home, in order, above settings. Saved like messagingApps (see SavedList).
-     */
-    val pinnedApps: List<String> = emptyList(),
+    val modes: List<LauncherMode> = Modes.builtIns,
+    /** The mode you're in now. Only changes when you pick another. */
+    val activeModeId: String = Modes.EVERYDAY,
+    /** The mode Due North starts in after the phone restarts. */
+    val defaultModeId: String = Modes.EVERYDAY,
     /**
      * settings › home › messaging apps: the messengers the messages row
-     * opens, in order. Empty = your default texting app. See MessagingApps and SavedList.
+     * opens, in order. Empty = your default texting app. Shared by every mode.
+     * See MessagingApps and SavedList.
      */
     val messagingApps: List<String> = emptyList(),
-    /**
-     * settings › home › quick access: press and hold the arrow on home and
-     * these apps bloom out around it (see ArrowMenu.kt). Saved like pinnedApps.
-     * Empty = your default maps, calendar, browser and music apps.
-     */
-    val arrowShortcuts: List<String> = emptyList(),
-    /** Holding the arrow opens the shortcuts. Off: holding does nothing, a tap still opens all apps. */
-    val arrowShortcutsOn: Boolean = true,
-    /**
-     * Quick access in music only mode: the albums, artists, playlists and songs
-     * that bloom out when you hold the arrow on the music hub (instead of apps).
-     * Keys like "album:<id>" (see MusicShortcutRef). Empty = albums you played lately.
-     */
-    val musicShortcuts: List<String> = emptyList(),
     // music
-    /**
-     * settings › home screen › music only: the launcher opens straight to the
-     * music hub and home is never shown. The hub takes home's place at the
-     * bottom of the back stack (see Navigator), and a gear beside the arrow
-     * keeps settings one tap away.
-     */
-    val musicOnly: Boolean = false,
     val musicOnHome: Boolean = true,
     /** Look up missing album covers online (MusicBrainz + Cover Art Archive). Only names are sent. */
     val onlineAlbumArt: Boolean = true,
@@ -85,7 +62,46 @@ data class LauncherSettings(
     val highContrast: Boolean = false,
     /** One-handed layout: which thumb the controls gather toward. */
     val hand: Hand = Hand.Both,
-)
+) {
+    // ── The mode you're in ──────────────────────────────────────────────
+    // Read-only shortcuts into the active mode, so most screens can keep
+    // asking `settings.pinnedApps` without knowing modes exist. To change one,
+    // use editMode: `settings.editMode { it.copy(pinnedApps = …) }`.
+
+    /** The mode you're in. */
+    val mode: LauncherMode get() = Modes.find(modes, activeModeId)
+
+    /** settings › home › rows on home: built-in rows switched off in this mode, by name (see HomeRow). */
+    val hiddenHomeRows: Set<String> get() = mode.hiddenHomeRows
+
+    /** settings › home › pinned apps: installed apps with their own row on home, in order. */
+    val pinnedApps: List<String> get() = mode.pinnedApps
+
+    /** settings › home › quick access: the apps that bloom out when you hold the arrow. */
+    val arrowShortcuts: List<String> get() = mode.quickAccess
+
+    /** Holding the arrow opens quick access. Off: holding does nothing, a tap still opens all apps. */
+    val arrowShortcutsOn: Boolean get() = mode.quickAccessOn
+
+    /** Quick access in a music mode: albums, artists, playlists, songs ("album:<id>"…, see MusicShortcutRef). */
+    val musicShortcuts: List<String> get() = mode.musicShortcuts
+
+    /** This mode opens to the music hub instead of home (what "music only" used to be). */
+    val musicOnly: Boolean get() = mode.opensTo == ModeRoot.Music
+
+    /** The accent on screen: this mode's own, or the one from settings › look. */
+    val activeAccent: AccentColor get() = mode.accent ?: accent
+
+    /** The scrolling text on home: this mode's own, or the one from settings › look. */
+    val activeMarqueeText: String get() = mode.marqueeText ?: marqueeText
+
+    /** Changes one mode (the one you're in, unless you name another). */
+    fun editMode(id: String = activeModeId, transform: (LauncherMode) -> LauncherMode): LauncherSettings =
+        copy(modes = Modes.edit(modes, id, transform))
+
+    /** The mode with [id], or the one you're in when [id] is null or gone. */
+    fun modeOrActive(id: String?): LauncherMode = modes.firstOrNull { it.id == id } ?: mode
+}
 
 /**
  * How see-through the glass well is: the opacity of its tint over the blur.

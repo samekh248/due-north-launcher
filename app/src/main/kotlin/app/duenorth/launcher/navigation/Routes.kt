@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
  *    │                         └─(mini player)──▶ now playing ──▶ up next
  *    └──(settings row)────▶ settings (search at the top) ──▶ settings category
  *
- * Music only mode (settings › home screen) puts the music hub where home is:
+ * A music mode (settings › modes) puts the music hub where home is:
  *
  *   music hub ──(→)──▶ all apps
  *       └──(⚙ beside the arrow)──▶ settings ──▶ settings category
