@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import app.duenorth.launcher.feature.settings.SettingsCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The information architecture rules, checked without any UI. */
@@ -49,6 +50,62 @@ class NavigatorTest {
         assertEquals(listOf(HomeRoute, MusicRoute, NowPlayingRoute), stack)
         navigator.back()
         assertEquals(listOf(HomeRoute, MusicRoute), stack)
+    }
+
+    // ── Music only: the music hub takes home's place at the bottom ──
+
+    private fun musicOnly() = Navigator(mutableListOf<NavKey>(MusicRoute))
+
+    @Test
+    fun `music only - the arrow opens all apps from the hub, and home clears back to it`() {
+        val stack = mutableListOf<NavKey>(MusicRoute)
+        val nav = Navigator(stack)
+        nav.onArrow()
+        assertEquals(listOf(MusicRoute, AllAppsRoute()), stack)
+        nav.openSettings()
+        nav.open(SettingsCategoryRoute(SettingsCategory.Home))
+        nav.goHome()
+        assertEquals(listOf<NavKey>(MusicRoute), stack)
+        assertFalse(nav.back())
+    }
+
+    @Test
+    fun `music only - opening music never stacks a second hub`() {
+        val nav = musicOnly()
+        nav.openSettings()
+        nav.openMusic()
+        assertEquals(listOf<NavKey>(MusicRoute), listOf(nav.current))
+        assertTrue(nav.atRoot)
+    }
+
+    @Test
+    fun `music only - now playing from the notification sits right on the hub`() {
+        val stack = mutableListOf<NavKey>(MusicRoute)
+        val nav = Navigator(stack)
+        nav.showNowPlayingFromOutside()
+        assertEquals(listOf(MusicRoute, NowPlayingRoute), stack)
+    }
+
+    @Test
+    fun `switching music only on keeps settings open and back lands on music`() {
+        navigator.openSettings()
+        navigator.open(SettingsCategoryRoute(SettingsCategory.Home))
+        navigator.setRoot(MusicRoute)
+        assertEquals(listOf(MusicRoute, SettingsRoute, SettingsCategoryRoute(SettingsCategory.Home)), stack)
+        navigator.goHome()
+        assertEquals(listOf<NavKey>(MusicRoute), stack)
+        // And off again: home comes back underneath.
+        navigator.openSettings()
+        navigator.setRoot(HomeRoute)
+        assertEquals(listOf(HomeRoute, SettingsRoute), stack)
+    }
+
+    @Test
+    fun `switching music only on from inside music drops the duplicate hub`() {
+        navigator.openMusic()
+        navigator.openNowPlaying()
+        navigator.setRoot(MusicRoute)
+        assertEquals(listOf(MusicRoute, NowPlayingRoute), stack)
     }
 
     @Test

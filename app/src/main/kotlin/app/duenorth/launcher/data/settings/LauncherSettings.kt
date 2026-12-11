@@ -59,6 +59,13 @@ data class LauncherSettings(
     /** Holding the arrow opens the shortcuts. Off: holding does nothing, a tap still opens all apps. */
     val arrowShortcutsOn: Boolean = true,
     // music
+    /**
+     * settings › home screen › music only: the launcher opens straight to the
+     * music hub and home is never shown. The hub takes home's place at the
+     * bottom of the back stack (see Navigator), and a gear beside the arrow
+     * keeps settings one tap away.
+     */
+    val musicOnly: Boolean = false,
     val musicOnHome: Boolean = true,
     /** Look up missing album covers online (MusicBrainz + Cover Art Archive). Only names are sent. */
     val onlineAlbumArt: Boolean = true,

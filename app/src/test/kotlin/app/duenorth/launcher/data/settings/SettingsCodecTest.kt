@@ -27,6 +27,7 @@ class SettingsCodecTest {
             pinnedApps = listOf("com.spotify.music/.MainActivity", "notion.id/.MainActivity"),
             arrowShortcuts = listOf("com.google.android.apps.maps/.MapsActivity", "a/.B"),
             arrowShortcutsOn = false,
+            musicOnly = true,
         )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
     }

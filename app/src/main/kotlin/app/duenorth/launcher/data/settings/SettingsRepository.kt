@@ -119,6 +119,7 @@ class SettingsRepository(
         this[Keys.albumArtBackground] = s.albumArtBackground
         this[Keys.backgroundImage] = s.backgroundImage
         this[Keys.glass] = s.glass.name
+        this[Keys.musicOnly] = s.musicOnly
         this[Keys.musicOnHome] = s.musicOnHome
         this[Keys.onlineAlbumArt] = s.onlineAlbumArt
         this[Keys.onlineLyrics] = s.onlineLyrics
@@ -148,6 +149,7 @@ class SettingsRepository(
             albumArtBackground = this[Keys.albumArtBackground] ?: defaults.albumArtBackground,
             backgroundImage = this[Keys.backgroundImage] ?: defaults.backgroundImage,
             glass = enumOrDefault(this[Keys.glass], defaults.glass),
+            musicOnly = this[Keys.musicOnly] ?: defaults.musicOnly,
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
             onlineAlbumArt = this[Keys.onlineAlbumArt] ?: defaults.onlineAlbumArt,
             onlineLyrics = this[Keys.onlineLyrics] ?: defaults.onlineLyrics,
@@ -181,6 +183,7 @@ class SettingsRepository(
         val albumArtBackground = booleanPreferencesKey("album_art_background")
         val backgroundImage = longPreferencesKey("background_image")
         val glass = stringPreferencesKey("glass")
+        val musicOnly = booleanPreferencesKey("music_only")
         val musicOnHome = booleanPreferencesKey("music_on_home")
         val onlineAlbumArt = booleanPreferencesKey("online_album_art")
         val onlineLyrics = booleanPreferencesKey("online_lyrics")

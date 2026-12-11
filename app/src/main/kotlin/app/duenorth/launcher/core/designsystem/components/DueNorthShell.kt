@@ -1,6 +1,7 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -19,6 +20,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -61,6 +64,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -80,6 +84,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.LocalReveal
+import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.RevealState
 import app.duenorth.launcher.core.designsystem.revealSource
@@ -112,6 +117,8 @@ data class ShellChrome(
     /** Arrow points right (→ all apps) or left (← back). */
     val arrowPointsBack: Boolean = false,
     val arrowLabel: String,
+    /** A gear beside the arrow that opens settings (the music hub in music only mode, where home is hidden). */
+    val settingsShortcut: Boolean = false,
 )
 
 /*
@@ -139,6 +146,8 @@ fun DueNorthShell(
     onSwitchHand: (() -> Unit)? = null,
     /** Home only: press and hold the arrow for these shortcuts (ArrowMenu.kt). null = holding does nothing. */
     arrowMenu: ArrowMenu? = null,
+    /** The gear beside the arrow, shown while [ShellChrome.settingsShortcut] is true. */
+    onOpenSettings: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = DueNorthTheme.colors
@@ -237,6 +246,8 @@ fun DueNorthShell(
                                 BottomStripSlot(hand) { ScaledText(stripContent) }
                             }
                         }
+                        // Inside the mirrored layer: during a hand switch it fades and slides with the rows.
+                        SettingsGear(visible = chrome.settingsShortcut, hand = hand, onClick = onOpenSettings)
                     }
                     // The empty space beside the arrow (only when nothing else uses the strip).
                     if (hand.oneHanded && onSwitchHand != null && bottomStrip.content == null) {
@@ -337,6 +348,53 @@ private fun BottomStripSlot(hand: Hand, content: @Composable () -> Unit) {
                 ),
             contentAlignment = Alignment.CenterStart,
         ) { content() }
+    }
+}
+
+/**
+ * Music only mode: home is hidden, so the music hub shows a gear right beside
+ * the arrow that opens settings. Flat, no shadow, a 60dp tap target (spec
+ * "Bottom buttons"), in the text colour like the arrow (icons stay neutral).
+ *
+ *   two-handed   music            ⚙ (→)     ← level with the arrow, top right
+ *   one-handed   … mini player …
+ *                            ⚙ (→)          ← level with the arrow, bottom corner
+ *
+ * It fades in and out (a fade is fine with reduce motion too), so going from
+ * the hub into an album and back doesn't make it pop.
+ */
+@Composable
+private fun SettingsGear(visible: Boolean, hand: Hand, onClick: () -> Unit) {
+    val inset = DueNorthLayout.ArrowEnd - tapSlack()
+    // Tap targets side by side: the gear's 60dp box ends where the arrow's begins.
+    val besideArrow = inset + DueNorthLayout.TapTarget
+    val position = when (hand) {
+        Hand.Both -> Modifier
+            .fillMaxSize()
+            .wrapContentSize(AbsoluteAlignment.TopRight)
+            .absoluteOffset(x = -besideArrow, y = DueNorthLayout.ArrowTop - tapSlack())
+        else -> Modifier
+            .bottomArrowInsets(WindowInsets.navigationBars)
+            .wrapContentSize(if (hand == Hand.Left) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight)
+            .absoluteOffset(
+                x = if (hand == Hand.Left) besideArrow else -besideArrow,
+                y = -(DueNorthLayout.ArrowBottom - tapSlack()),
+            )
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)),
+        exit = fadeOut(tween(DueNorthMotion.FADE_OUT_MS)),
+        modifier = position,
+    ) {
+        Box(
+            Modifier
+                .size(DueNorthLayout.TapTarget)
+                .clickable(onClickLabel = "open settings", role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            LineIcon(DueNorthIcons.Settings, contentDescription = "settings", size = DueNorthLayout.IconSize)
+        }
     }
 }
 

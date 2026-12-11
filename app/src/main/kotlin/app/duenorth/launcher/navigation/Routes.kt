@@ -13,6 +13,11 @@ import kotlinx.serialization.Serializable
  *    │                         └─(mini player)──▶ now playing ──▶ up next
  *    └──(settings row)────▶ settings (search at the top) ──▶ settings category
  *
+ * Music only mode (settings › home screen) puts the music hub where home is:
+ *
+ *   music hub ──(→)──▶ all apps
+ *       └──(⚙ beside the arrow)──▶ settings ──▶ settings category
+ *
  * @Serializable lets the back stack survive the process being killed in the
  * background (Android does this to save memory) and be restored exactly.
  */
