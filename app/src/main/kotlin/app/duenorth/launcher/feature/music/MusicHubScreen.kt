@@ -94,6 +94,7 @@ import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.PlayHistory
 import app.duenorth.launcher.data.music.library.formatLongDuration
 import app.duenorth.launcher.data.music.library.songCount
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** The hub's sections, in swipe order. Their labels are the pivot words and the ghost word. */
@@ -252,17 +253,26 @@ private fun Hub(
     val scope = rememberCoroutineScope()
     val fullMotion = DueNorthTheme.motion.fullMotion
 
-    // Tell the shell which pivot we're on, once a swipe settles on a page.
+    // Two-way sync between the pager and [pivot] (owned by DueNorthApp):
+    //
+    //   you swipe          pager ──▶ pivot     (the shell's ghost word follows)
+    //   Home button        pivot ──▶ pager     (pivot set to music home)
+    //
+    // Coming back to the hub (from an album, say), the pager restores the page it
+    // was on. If the Home button changed [pivot] meanwhile, [pivot] must win:
+    // so the pager's first page is never reported back (it would undo the Home
+    // button), and a page that doesn't match [pivot] jumps there straight away.
     val reportPivot by rememberUpdatedState(onPivotChange)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.currentPage }.collect { reportPivot(it) }
+        snapshotFlow { pager.currentPage }.drop(1).collect { reportPivot(it) }
     }
-    // And the other way: the Home button asks for music home (pivot 0), so go there.
-    // (Our own swipes report the page we're already on, so they never land here.)
+    var arrived by remember { mutableStateOf(false) }
     LaunchedEffect(pivot) {
         if (pager.currentPage != pivot && !pager.isScrollInProgress) {
-            if (fullMotion) pager.animateScrollToPage(pivot) else pager.scrollToPage(pivot)
+            // Just arrived: snap (the screen is still rising in). Already here: glide.
+            if (fullMotion && arrived) pager.animateScrollToPage(pivot) else pager.scrollToPage(pivot)
         }
+        arrived = true
     }
 
     // The jump grid (A–Z) is open for this list, or null.
