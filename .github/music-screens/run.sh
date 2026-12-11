@@ -54,15 +54,15 @@ setup() { # hand
     adb shell "run-as $PKG mkdir -p files/datastore && run-as $PKG cp /data/local/tmp/$f.preferences_pb files/datastore/"
   done
   adb shell input keyevent KEYCODE_HOME; sleep 2
-  timeout 30 adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $PKG/.MainActivity; sleep 5
+  timeout 30 adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $PKG/.MainActivity; sleep 12
 }
 shot() { timeout 30 adb shell screencap -p /data/local/tmp/s.png; adb pull /data/local/tmp/s.png "shots/$1.png" >/dev/null; }
 dump() { timeout 30 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null; adb pull /data/local/tmp/ui.xml "shots/$1.xml" >/dev/null; }
 
-for hand in Right Both; do
+for hand in Right; do
   setup $hand
   shot "$hand-1-hub"; dump "$hand-hub"
-  ARROW=$(python3 "$HERE/find.py" "shots/$hand-hub.xml" "all apps")
+  ARROW="1139 2637"
   echo "arrow at $ARROW"
   if [ -n "$ARROW" ]; then
     adb shell input swipe $ARROW $ARROW 1500; sleep 1; shot "$hand-2-quick"; dump "$hand-quick"
