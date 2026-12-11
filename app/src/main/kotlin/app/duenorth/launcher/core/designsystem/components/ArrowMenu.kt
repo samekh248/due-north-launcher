@@ -440,7 +440,14 @@ internal fun Hand.arcSide(): ArcSide = when (this) {
  * High contrast skips the blur: the overlay draws a solid sheet instead.
  */
 @Composable
-internal fun Modifier.arrowMenuFrost(state: ArrowMenuState): Modifier {
+internal fun Modifier.arrowMenuFrost(state: ArrowMenuState): Modifier = acrylicFrost { state.frost.value }
+
+/**
+ * Home behind acrylic, as far as [progress] says (0 = clear, 1 = fully frosted).
+ * Shared by quick access and the mode picker, so both look the same.
+ */
+@Composable
+internal fun Modifier.acrylicFrost(progress: () -> Float): Modifier {
     val colors = DueNorthTheme.colors
     val blurPx = with(LocalDensity.current) { ArrowMenuTokens.FrostBlur.toPx() }
     val solid = colors.solidSurfaces
@@ -450,7 +457,7 @@ internal fun Modifier.arrowMenuFrost(state: ArrowMenuState): Modifier {
         ColorMatrixColorFilter(saturate.then(luminosityMatrix(DueNorthLayout.GlassLuminosity, colors.glassLuminance)).values)
     }
     return graphicsLayer {
-        val f = state.frost.value
+        val f = progress()
         renderEffect = if (solid || f < 0.01f) {
             null
         } else {

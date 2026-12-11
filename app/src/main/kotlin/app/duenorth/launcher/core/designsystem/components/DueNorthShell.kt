@@ -45,6 +45,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -117,8 +118,10 @@ data class ShellChrome(
     /** Arrow points right (→ all apps) or left (← back). */
     val arrowPointsBack: Boolean = false,
     val arrowLabel: String,
-    /** A gear beside the arrow that opens settings (the music hub in music only mode, where home is hidden). */
+    /** A gear beside the arrow that opens settings (the music hub in a music mode, where home is hidden). */
     val settingsShortcut: Boolean = false,
+    /** The mode dots at the top (home, or the music hub standing in for it). */
+    val showModeDots: Boolean = false,
 )
 
 /*
@@ -148,6 +151,8 @@ fun DueNorthShell(
     arrowMenu: ArrowMenu? = null,
     /** The gear beside the arrow, shown while [ShellChrome.settingsShortcut] is true. */
     onOpenSettings: () -> Unit = {},
+    /** Your modes, for the dots and their picker (ModeSwitcher.kt). null = no dots. */
+    modes: ModeSwitcher? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = DueNorthTheme.colors
@@ -202,8 +207,15 @@ fun DueNorthShell(
     // The arrow shortcuts. If home goes away mid-gesture (a call comes in, say), close them.
     val menuState = rememberArrowMenuState()
     LaunchedEffect(arrowMenu == null) { if (arrowMenu == null) menuState.reset() }
-    // While the shortcuts are open, home is drawn through acrylic (blurred, evened out).
-    val menuFrost = Modifier.arrowMenuFrost(menuState)
+    // The mode picker: the dots at the top unfold into it (ModeSwitcher.kt).
+    val picker = rememberModePickerState()
+    val (openPicker, closePicker) = rememberModePickerActions(picker, modes?.names?.size ?: 0)
+    val dotsShown = modes != null && chrome.showModeDots
+    // Leaving home (or modes going away) folds the picker away.
+    LaunchedEffect(dotsShown) { if (!dotsShown && picker.open) closePicker() }
+
+    // While quick access or the mode picker is open, home is drawn through acrylic (blurred, evened out).
+    val menuFrost = Modifier.acrylicFrost { maxOf(menuState.frost.value, picker.progress.value) }
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         GlowBackdrop(backgroundImage, Modifier.fillMaxSize().hazeSource(hazeState))
@@ -255,6 +267,21 @@ fun DueNorthShell(
                     }
                 }
             }
+            // The mode dots: drawn ABOVE home's layer so taps reach them. (In Compose the sibling
+            // drawn last gets touches first; under home's full-screen rows they never got any.)
+            // Centred, so they don't mirror or slide with a hand switch. Fade in and out with home.
+            AnimatedVisibility(
+                visible = dotsShown,
+                enter = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)),
+                exit = fadeOut(tween(DueNorthMotion.FADE_OUT_MS)),
+            ) {
+                // Keep the last modes while fading out (modes may already be null).
+                val shown = remember { mutableStateOf(modes) }
+                if (modes != null) shown.value = modes
+                shown.value?.let { ModeDots(it, picker, onOpen = openPicker) }
+            }
+            // The mode picker: sharp, over home's acrylic. Full screen, so it lines up with the dots.
+            if (modes != null) ModePickerOverlay(modes, picker, hand, onClose = closePicker)
             // The quick access menu and the arrow sit outside that layer: they stay sharp, and
             // dragging from the arrow doesn't drive the reveal light on the rows underneath
             // (which made the blurred layer redraw on every finger move).
@@ -355,7 +382,7 @@ private fun BottomStripSlot(hand: Hand, besideGear: Boolean, content: @Composabl
 }
 
 /**
- * Music only mode: home is hidden, so the music hub shows a gear right beside
+ * A music mode: home is hidden, so the music hub shows a gear right beside
  * the arrow that opens settings. Flat, no shadow, a 60dp tap target (spec
  * "Bottom buttons"), in the text colour like the arrow (icons stay neutral).
  *

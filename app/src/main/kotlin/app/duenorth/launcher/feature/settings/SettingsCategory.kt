@@ -10,16 +10,19 @@ import app.duenorth.launcher.data.apps.QuickAccessList
 import app.duenorth.launcher.data.apps.QuickAccessRepository
 import app.duenorth.launcher.data.settings.GlassStrength
 import app.duenorth.launcher.data.settings.Hand
+import app.duenorth.launcher.data.settings.LauncherMode
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.data.settings.ModeRoot
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.TextSize
 import app.duenorth.launcher.data.settings.ThemeMode
 import app.duenorth.launcher.feature.home.HomeRow
 import app.duenorth.launcher.feature.home.toggleHomeRow
 
-/** The six settings categories (spec "Settings"). */
+/** The seven settings categories (spec "Settings", plus modes). */
 enum class SettingsCategory(val label: String, val icon: ImageVector) {
     Home("home screen", DueNorthIcons.Home),
+    Modes("modes", DueNorthIcons.Modes),
     Look("look", DueNorthIcons.Look),
     Music("music", DueNorthIcons.Music),
     Accessibility("accessibility", DueNorthIcons.Accessibility),
@@ -67,6 +70,21 @@ data class ArrowShortcutOptions(
     val onToggleAdding: () -> Unit = {},
     /** Only filled in while [adding]. */
     val addable: List<LaunchableApp> = emptyList(),
+)
+
+/**
+ * Which modes settings is working on. Built by SettingsViewModel.
+ *
+ * @param editingId settings › home screen: whose home you're changing. null = the mode you're in.
+ * @param onEdit "editing workout · tap for another mode" moves this on.
+ * @param openId settings › modes: the mode whose options are showing (one at a time).
+ * @param onOpen opens a mode's options, or closes them with null.
+ */
+data class ModeOptions(
+    val editingId: String? = null,
+    val onEdit: (String) -> Unit = {},
+    val openId: String? = null,
+    val onOpen: (String?) -> Unit = {},
 )
 
 /**
@@ -253,13 +271,18 @@ val Licences = listOf(
 
 /** The accent status line under each category on the settings list. */
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
-    // Music only: home is hidden, so its rows and pins don't matter until you switch it off.
-    SettingsCategory.Home -> if (s.musicOnly) "music only · home hidden" else listOfNotNull(
+    SettingsCategory.Home -> if (s.musicOnly) "${s.mode.name} opens to music" else listOfNotNull(
+        s.mode.name.takeIf { s.modes.size > 1 },
         HomeRow.visible(s).size.let { on -> if (on == HomeRow.entries.size) "all rows on" else "$on of ${HomeRow.entries.size} rows on" },
         s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
         "quick access off".takeUnless { s.arrowShortcutsOn },
         s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
         "status lines ${onOff(s.showStatusLines)}",
+    ).joinToString(" · ")
+    SettingsCategory.Modes -> listOfNotNull(
+        "${s.mode.name} now",
+        s.modes.firstOrNull { it.id == s.defaultModeId }?.takeIf { it.id != s.activeModeId }?.let { "default ${it.name}" },
+        "${s.modes.size} modes",
     ).joinToString(" · ")
     SettingsCategory.Look -> listOfNotNull(
         s.themeMode.label,
@@ -280,7 +303,6 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
     SettingsCategory.Music -> listOfNotNull(
         // Offline mode leads, so you can see it's on without opening music.
         "offline mode on".takeIf { s.plexOffline },
-        "music only".takeIf { s.musicOnly },
         if (s.musicOnHome) "now playing on home" else "hidden from home",
         when {
             s.onlineAlbumArt && s.onlineLyrics -> "art + lyrics online"
@@ -321,6 +343,7 @@ fun settingItems(
     pinned: PinnedOptions = PinnedOptions(),
     shortcuts: ArrowShortcutOptions = ArrowShortcutOptions(),
     music: MusicOptions = MusicOptions(),
+    modes: ModeOptions = ModeOptions(),
 ): List<SettingItem> {
     val update = actions::update
     fun toggle(key: String, title: String, sub: String, on: Boolean, flip: (LauncherSettings) -> LauncherSettings) =
@@ -329,12 +352,9 @@ fun settingItems(
     return when (category) {
         // What's on home, in the order it appears there: rows, then pins, then how messages opens.
         // (How home *looks*, like the ghost word and glow, lives in look.)
-        SettingsCategory.Home ->
-            musicOnlyItems(s, update) +
-                homeRowItems(s, messaging.chosen.size, update) +
-                pinnedItems(pinned, access, actions, update) +
-                arrowShortcutItems(s, shortcuts, update) +
-                messagingItems(messaging, update)
+        // Rows, pins and quick access belong to a mode: the one at the top ("editing workout").
+        SettingsCategory.Home -> homeScreenItems(s, modes, access, actions, messaging, pinned, shortcuts)
+        SettingsCategory.Modes -> modeItems(s, modes, update)
         // Look: the colour choices (each labels itself), then BACKGROUND, then TITLE.
         SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
@@ -346,7 +366,7 @@ fun settingItems(
             ),
             SettingItem.Choice(
                 key = "accent",
-                title = "accent · applies instantly",
+                title = s.mode.accent?.let { "accent · ${s.mode.name} uses its own (${it.label})" } ?: "accent · applies instantly",
                 swatches = true,
                 options = AccentColor.entries.map { accent ->
                     SettingItem.Choice.Option(accent.label, accent == s.accent, accent) { update { it.copy(accent = accent) } }
@@ -406,7 +426,8 @@ fun settingItems(
             SettingItem.TextEntry(
                 key = "marquee_text",
                 title = "scrolling text",
-                sub = "your words glide slowly across the top of home, just above the day",
+                sub = if (s.mode.marqueeText != null) "${s.mode.name} has its own text (settings › modes)"
+                else "your words glide slowly across the top of home, just above the day",
                 value = s.marqueeText,
                 placeholder = "type something",
                 maxLength = MARQUEE_MAX_LENGTH,
@@ -527,32 +548,56 @@ private fun homeAppItems(access: AccessState, actions: SettingsActions): List<Se
 /** Words that make search find a home row, whichever row it is. */
 private const val HOME_ROW_SEARCH = "rows on home show hide menu"
 
-/**
- * settings › home screen › music only, the first switch in home screen:
- *
- *   music only                    off
- *   open straight to music and hide home
- *
- * On: the launcher opens to the music hub, Home goes back to it, and a gear
- * beside the arrow opens settings. The rest of this category still works;
- * it's just not on screen until you switch music only off again.
- */
-private fun musicOnlyItems(
+/** settings › home screen, for the mode being edited (see [ModeOptions.editingId]). */
+private fun homeScreenItems(
     s: LauncherSettings,
-    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
-): List<SettingItem> = listOf(
-    SettingItem.Toggle(
-        "music_only", "music only",
-        if (s.musicOnly) "due north opens straight to music and home is hidden. settings is the gear beside the arrow"
-        else "open straight to music and hide home. settings moves to a gear beside the arrow",
-        s.musicOnly,
-        extraSearch = "music mode player hide home start default view",
-    ) { update { it.copy(musicOnly = !it.musicOnly) } },
-)
+    modes: ModeOptions,
+    access: AccessState,
+    actions: SettingsActions,
+    messaging: MessagingOptions,
+    pinned: PinnedOptions,
+    shortcuts: ArrowShortcutOptions,
+): List<SettingItem> {
+    val mode = s.modeOrActive(modes.editingId)
+    val update: ((LauncherSettings) -> LauncherSettings) -> Unit = { change -> actions.update(change) }
+    val updateMode: ((LauncherMode) -> LauncherMode) -> Unit = { change -> actions.update { it.editMode(mode.id, change) } }
+    return editingModeItems(s, mode, modes) +
+        homeRowItems(s, mode, messaging.chosen.size, updateMode, update) +
+        pinnedItems(pinned, access, actions, updateMode) +
+        arrowShortcutItems(mode, shortcuts, updateMode) +
+        messagingItems(messaging, update)
+}
+
+/**
+ * The first line of settings › home screen: whose home you're changing.
+ *
+ *   editing workout              ← tap: the next mode
+ *   the mode you're in · tap to edit another
+ *
+ * It starts on the mode you're in, so "what you see is what you edit".
+ */
+private fun editingModeItems(s: LauncherSettings, mode: LauncherMode, modes: ModeOptions): List<SettingItem> = buildList {
+    if (s.modes.size > 1) {
+        val next = s.modes[(s.modes.indexOf(mode) + 1) % s.modes.size]
+        add(
+            SettingItem.Action(
+                "editing_mode", "editing ${mode.name}",
+                if (mode.id == s.activeModeId) "the mode you're in · tap to edit ${next.name}" else "you're in ${s.mode.name} · tap to edit ${next.name}",
+                onClick = { modes.onEdit(next.id) },
+                extraSearch = "mode modes workout music everyday",
+            ),
+        )
+    }
+    if (mode.opensTo == ModeRoot.Music) {
+        add(SettingItem.Info("editing_music", "${mode.name} opens to the music hub", "its rows show here if you switch it to open home (settings › modes)"))
+    }
+}
 
 private fun homeRowItems(
     s: LauncherSettings,
+    mode: LauncherMode,
     messengerCount: Int,
+    updateMode: ((LauncherMode) -> LauncherMode) -> Unit,
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ): List<SettingItem> = buildList {
     add(SettingItem.Label("rows_label", "rows on home"))
@@ -561,8 +606,8 @@ private fun homeRowItems(
         if (row.alwaysOn) {
             add(SettingItem.Locked(key, row.label, row.alwaysOnReason(messengerCount), HOME_ROW_SEARCH))
         } else {
-            val on = row.name !in s.hiddenHomeRows
-            add(SettingItem.Toggle(key, row.label, row.description, on, HOME_ROW_SEARCH) { update { it.toggleHomeRow(row) } })
+            val on = row.name !in mode.hiddenHomeRows
+            add(SettingItem.Toggle(key, row.label, row.description, on, HOME_ROW_SEARCH) { updateMode { it.toggleHomeRow(row) } })
         }
     }
     // Settings left home for quick access; it only comes back when quick access is off.
@@ -570,12 +615,12 @@ private fun homeRowItems(
         SettingItem.Locked(
             "row/settings",
             "settings",
-            if (s.arrowShortcutsOn) "in quick access and all apps" else "the last row while quick access is off",
+            if (mode.quickAccessOn) "in quick access and all apps" else "the last row while quick access is off",
             HOME_ROW_SEARCH,
         ),
     )
     add(
-        SettingItem.Toggle("status_lines", "status lines", "one line of live data under each row", s.showStatusLines) {
+        SettingItem.Toggle("status_lines", "status lines", "one line of live data under each row · every mode", s.showStatusLines) {
             update { it.copy(showStatusLines = !it.showStatusLines) }
         },
     )
@@ -608,7 +653,7 @@ private fun pinnedItems(
     pinned: PinnedOptions,
     access: AccessState,
     actions: SettingsActions,
-    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+    updateMode: ((LauncherMode) -> LauncherMode) -> Unit,
 ): List<SettingItem> = buildList {
     val words = "pinned apps pin home shortcut"
     val chosen = pinned.chosen
@@ -633,8 +678,8 @@ private fun pinnedItems(
                 key = "pinned/$key",
                 app = app,
                 position = index + 1,
-                onMoveUp = if (index == 0) null else ({ update { it.copy(pinnedApps = SavedList.moveUp(it.pinnedApps, key)) } }),
-                onRemove = { update { it.copy(pinnedApps = SavedList.remove(it.pinnedApps, key)) } },
+                onMoveUp = if (index == 0) null else ({ updateMode { it.copy(pinnedApps = SavedList.moveUp(it.pinnedApps, key)) } }),
+                onRemove = { updateMode { it.copy(pinnedApps = SavedList.remove(it.pinnedApps, key)) } },
                 searchWords = words,
                 removeWord = "unpin",
             ),
@@ -653,7 +698,7 @@ private fun pinnedItems(
             SettingItem.AddApp(
                 key = "pinned_add/${app.settingsKey}",
                 app = app,
-                onAdd = { update { it.copy(pinnedApps = SavedList.add(it.pinnedApps, app.settingsKey)) } },
+                onAdd = { updateMode { it.copy(pinnedApps = SavedList.add(it.pinnedApps, app.settingsKey)) } },
                 searchWords = words,
                 addWord = "pin",
             ),
@@ -667,9 +712,9 @@ private fun pinnedItems(
  * list you change from any app's press-and-hold menu.
  */
 private fun arrowShortcutItems(
-    s: LauncherSettings,
+    mode: LauncherMode,
     shortcuts: ArrowShortcutOptions,
-    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+    updateMode: ((LauncherMode) -> LauncherMode) -> Unit,
 ): List<SettingItem> = buildList {
     val words = "quick access arrow shortcuts hold press long radial menu launch"
     // The arc's last bubble is always settings, so apps get one fewer.
@@ -680,11 +725,16 @@ private fun arrowShortcutItems(
         SettingItem.Toggle(
             "arrow_on", "hold the arrow",
             "press and hold the arrow on home, slide onto an app, let go to open it. settings is always the last one. off puts settings back on home",
-            s.arrowShortcutsOn, words,
-        ) { update { it.copy(arrowShortcutsOn = !it.arrowShortcutsOn) } },
+            mode.quickAccessOn, words,
+        ) { updateMode { it.copy(quickAccessOn = !it.quickAccessOn) } },
     )
-    if (!s.arrowShortcutsOn) return@buildList
-    if (!QuickAccessList.isChosen(s.arrowShortcuts)) {
+    if (!mode.quickAccessOn) return@buildList
+    // A music mode's quick access holds music, picked from the music hub's menus.
+    if (mode.opensTo == ModeRoot.Music) {
+        add(SettingItem.Info("arrow_music", "your albums, artists and playlists", "press and hold one in the music hub to add it"))
+        return@buildList
+    }
+    if (!QuickAccessList.isChosen(mode.quickAccess)) {
         add(SettingItem.Info("arrow_defaults", "your default apps for now", "camera, maps, calendar, browser and music, until you add your own"))
     } else if (chosen.isEmpty()) {
         add(SettingItem.Info("arrow_none", "nothing in quick access", "add apps here, or press and hold one in all apps"))
@@ -696,8 +746,8 @@ private fun arrowShortcutItems(
                 key = "arrow/$key",
                 app = app,
                 position = index + 1,
-                onMoveUp = if (index == 0) null else ({ update { it.copy(arrowShortcuts = SavedList.moveUp(it.arrowShortcuts, key)) } }),
-                onRemove = { update { it.copy(arrowShortcuts = QuickAccessList.remove(it.arrowShortcuts, key)) } },
+                onMoveUp = if (index == 0) null else ({ updateMode { it.copy(quickAccess = SavedList.moveUp(it.quickAccess, key)) } }),
+                onRemove = { updateMode { it.copy(quickAccess = QuickAccessList.remove(it.quickAccess, key)) } },
                 searchWords = words,
             ),
         )
@@ -725,7 +775,7 @@ private fun arrowShortcutItems(
             SettingItem.AddApp(
                 key = "arrow_add/${app.settingsKey}",
                 app = app,
-                onAdd = { update { it.copy(arrowShortcuts = QuickAccessList.add(it.arrowShortcuts, app.settingsKey, max)) } },
+                onAdd = { updateMode { it.copy(quickAccess = QuickAccessList.add(it.quickAccess, app.settingsKey, max)) } },
                 searchWords = words,
             ),
         )

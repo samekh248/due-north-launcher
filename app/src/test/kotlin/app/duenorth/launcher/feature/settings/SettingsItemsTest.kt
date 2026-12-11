@@ -2,7 +2,9 @@ package app.duenorth.launcher.feature.settings
 
 import app.duenorth.launcher.core.designsystem.IconColor
 import app.duenorth.launcher.data.settings.Hand
+import app.duenorth.launcher.data.settings.LauncherMode
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.data.settings.Modes
 import app.duenorth.launcher.feature.home.HomeRow
 import app.duenorth.launcher.feature.home.toggleHomeRow
 import org.junit.Assert.assertEquals
@@ -85,11 +87,11 @@ class SettingsItemsTest {
         val s = LauncherSettings()
         assertEquals("system · orange", SettingsCategory.Look.summary(s, AccessState()))
         val isHome = AccessState(defaultHome = true)
-        assertEquals("all rows on · status lines on", SettingsCategory.Home.summary(s, isHome))
-        assertEquals(
-            "5 of 7 rows on · 2 pinned · status lines on",
-            SettingsCategory.Home.summary(s.copy(hiddenHomeRows = setOf("Camera", "Maps"), pinnedApps = listOf("a/.A", "b/.B")), isHome),
-        )
+        assertEquals("everyday · all rows on · status lines on", SettingsCategory.Home.summary(s, isHome))
+        val trimmed = s.editMode { it.copy(hiddenHomeRows = setOf("Camera", "Maps"), pinnedApps = listOf("a/.A", "b/.B")) }
+        assertEquals("everyday · 5 of 7 rows on · 2 pinned · status lines on", SettingsCategory.Home.summary(trimmed, isHome))
+        // The mode you're in leads the modes summary.
+        assertEquals("everyday now · 3 modes", SettingsCategory.Modes.summary(s, AccessState()))
         // Until Due North is the home app, the permissions summary says so first.
         assertEquals("not your home app yet · notifications + calendar", SettingsCategory.Permissions.summary(s, AccessState(true, true)))
         assertEquals("notifications + calendar", SettingsCategory.Permissions.summary(s, AccessState(true, true, defaultHome = true)))
@@ -132,21 +134,53 @@ class SettingsItemsTest {
     }
 
     @Test
-    fun `music only is the first switch in home screen, and leads both summaries`() {
+    fun `home screen edits the mode you're in, and can move on to another`() {
         val first = items(SettingsCategory.Home).first()
-        assertEquals("music_only", first.key)
-        (first as SettingItem.Toggle).onFlip()
+        assertEquals("editing_mode", first.key)
+        assertEquals("editing everyday", first.title)
+        // Switching a row off in workout leaves everyday alone.
+        actions.settings = actions.settings.copy(activeModeId = Modes.WORKOUT)
+        val music = items(SettingsCategory.Home).filterIsInstance<SettingItem.Toggle>().first { it.key == "row/Music" }
+        music.onFlip()
+        assertEquals(setOf("Music", "Camera", "Browser", "Calendar", "Maps"), actions.settings.hiddenHomeRows)
+        assertEquals(emptySet<String>(), Modes.find(actions.settings.modes, Modes.EVERYDAY).hiddenHomeRows)
+    }
+
+    @Test
+    fun `music mode stands in for music only`() {
+        actions.settings = actions.settings.copy(activeModeId = Modes.MUSIC)
         assertTrue(actions.settings.musicOnly)
-        assertEquals("music only · home hidden", SettingsCategory.Home.summary(actions.settings, AccessState(defaultHome = true)))
-        assertTrue("music only" in SettingsCategory.Music.summary(actions.settings, AccessState()))
-        assertTrue(searchSettings("hide home", all()).any { it.item.key == "music_only" })
+        assertEquals("music opens to music", SettingsCategory.Home.summary(actions.settings, AccessState(defaultHome = true)))
+        assertTrue(searchSettings("workout", all()).any { it.item.key == "mode/workout" })
+    }
+
+    @Test
+    fun `modes can be added, opened, made default and deleted`() {
+        var open: String? = null
+        fun modeItems() = settingItems(
+            SettingsCategory.Modes, actions.settings, AccessState(), null, actions,
+            modes = ModeOptions(openId = open, onOpen = { open = it }),
+        )
+        modeItems().first { it.key == "mode_add" }.let { (it as SettingItem.Action).onClick() }
+        assertEquals(4, actions.settings.modes.size)
+        assertEquals("my-1", open)
+        // Its options are open: make it the default, then delete it.
+        (modeItems().first { it.key == "mode/my-1/default" } as SettingItem.Toggle).onFlip()
+        assertEquals("my-1", actions.settings.defaultModeId)
+        (modeItems().first { it.key == "mode/my-1/delete" } as SettingItem.Action).onClick()
+        assertEquals(3, actions.settings.modes.size)
+        assertEquals(Modes.EVERYDAY, actions.settings.defaultModeId)
+        // Built-in modes reset instead of deleting.
+        open = Modes.WORKOUT
+        assertTrue(modeItems().any { it.key == "mode/workout/reset" })
+        assertTrue(modeItems().none { it.key == "mode/workout/delete" })
     }
 
     @Test
     fun `phone and messages stay on even if a backup says they're hidden`() {
-        val s = LauncherSettings(hiddenHomeRows = setOf("Phone", "Messages", "Music"))
-        assertEquals(HomeRow.entries - HomeRow.Music, HomeRow.visible(s))
-        assertEquals(s, s.toggleHomeRow(HomeRow.Phone))
+        val mode = LauncherMode("my-1", "test", hiddenHomeRows = setOf("Phone", "Messages", "Music"))
+        assertEquals(HomeRow.entries - HomeRow.Music, HomeRow.visible(mode))
+        assertEquals(mode, mode.toggleHomeRow(HomeRow.Phone))
     }
 
     @Test

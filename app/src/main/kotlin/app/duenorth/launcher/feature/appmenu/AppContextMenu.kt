@@ -40,7 +40,8 @@ fun AppContextMenu(
 
     val items = leading + listOf(
         ContextMenuItem(if (pinned) "unpin from home" else "pin to home") {
-            container.settingsRepository.update { it.copy(pinnedApps = SavedList.toggle(it.pinnedApps, key)) }
+            // Pins belong to the mode you're in.
+            container.settingsRepository.update { s -> s.editMode { it.copy(pinnedApps = SavedList.toggle(it.pinnedApps, key)) } }
         },
         when {
             inQuickAccess -> ContextMenuItem("remove from quick access") { container.quickAccess.remove(app) }

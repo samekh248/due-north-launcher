@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -20,7 +21,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -46,6 +46,12 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(na
 class SettingsRepository(
     private val dataStore: DataStore<Preferences>,
     appScope: CoroutineScope,
+    /**
+     * How many times the phone has started (Android's BOOT_COUNT), or null if
+     * unknown. When it differs from the last one we saw, the phone restarted,
+     * so we go back to your default mode. No permission needed to read it.
+     */
+    private val bootCount: Int? = null,
 ) {
     private val scope = CoroutineScope(appScope.coroutineContext + Dispatchers.Main.immediate)
 
@@ -56,6 +62,9 @@ class SettingsRepository(
 
     /** Last value confirmed on disk: what we roll back to if a save fails. */
     private var onDisk: LauncherSettings? = null
+
+    /** Set after the first read, once we've checked whether the phone restarted. */
+    private var checkedBoot = false
 
     /** True while the in-memory value is ahead of the disk. */
     private var unsaved = false
@@ -69,8 +78,25 @@ class SettingsRepository(
             dataStore.data
                 // A corrupt or unreadable file shouldn't brick the launcher: fall back to defaults.
                 .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
-                .map { prefs -> prefs.toSettings() }
-                .collect { fromDisk ->
+                .collect { prefs ->
+                    var fromDisk = prefs.toSettings()
+                    // First read since the launcher started: if the phone restarted
+                    // since we last ran, start in your default mode.
+                    if (!checkedBoot) {
+                        checkedBoot = true
+                        val lastBoot = prefs[Keys.lastBootCount]
+                        if (bootCount != null && lastBoot != bootCount) {
+                            val restarted = lastBoot != null // null: first run since modes arrived
+                            if (restarted) fromDisk = fromDisk.copy(activeModeId = fromDisk.defaultModeId)
+                            val startIn = fromDisk.activeModeId
+                            launch {
+                                dataStore.edit {
+                                    it[Keys.lastBootCount] = bootCount
+                                    if (restarted) it[Keys.activeMode] = startIn
+                                }
+                            }
+                        }
+                    }
                     onDisk = fromDisk
                     if (!unsaved) state.value = fromDisk // never overwrite a newer optimistic value
                 }
@@ -111,16 +137,16 @@ class SettingsRepository(
         this[Keys.marqueeText] = s.marqueeText
         this[Keys.showGlow] = s.showGlow
         this[Keys.messagingApps] = SavedList.encode(s.messagingApps)
-        this[Keys.hiddenHomeRows] = SavedList.encode(s.hiddenHomeRows.sorted())
-        this[Keys.pinnedApps] = SavedList.encode(s.pinnedApps)
-        this[Keys.arrowShortcuts] = SavedList.encode(s.arrowShortcuts)
-        this[Keys.arrowShortcutsOn] = s.arrowShortcutsOn
-        this[Keys.musicShortcuts] = SavedList.encode(s.musicShortcuts)
+        // Rows, pins and quick access now live inside each mode. The old keys
+        // (hidden_home_rows, pinned_apps…) are left as they were, unused, so
+        // going back to the previous version still finds your home intact.
+        this[Keys.modes] = ModesJson.encode(s.modes)
+        this[Keys.activeMode] = s.activeModeId
+        this[Keys.defaultMode] = s.defaultModeId
         this[Keys.glowDrift] = s.glowDrift
         this[Keys.albumArtBackground] = s.albumArtBackground
         this[Keys.backgroundImage] = s.backgroundImage
         this[Keys.glass] = s.glass.name
-        this[Keys.musicOnly] = s.musicOnly
         this[Keys.musicOnHome] = s.musicOnHome
         this[Keys.onlineAlbumArt] = s.onlineAlbumArt
         this[Keys.onlineLyrics] = s.onlineLyrics
@@ -133,6 +159,20 @@ class SettingsRepository(
 
     private fun Preferences.toSettings(): LauncherSettings {
         val defaults = LauncherSettings()
+        // Saved before modes existed? Build them once from the old keys (Modes.fromLegacy).
+        val saved = ModesJson.decode(this[Keys.modes])
+        val migrated = if (saved == null) {
+            Modes.fromLegacy(
+                hiddenHomeRows = SavedList.decode(this[Keys.hiddenHomeRows]).toSet(),
+                pinnedApps = SavedList.decode(this[Keys.pinnedApps]),
+                quickAccess = SavedList.decode(this[Keys.arrowShortcuts]),
+                quickAccessOn = this[Keys.arrowShortcutsOn] ?: true,
+                musicShortcuts = SavedList.decode(this[Keys.musicShortcuts]),
+                musicOnly = this[Keys.musicOnly] ?: false,
+            )
+        } else {
+            Modes.Migrated(saved, this[Keys.activeMode] ?: defaults.activeModeId, this[Keys.defaultMode] ?: defaults.defaultModeId)
+        }
         return LauncherSettings(
             themeMode = enumOrDefault(this[Keys.themeMode], defaults.themeMode),
             accent = enumOrDefault(this[Keys.accent], defaults.accent),
@@ -142,16 +182,13 @@ class SettingsRepository(
             marqueeText = this[Keys.marqueeText] ?: defaults.marqueeText,
             showGlow = this[Keys.showGlow] ?: defaults.showGlow,
             messagingApps = SavedList.decode(this[Keys.messagingApps]),
-            hiddenHomeRows = SavedList.decode(this[Keys.hiddenHomeRows]).toSet(),
-            pinnedApps = SavedList.decode(this[Keys.pinnedApps]),
-            arrowShortcuts = SavedList.decode(this[Keys.arrowShortcuts]),
-            arrowShortcutsOn = this[Keys.arrowShortcutsOn] ?: defaults.arrowShortcutsOn,
-            musicShortcuts = SavedList.decode(this[Keys.musicShortcuts]),
+            modes = migrated.modes,
+            activeModeId = Modes.find(migrated.modes, migrated.activeId).id,
+            defaultModeId = Modes.find(migrated.modes, migrated.defaultId).id,
             glowDrift = this[Keys.glowDrift] ?: defaults.glowDrift,
             albumArtBackground = this[Keys.albumArtBackground] ?: defaults.albumArtBackground,
             backgroundImage = this[Keys.backgroundImage] ?: defaults.backgroundImage,
             glass = enumOrDefault(this[Keys.glass], defaults.glass),
-            musicOnly = this[Keys.musicOnly] ?: defaults.musicOnly,
             musicOnHome = this[Keys.musicOnHome] ?: defaults.musicOnHome,
             onlineAlbumArt = this[Keys.onlineAlbumArt] ?: defaults.onlineAlbumArt,
             onlineLyrics = this[Keys.onlineLyrics] ?: defaults.onlineLyrics,
@@ -186,7 +223,12 @@ class SettingsRepository(
         val albumArtBackground = booleanPreferencesKey("album_art_background")
         val backgroundImage = longPreferencesKey("background_image")
         val glass = stringPreferencesKey("glass")
+        // Before modes: read once to build them (Modes.fromLegacy), never written again.
         val musicOnly = booleanPreferencesKey("music_only")
+        val modes = stringPreferencesKey("modes")
+        val activeMode = stringPreferencesKey("active_mode")
+        val defaultMode = stringPreferencesKey("default_mode")
+        val lastBootCount = intPreferencesKey("last_boot_count")
         val musicOnHome = booleanPreferencesKey("music_on_home")
         val onlineAlbumArt = booleanPreferencesKey("online_album_art")
         val onlineLyrics = booleanPreferencesKey("online_lyrics")

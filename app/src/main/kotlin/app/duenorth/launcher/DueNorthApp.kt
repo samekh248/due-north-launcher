@@ -1,6 +1,16 @@
 package app.duenorth.launcher
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
@@ -25,13 +36,17 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.ModeMotion
 import app.duenorth.launcher.core.designsystem.SwipeDirection
 import app.duenorth.launcher.core.designsystem.components.DueNorthShell
+import app.duenorth.launcher.core.designsystem.components.ModeSwitcher
 import app.duenorth.launcher.core.designsystem.swipeToNavigate
 import app.duenorth.launcher.core.util.rememberDayWord
 import app.duenorth.launcher.data.background.rememberBackgroundImage
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.data.settings.Modes
 import app.duenorth.launcher.feature.allapps.AllAppsScreen
 import app.duenorth.launcher.feature.home.HomeScreen
 import app.duenorth.launcher.feature.home.rememberArrowShortcuts
@@ -44,8 +59,10 @@ import app.duenorth.launcher.feature.music.PlaylistScreen
 import app.duenorth.launcher.feature.music.QueueScreen
 import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 import app.duenorth.launcher.feature.nowplaying.NowPlayingScreen
+import app.duenorth.launcher.feature.settings.SettingsCategory
 import app.duenorth.launcher.feature.settings.SettingsCategoryScreen
 import app.duenorth.launcher.feature.settings.SettingsScreen
+import app.duenorth.launcher.feature.settings.modeSummary
 import app.duenorth.launcher.navigation.AlbumRoute
 import app.duenorth.launcher.navigation.AllAppsRoute
 import app.duenorth.launcher.navigation.ArtistRoute
@@ -76,7 +93,7 @@ import app.duenorth.launcher.navigation.shellChromeFor
 @OptIn(ExperimentalSharedTransitionApi::class) // SharedTransitionLayout (album art flight, SharedArt.kt)
 @Composable
 fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests: Int, settingsRequests: Int) {
-    // Music only (settings › home screen): the music hub takes home's place at
+    // A music mode (like the built-in "music"): the music hub takes home's place at
     // the bottom of the back stack, so the launcher opens straight to it and
     // home is never shown. Picked before the first frame, so there's no flash of home.
     val rootRoute = if (settings.musicOnly) MusicRoute else HomeRoute
@@ -85,8 +102,8 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     val backStack = rememberNavBackStack(rootRoute)
     val navigator = remember(backStack) { Navigator(backStack) }
 
-    // Switched on or off in settings (or a restored back stack from the other
-    // mode): swap the root. Settings stays open on top; Back lands on the new root.
+    // Switched to or from a music mode (or a restored back stack from the other
+    // one): swap the root. Settings stays open on top; Back lands on the new root.
     LaunchedEffect(rootRoute) { navigator.setRoot(rootRoute) }
 
     // Leaving the launcher (you opened an app): let go of any text field.
@@ -139,7 +156,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         route = backStack.last(),
         dayWord = rememberDayWord(),
         showGhostWord = settings.showGhostWord,
-        marqueeText = settings.marqueeText,
+        marqueeText = settings.activeMarqueeText,
         music = MusicChrome(pivot = musicPivot, artist = artist),
         musicOnly = settings.musicOnly,
         quickAccessOn = settings.arrowShortcutsOn,
@@ -168,7 +185,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     // so all apps opened by a swipe also pans when you go back with the arrow.
     var panSideways by remember { mutableStateOf(false) }
     val current = backStack.last()
-    // At the root: home, or the music hub in music only mode.
+    // At the root: home, or the music hub in a music mode.
     val atRoot = backStack.size == 1
     LaunchedEffect(current) { if (atRoot) panSideways = false }
     val swipeHome = {
@@ -177,7 +194,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     }
 
     // Press and hold the arrow on home (or the music hub standing in for it): your shortcuts
-    // bloom out around it. Apps on home; your music in music only mode (MusicShortcuts.kt).
+    // bloom out around it. Apps on home; your music in a music mode (MusicShortcuts.kt).
     val arrowMenu = rememberArrowShortcuts(
         settings,
         enabled = atRoot,
@@ -192,8 +209,26 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         },
     )
 
+    // The dots at the top of home and the picker they unfold into (ModeSwitcher.kt).
+    // Picking a mode only changes a setting: everything on screen follows from it.
+    val modeSwitcher = remember(settings.modes, settings.activeModeId, settings.defaultModeId, settings.accent) {
+        ModeSwitcher(
+            names = settings.modes.map { Modes.cleanName(it.name, "unnamed") },
+            summaries = settings.modes.map { modeSummary(settings, it) },
+            active = settings.modes.indexOfFirst { it.id == settings.activeModeId }.coerceAtLeast(0),
+            onPick = { index ->
+                settingsRepository.update { s -> s.modes.getOrNull(index)?.let { s.copy(activeModeId = it.id) } ?: s }
+            },
+            onEdit = {
+                navigator.openSettings()
+                navigator.open(SettingsCategoryRoute(SettingsCategory.Modes))
+            },
+        )
+    }
+
     DueNorthShell(
         chrome = chrome,
+        modes = modeSwitcher,
         arrowMenu = arrowMenu,
         backgroundImage = backgroundImage,
         onArrowClick = navigator::onArrow,
@@ -208,6 +243,10 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     ) {
         // Reduce motion: screens only cross-fade.
         val fullMotion = DueNorthTheme.motion.fullMotion
+        // How far home's rows slide when you switch modes, in pixels.
+        val density = LocalDensity.current
+        val modeShiftIn = with(density) { ModeMotion.RowsInShift.roundToPx() }
+        val modeShiftOut = with(density) { ModeMotion.RowsOutShift.roundToPx() }
         // Lets the album art fly from the mini player into now playing (SharedArt.kt).
         SharedTransitionLayout {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
@@ -227,20 +266,29 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                     },
                     entryProvider = entryProvider {
                         entry<HomeRoute> {
-                            HomeScreen(
-                                settings = settings,
-                                // Opening music from home starts on music home.
-                                onOpenMusic = {
-                                    musicPivot = MusicPivot.Home.ordinal
-                                    navigator.openMusic()
-                                },
-                                onOpenNowPlaying = navigator::openNowPlaying,
-                                onOpenSettings = navigator::openSettings,
-                                onSwipeToAllApps = {
-                                    panSideways = true
-                                    navigator.openAllApps()
-                                },
-                            )
+                            // Switching modes swaps home's rows (ModeMotion): the old ones slip
+                            // left and fade, then the new mode's glide in and rise into place.
+                            // Each side draws its own mode, so the leaving rows stay as they were.
+                            AnimatedContent(
+                                targetState = settings.activeModeId,
+                                transitionSpec = { modeSwitchTransition(fullMotion, modeShiftIn, modeShiftOut) },
+                                label = "modeSwitch",
+                            ) { modeId ->
+                                HomeScreen(
+                                    settings = settings.copy(activeModeId = modeId),
+                                    // Opening music from home starts on music home.
+                                    onOpenMusic = {
+                                        musicPivot = MusicPivot.Home.ordinal
+                                        navigator.openMusic()
+                                    },
+                                    onOpenNowPlaying = navigator::openNowPlaying,
+                                    onOpenSettings = navigator::openSettings,
+                                    onSwipeToAllApps = {
+                                        panSideways = true
+                                        navigator.openAllApps()
+                                    },
+                                )
+                            }
                         }
                         entry<AllAppsRoute> { route ->
                             SwipeHome(swipeHome) { AllAppsScreen(focusSearch = route.focusSearch) }
@@ -317,6 +365,27 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
 @Composable
 private fun SwipeHome(onSwipeHome: () -> Unit, screen: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().swipeToNavigate(SwipeDirection.Right, onSwipeHome)) { screen() }
+}
+
+/**
+ * Home's rows when you switch modes (canvas board "the switch, frame by frame"):
+ *
+ *   0 ms     old rows slip 24dp left and fade        (ROWS_OUT_MS)
+ *   110 ms   new rows glide in from 28dp right       (ROWS_IN_MS, ease-out-expo)
+ *            while each rises into place, top first  (HomeScreen's own entrance)
+ *
+ * Reduce motion: one cross-fade.
+ */
+private fun AnimatedContentTransitionScope<String>.modeSwitchTransition(fullMotion: Boolean, inPx: Int, outPx: Int): ContentTransform {
+    if (!fullMotion) {
+        return fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
+    }
+    val enter = slideInHorizontally(tween(ModeMotion.ROWS_IN_MS, delayMillis = ModeMotion.ROWS_OUT_MS, easing = DueNorthMotion.EaseOutExpo)) { inPx } +
+        fadeIn(tween(ModeMotion.ROWS_IN_MS, delayMillis = ModeMotion.ROWS_OUT_MS))
+    val exit = slideOutHorizontally(tween(ModeMotion.ROWS_OUT_MS)) { -outPx } +
+        fadeOut(tween(ModeMotion.ROWS_OUT_MS))
+    // clip = false: rows mid-slide may spill a few dp past the edge instead of being cut.
+    return (enter togetherWith exit) using SizeTransform(clip = false)
 }
 
 /** Album covers behind the glass are decoded at this size: sharp enough under a 26dp blur. */

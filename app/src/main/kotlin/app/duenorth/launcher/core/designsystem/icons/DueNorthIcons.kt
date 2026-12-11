@@ -67,6 +67,10 @@ object DueNorthIcons {
     val Pause by lazy { lineIcon("pause", "M8 5v14", "M16 5v14", stroke = BOLD) }
     val Previous by lazy { lineIcon("previous", "M18 5L8 12l10 7V5z", "M6 5v14", stroke = BOLD) }
     val Next by lazy { lineIcon("next", "M6 5l10 7-10 7V5z", "M18 5v14", stroke = BOLD) }
+    /** settings › modes: three dots, like the ones at the top of home. */
+    val Modes by lazy {
+        lineIcon("modes", "M7.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0", "M14.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0", "M21.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0")
+    }
     val Home by lazy { lineIcon("home", "M4 11l8-7 8 7v9h-5v-6h-6v6H4z") }
     /** A palette (settings › look). */
     val Look by lazy {

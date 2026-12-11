@@ -92,7 +92,7 @@ private fun settingsViewModel(): SettingsViewModel {
 }
 
 /**
- * settings: a search field (at the bottom when one-handed), then the six categories, each with an accent
+ * settings: a search field (at the bottom when one-handed), then the seven categories, each with an accent
  * summary of its current values. Type a few letters and the categories give
  * way to the matching settings, with their real controls, so you can flip
  * one without going into its category.
@@ -107,6 +107,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, onOpenDownloads: 
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
+    val modes by viewModel.modes.collectAsStateWithLifecycle()
     val music = rememberMusicOptions(onOpenDownloads)
     val actions = rememberSettingsActions(viewModel)
     LifecycleResumeEffect(Unit) {
@@ -123,7 +124,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, onOpenDownloads: 
     val hits = if (text.isBlank()) {
         emptyList()
     } else {
-        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music) }
+        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music, modes) }
         searchSettings(text, all)
     }
 
@@ -180,10 +181,11 @@ fun SettingsCategoryScreen(category: SettingsCategory, onOpenDownloads: () -> Un
     val messaging by viewModel.messaging.collectAsStateWithLifecycle()
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
+    val modes by viewModel.modes.collectAsStateWithLifecycle()
     val music = rememberMusicOptions(onOpenDownloads)
     val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
-    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music)
+    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music, modes)
     val entrance = rememberEntrance()
 
     LazyColumn(
