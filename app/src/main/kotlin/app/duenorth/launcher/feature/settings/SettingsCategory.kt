@@ -356,12 +356,7 @@ fun settingItems(
         SettingsCategory.Home -> homeScreenItems(s, modes, access, actions, messaging, pinned, shortcuts)
         SettingsCategory.Modes -> modeItems(s, modes, update)
         // Look: the colour choices (each labels itself), then BACKGROUND, then TITLE.
-        SettingsCategory.Modes -> listOfNotNull(
-        "${s.mode.name} now",
-        s.modes.firstOrNull { it.id == s.defaultModeId }?.takeIf { it.id != s.activeModeId }?.let { "default ${it.name}" },
-        "${s.modes.size} modes",
-    ).joinToString(" · ")
-    SettingsCategory.Look -> listOfNotNull(
+        SettingsCategory.Look -> listOfNotNull(
             SettingItem.Choice(
                 key = "mode",
                 title = "mode",
