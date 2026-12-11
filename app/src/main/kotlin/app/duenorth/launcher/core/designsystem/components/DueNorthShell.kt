@@ -230,17 +230,6 @@ fun DueNorthShell(
                     Marquee(chrome.marquee)
                     chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
                 }
-                // Centred, so they don't mirror or slide with a hand switch. Fade in and out with home.
-                AnimatedVisibility(
-                    visible = dotsShown,
-                    enter = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)),
-                    exit = fadeOut(tween(DueNorthMotion.FADE_OUT_MS)),
-                ) {
-                    // Keep the last modes while fading out (modes may already be null).
-                    val shown = remember { mutableStateOf(modes) }
-                    if (modes != null) shown.value = modes
-                    shown.value?.let { ModeDots(it, picker, onOpen = openPicker) }
-                }
                 // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
                     // Everything that mirrors fades and slides together during a hand switch.
@@ -277,6 +266,19 @@ fun DueNorthShell(
                         SwitchHandLane(hand, onSwitchHand)
                     }
                 }
+            }
+            // The mode dots: drawn ABOVE home's layer so taps reach them. (In Compose the sibling
+            // drawn last gets touches first; under home's full-screen rows they never got any.)
+            // Centred, so they don't mirror or slide with a hand switch. Fade in and out with home.
+            AnimatedVisibility(
+                visible = dotsShown,
+                enter = fadeIn(tween(DueNorthMotion.CROSSFADE_MS)),
+                exit = fadeOut(tween(DueNorthMotion.FADE_OUT_MS)),
+            ) {
+                // Keep the last modes while fading out (modes may already be null).
+                val shown = remember { mutableStateOf(modes) }
+                if (modes != null) shown.value = modes
+                shown.value?.let { ModeDots(it, picker, onOpen = openPicker) }
             }
             // The mode picker: sharp, over home's acrylic. Full screen, so it lines up with the dots.
             if (modes != null) ModePickerOverlay(modes, picker, hand, onClose = closePicker)
