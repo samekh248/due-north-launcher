@@ -310,6 +310,12 @@ private fun Hub(
  * edge, and it follows the pager continuously while your finger drags.
  * (Only graphicsLayer reads the scroll position: dragging redraws, never
  * re-composes.)
+ *
+ * The words wrap round, like a panorama: after the last one the first ones
+ * come again, so every section is always in sight and one tap away.
+ *
+ *   on recent      recent  artists  albums  songs  playlists
+ *   on playlists   playlists  recent  artists  albums …     ← the repeat
  */
 @Composable
 private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (Int) -> Unit) {
@@ -360,6 +366,18 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
                             starts[index] = if (rtl) rowWidth - (left + it.size.width) else left
                         }
                         .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
+                )
+            }
+            // The repeat: the same words again, after the last. Never the current one
+            // (that's always the first copy), so they're all in the dimmer colour.
+            pivots.forEachIndexed { index, p ->
+                Text(
+                    text = p.label,
+                    style = DueNorthTheme.type.pivot,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
                 )
             }
         }
