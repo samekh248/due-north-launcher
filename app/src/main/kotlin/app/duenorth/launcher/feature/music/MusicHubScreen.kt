@@ -275,7 +275,7 @@ private fun Hub(
             ) { page ->
                 when (pivots[page]) {
                     MusicPivot.Recent -> RecentPage(library, menus, onOpenAlbum, onOpenArtist)
-                    MusicPivot.Artists -> ArtistsPage(library, artistList, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
+                    MusicPivot.Artists -> ArtistsPage(library, artistList, menus, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
                     MusicPivot.Albums -> AlbumsPage(library.albums, menus, onOpenAlbum, onOpenArtist)
                     MusicPivot.Songs -> SongsPage(library, currentSongId, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
                         musicPlayer.play(library.songs, index)
@@ -314,7 +314,13 @@ private fun Hub(
 @Composable
 private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (Int) -> Unit) {
     val colors = DueNorthTheme.colors
-    // Where each word starts inside the row, measured after layout.
+    // Right-handed mode mirrors the layout (right to left): the row starts at the right
+    // edge and the words run leftwards, so "slide to the current word" goes the other way.
+    //
+    //   left to right   |recent  artists  albums …        slides left  (−x)
+    //   right to left    … albums  artists  recent|       slides right (+x)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // How far each word starts from the row's start edge (left, or right when mirrored).
     val starts = remember { mutableStateListOf<Float>().apply { repeat(pivots.size) { add(0f) } } }
     Box(
         Modifier
@@ -333,7 +339,8 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
                 val from = starts.getOrElse(page) { 0f }
                 val toPage = (page + if (fraction >= 0) 1 else -1).coerceIn(0, pivots.lastIndex)
                 val to = starts.getOrElse(toPage) { from }
-                translationX = -(from + (to - from) * kotlin.math.abs(fraction))
+                val shift = from + (to - from) * kotlin.math.abs(fraction)
+                translationX = if (rtl) shift else -shift
             },
             horizontalArrangement = Arrangement.spacedBy(MusicLayout.PivotGap),
         ) {
@@ -346,7 +353,12 @@ private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (I
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .onGloballyPositioned { starts[index] = it.positionInParent().x }
+                        .onGloballyPositioned {
+                            val left = it.positionInParent().x
+                            val rowWidth = it.parentLayoutCoordinates?.size?.width ?: 0
+                            // Mirrored: measure from the row's right edge to the word's right edge.
+                            starts[index] = if (rtl) rowWidth - (left + it.size.width) else left
+                        }
                         .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
                 )
             }
@@ -409,7 +421,7 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
 }
 
 @Composable
-private fun ArtistsPage(library: MusicLibrary, state: LazyListState, onOpenArtist: (String) -> Unit, onJump: () -> Unit) {
+private fun ArtistsPage(library: MusicLibrary, state: LazyListState, menus: MusicMenus, onOpenArtist: (String) -> Unit, onJump: () -> Unit) {
     val entrance = rememberEntrance()
     LazyColumn(state = state, contentPadding = listPadding()) {
         // One header item per letter, then that letter's artists. items() only
@@ -421,12 +433,17 @@ private fun ArtistsPage(library: MusicLibrary, state: LazyListState, onOpenArtis
                 LetterTile(section.letter, onJump, Modifier.entrance(entrance, firstRow - 1))
             }
             itemsIndexed(section.items, key = { _, artist -> "a-${artist.name}" }, contentType = { _, _ -> "artist" }) { i, artist ->
-                ListRow(
-                    name = artist.name.lowercase(),
-                    status = artistStatus(artist.albums.size, artist.songs.size),
-                    onClick = { onOpenArtist(artist.name) },
-                    modifier = Modifier.entrance(entrance, firstRow + i),
-                )
+                Box {
+                    ListRow(
+                        name = artist.name.lowercase(),
+                        status = artistStatus(artist.albums.size, artist.songs.size),
+                        onClick = { onOpenArtist(artist.name) },
+                        onLongClick = { menus.openFor = "artist-${artist.name}" },
+                        onLongClickLabel = "more options",
+                        modifier = Modifier.entrance(entrance, firstRow + i),
+                    )
+                    if (menus.openFor == "artist-${artist.name}") ArtistMenu(artist, menus)
+                }
             }
             headerRow = firstRow + section.items.size
         }

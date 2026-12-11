@@ -47,7 +47,9 @@ import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
 import app.duenorth.launcher.core.designsystem.components.DueNorthTextField
 import app.duenorth.launcher.data.music.library.Album
 import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.Artist
 import app.duenorth.launcher.data.music.library.MusicLibrary
+import app.duenorth.launcher.data.music.library.MusicShortcutRef
 import app.duenorth.launcher.data.music.library.Song
 import app.duenorth.launcher.data.music.library.songCount
 
@@ -111,6 +113,7 @@ fun SongMenu(
     val libraryState by container.musicLibrary.state.collectAsStateWithLifecycle()
     val library = (libraryState as? LibraryState.Ready)?.library
     val album = library?.album(MusicLibrary.albumId(song.albumArtist, song.album))
+    val quickAccess = musicQuickAccessItem(MusicShortcutRef.song(song)) // music only mode
     val items = buildList {
         add(ContextMenuItem("play next") { player.playNext(listOf(song)) })
         add(ContextMenuItem("add to queue") { player.addToQueue(listOf(song)) })
@@ -118,21 +121,38 @@ fun SongMenu(
         downloadItem(listOf(song))?.let(::add)
         if (onOpenAlbum != null && album != null) add(ContextMenuItem("go to album") { onOpenAlbum(album) })
         if (onOpenArtist != null) add(ContextMenuItem("go to artist") { onOpenArtist(song.artist) })
+        quickAccess?.let(::add)
         addAll(extra)
     }
     ContextMenu(title = song.title.lowercase(), items = items, onDismiss = menus::close)
+}
+
+/** An artist's menu (hold an artist on the hub): play all of their songs, or keep them in quick access. */
+@Composable
+fun ArtistMenu(artist: Artist, menus: MusicMenus) {
+    val player = appContainer().musicPlayer
+    val quickAccess = musicQuickAccessItem(MusicShortcutRef.artist(artist.name)) // music only mode
+    val items = listOfNotNull(
+        ContextMenuItem("shuffle") { player.play(artist.songs, shuffle = true) },
+        ContextMenuItem("play next") { player.playNext(artist.songs) },
+        ContextMenuItem("add to queue") { player.addToQueue(artist.songs) },
+        quickAccess,
+    )
+    ContextMenu(title = artist.name.lowercase(), items = items, onDismiss = menus::close)
 }
 
 /** An album's menu: the same words, for all of its songs. */
 @Composable
 fun AlbumMenu(album: Album, menus: MusicMenus, onOpenArtist: ((String) -> Unit)?) {
     val player = appContainer().musicPlayer
+    val quickAccess = musicQuickAccessItem(MusicShortcutRef.album(album)) // music only mode
     val items = buildList {
         add(ContextMenuItem("play next") { player.playNext(album.songs) })
         add(ContextMenuItem("add to queue") { player.addToQueue(album.songs) })
         add(ContextMenuItem("add to playlist…") { menus.addingToPlaylist = album.songs })
         downloadItem(album.songs)?.let(::add)
         if (onOpenArtist != null) add(ContextMenuItem("go to artist") { onOpenArtist(album.artist) })
+        quickAccess?.let(::add)
     }
     ContextMenu(title = album.title.lowercase(), items = items, onDismiss = menus::close)
 }

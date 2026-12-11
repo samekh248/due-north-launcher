@@ -34,17 +34,20 @@ class ShellChromeForTest {
     }
 
     @Test
-    fun `music only - the hub's arrow points forward to all apps, with a settings gear beside it`() {
+    fun `music only - the hub's arrow points forward to all apps, settings is in quick access`() {
         val hub = shellChromeFor(MusicRoute, dayWord = "sunday", showGhostWord = true, musicOnly = true)
         assertFalse(hub.arrowPointsBack)
         assertEquals("all apps", hub.arrowLabel)
-        assertTrue(hub.settingsShortcut)
+        // Settings is quick access's last bubble, so no gear...
+        assertFalse(hub.settingsShortcut)
+        // ...unless quick access is switched off: then the gear is the way to settings.
+        assertTrue(shellChromeFor(MusicRoute, "sunday", true, musicOnly = true, quickAccessOn = false).settingsShortcut)
         assertEquals("back to music", shellChromeFor(AllAppsRoute(), "sunday", true, musicOnly = true).arrowLabel)
         // Normally the hub is a screen above home: arrow back, no gear.
         val normal = shellChromeFor(MusicRoute, dayWord = "sunday", showGhostWord = true)
         assertTrue(normal.arrowPointsBack)
         assertFalse(normal.settingsShortcut)
         // Deeper music screens never show the gear.
-        assertFalse(shellChromeFor(NowPlayingRoute, "sunday", true, musicOnly = true).settingsShortcut)
+        assertFalse(shellChromeFor(NowPlayingRoute, "sunday", true, musicOnly = true, quickAccessOn = false).settingsShortcut)
     }
 }

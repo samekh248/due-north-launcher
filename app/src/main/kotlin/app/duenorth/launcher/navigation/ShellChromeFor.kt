@@ -15,8 +15,10 @@ data class MusicChrome(val pivot: Int = 0, val artist: String? = null)
  * Every other screen names itself with the big lowercase title.
  *
  * [musicOnly]: the music hub stands in for home (settings › home screen ›
- * music only). Its arrow points forward to all apps, like home's, a gear
- * beside it opens settings, and "back to home" becomes "back to music".
+ * music only). Its arrow points forward to all apps, like home's, and "back
+ * to home" becomes "back to music". Settings is the last bubble of quick
+ * access (hold the arrow); only with quick access switched off
+ * ([quickAccessOn] false) does a gear beside the arrow stand in for it.
  */
 fun shellChromeFor(
     route: NavKey,
@@ -25,6 +27,7 @@ fun shellChromeFor(
     marqueeText: String = "",
     music: MusicChrome = MusicChrome(),
     musicOnly: Boolean = false,
+    quickAccessOn: Boolean = true,
 ): ShellChrome {
     fun ghost(word: String?) = word?.lowercase()?.takeIf { showGhostWord }
     val backToRoot = if (musicOnly) "back to music" else "back to home"
@@ -38,7 +41,7 @@ fun shellChromeFor(
             title = "music", compactTitle = true, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Recent }.label),
             parallax = music.pivot,
             arrowPointsBack = !musicOnly, arrowLabel = if (musicOnly) "all apps" else "back to home",
-            settingsShortcut = musicOnly,
+            settingsShortcut = musicOnly && !quickAccessOn,
         )
         is AlbumRoute -> ShellChrome(
             title = "music", compactTitle = true, ghostWord = ghost(route.artist),
