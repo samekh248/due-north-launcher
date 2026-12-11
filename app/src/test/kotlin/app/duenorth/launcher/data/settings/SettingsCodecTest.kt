@@ -1,5 +1,6 @@
 package app.duenorth.launcher.data.settings
 
+import androidx.compose.ui.graphics.Color
 import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.core.designsystem.IconColor
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ class SettingsCodecTest {
         val original = LauncherSettings(
             themeMode = ThemeMode.Light,
             accent = AccentColor.Teal,
-            iconColor = IconColor.Purple,
+            iconColor = IconColor(AccentColor.Purple),
             glowDrift = false,
             glass = GlassStrength.Dense,
             albumArtBackground = false,
@@ -40,6 +41,30 @@ class SettingsCodecTest {
             defaultModeId = "my-1",
         )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
+    }
+
+    @Test
+    fun `custom colours survive a round trip, in look, icons, modes and your colours`() {
+        val blue = AccentColor.custom(Color(0xFF3A7BFF))
+        val pink = AccentColor.custom(Color(0xFFFF6F91))
+        val original = LauncherSettings(
+            accent = blue,
+            iconColor = IconColor(pink),
+            customColors = listOf("#3a7bff", "#ff6f91"),
+            modes = Modes.builtIns + LauncherMode("my-1", "road trip", accent = pink),
+        )
+        val decoded = SettingsCodec.decode(SettingsCodec.encode(original))
+        assertEquals(original, decoded)
+        assertEquals(pink, decoded!!.modes.last().accent)
+    }
+
+    @Test
+    fun `a mode accent we can't read falls back to same as look`() {
+        val json = """[{"id":"my-1","name":"x","accent":"Chartreuse"}]"""
+        assertNull(ModesJson.decode(json)!!.first { it.id == "my-1" }.accent)
+        // Older saves wrote the preset's name: still read.
+        val old = """[{"id":"my-1","name":"x","accent":"Lime"}]"""
+        assertEquals(AccentColor.Lime, ModesJson.decode(old)!!.first { it.id == "my-1" }.accent)
     }
 
     @Test

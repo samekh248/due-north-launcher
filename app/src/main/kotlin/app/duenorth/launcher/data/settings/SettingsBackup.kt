@@ -3,6 +3,7 @@ package app.duenorth.launcher.data.settings
 import android.content.ContentResolver
 import android.net.Uri
 import app.duenorth.launcher.core.designsystem.AccentColor
+import app.duenorth.launcher.core.designsystem.IconColor
 import java.io.IOException
 import java.io.StringReader
 import java.io.StringWriter
@@ -68,8 +69,9 @@ object SettingsCodec {
         val props = Properties().apply {
             setProperty("format", FORMAT)
             setProperty("theme_mode", s.themeMode.name)
-            setProperty("accent", s.accent.name)
-            setProperty("icon_color", s.iconColor.name)
+            setProperty("accent", s.accent.key)
+            setProperty("icon_color", s.iconColor.key)
+            setProperty("custom_colors", CustomColors.encode(s.customColors))
             setProperty("glow_drift", s.glowDrift.toString())
             setProperty("album_art_background", s.albumArtBackground.toString())
             setProperty("glass", s.glass.name)
@@ -120,8 +122,9 @@ object SettingsCodec {
         }
         return LauncherSettings(
             themeMode = enumOr(props.getProperty("theme_mode"), d.themeMode),
-            accent = enumOr(props.getProperty("accent"), d.accent),
-            iconColor = enumOr(props.getProperty("icon_color"), d.iconColor),
+            accent = AccentColor.fromKey(props.getProperty("accent")) ?: d.accent,
+            iconColor = IconColor.fromKey(props.getProperty("icon_color")) ?: d.iconColor,
+            customColors = CustomColors.decode(props.getProperty("custom_colors")),
             glowDrift = bool("glow_drift", d.glowDrift),
             albumArtBackground = bool("album_art_background", d.albumArtBackground),
             glass = enumOr(props.getProperty("glass"), d.glass),
@@ -146,7 +149,4 @@ object SettingsCodec {
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
-
-    @Suppress("unused") // documents that every accent round-trips by name
-    private val accents = AccentColor.entries
 }

@@ -136,6 +136,8 @@ private fun animateColors(target: DueNorthColors): DueNorthColors {
         homeIcon = animate(target.homeIcon),
         ghost = animate(target.ghost),
         marquee = animate(target.marquee),
+        hairline = animate(target.hairline),
+        swatchEdge = animate(target.swatchEdge),
         bevelHighlight = animate(target.bevelHighlight),
         bevelShadow = animate(target.bevelShadow),
     )

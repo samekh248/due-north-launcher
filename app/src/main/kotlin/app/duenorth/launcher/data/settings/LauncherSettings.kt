@@ -16,6 +16,11 @@ data class LauncherSettings(
     val accent: AccentColor = AccentColor.Orange,
     /** settings › look › icons: home's row icons and quick access glyphs. Neutral = the spec's look. */
     val iconColor: IconColor = IconColor.Neutral,
+    /**
+     * Your colours: the last few you made with the custom colour picker, newest
+     * first, as "#rrggbb" (see CustomColors). Shown as extra swatches.
+     */
+    val customColors: List<String> = emptyList(),
     val glowDrift: Boolean = true,
     val glass: GlassStrength = GlassStrength.Frosted,
     /** Your own photo behind the glass: a version stamp, 0 = none (see BackgroundImageRepository). */

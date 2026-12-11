@@ -8,26 +8,38 @@ import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.apps.QuickAccessList
 import app.duenorth.launcher.data.apps.QuickAccessRepository
-import app.duenorth.launcher.data.settings.GlassStrength
 import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherMode
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.ModeRoot
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.data.settings.TextSize
-import app.duenorth.launcher.data.settings.ThemeMode
 import app.duenorth.launcher.feature.home.HomeRow
 import app.duenorth.launcher.feature.home.toggleHomeRow
 
-/** The seven settings categories (spec "Settings", plus modes). */
-enum class SettingsCategory(val label: String, val icon: ImageVector) {
-    Home("home screen", DueNorthIcons.Home),
-    Modes("modes", DueNorthIcons.Modes),
-    Look("look", DueNorthIcons.Look),
-    Music("music", DueNorthIcons.Music),
-    Accessibility("accessibility", DueNorthIcons.Accessibility),
-    Permissions("permissions", DueNorthIcons.Privacy),
-    About("about", DueNorthIcons.About),
+/**
+ * The settings list groups its categories under small-caps headings, with
+ * clear space between groups:
+ *
+ *   HOME AND MUSIC     home screen · modes · music
+ *   LOOK AND FEEL      look · accessibility
+ *   PHONE AND APP      permissions · about
+ */
+enum class SettingsGroup(val label: String) {
+    HomeAndMusic("home and music"),
+    LookAndFeel("look and feel"),
+    PhoneAndApp("phone and app"),
+}
+
+/** The seven settings categories (spec "Settings", plus modes), in list order. */
+enum class SettingsCategory(val label: String, val icon: ImageVector, val group: SettingsGroup) {
+    Home("home screen", DueNorthIcons.Home, SettingsGroup.HomeAndMusic),
+    Modes("modes", DueNorthIcons.Modes, SettingsGroup.HomeAndMusic),
+    Music("music", DueNorthIcons.Music, SettingsGroup.HomeAndMusic),
+    Look("look", DueNorthIcons.Look, SettingsGroup.LookAndFeel),
+    Accessibility("accessibility", DueNorthIcons.Accessibility, SettingsGroup.LookAndFeel),
+    Permissions("permissions", DueNorthIcons.Privacy, SettingsGroup.PhoneAndApp),
+    About("about", DueNorthIcons.About, SettingsGroup.PhoneAndApp),
 }
 
 /**
@@ -149,20 +161,46 @@ sealed interface SettingItem {
         override val searchText get() = "$sub $extraSearch"
     }
 
-    data class Choice(override val key: String, override val title: String, val options: List<Option>, val swatches: Boolean = false) : SettingItem {
-        override val searchText get() = options.joinToString(" ") { it.label }
+    /** Pick one word: [title] (and an optional [sub] line), then the words. */
+    data class Choice(
+        override val key: String,
+        override val title: String,
+        val options: List<Option>,
+        val sub: String = "",
+    ) : SettingItem {
+        override val searchText get() = sub + " " + options.joinToString(" ") { it.label }
 
-        /**
-         * [accent] set → the word is drawn in that accent (the swatches preview themselves).
-         * [neutralSwatch] → the word is drawn in the plain text colour (icons › "neutral").
-         */
-        data class Option(
-            val label: String,
-            val selected: Boolean,
-            val accent: AccentColor? = null,
-            val neutralSwatch: Boolean = false,
-            val onPick: () -> Unit,
-        )
+        data class Option(val label: String, val selected: Boolean, val onPick: () -> Unit)
+    }
+
+    /**
+     * Pick a colour: round swatches, then "custom colour", which opens a
+     * picker in place (see ColorSwatches.kt).
+     *
+     *   accent
+     *   orange · applies instantly                      ← [sub], accent: it's data
+     *   ◉ ● ● ● ● ● ● ●  ● ●  (+)
+     *   presets          yours  custom colour
+     *
+     * Every colour setting uses this: look's accent and icons, and each mode's accent.
+     */
+    data class Swatches(
+        override val key: String,
+        override val title: String,
+        val sub: String,
+        val options: List<Swatch>,
+        /** The colour in use now: where the custom picker starts. */
+        val current: AccentColor?,
+        /** The custom picker moved: apply this colour (live, as you drag). */
+        val onCustom: (AccentColor) -> Unit,
+        /** The custom picker closed on a new colour: keep it in "your colours". */
+        val onCustomDone: (AccentColor) -> Unit,
+        val extraSearch: String = "",
+    ) : SettingItem {
+        override val searchText get() = "$sub ${options.joinToString(" ") { it.label }} colour color custom $extraSearch"
+
+        /** One swatch. [color] null = neutral: drawn in the text colour. */
+        data class Swatch(val label: String, val color: AccentColor?, val selected: Boolean, val onPick: () -> Unit)
     }
 
     /**
@@ -286,7 +324,7 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
     ).joinToString(" · ")
     SettingsCategory.Look -> listOfNotNull(
         s.themeMode.label,
-        s.accent.label,
+        s.accent.label.let { if (s.accent.isCustom) "custom $it" else it },
         "${s.iconColor.label} icons".takeIf { s.iconColor != IconColor.Neutral },
         "your photo".takeIf { s.backgroundImage != 0L },
     )
@@ -355,86 +393,8 @@ fun settingItems(
         // Rows, pins and quick access belong to a mode: the one at the top ("editing workout").
         SettingsCategory.Home -> homeScreenItems(s, modes, access, actions, messaging, pinned, shortcuts)
         SettingsCategory.Modes -> modeItems(s, modes, update)
-        // Look: the colour choices (each labels itself), then BACKGROUND, then TITLE.
-        SettingsCategory.Look -> listOfNotNull(
-            SettingItem.Choice(
-                key = "mode",
-                title = "mode",
-                options = ThemeMode.entries.map { mode ->
-                    SettingItem.Choice.Option(mode.label, mode == s.themeMode) { update { it.copy(themeMode = mode) } }
-                },
-            ),
-            SettingItem.Choice(
-                key = "accent",
-                title = s.mode.accent?.let { "accent · ${s.mode.name} uses its own (${it.label})" } ?: "accent · applies instantly",
-                swatches = true,
-                options = AccentColor.entries.map { accent ->
-                    SettingItem.Choice.Option(accent.label, accent == s.accent, accent) { update { it.copy(accent = accent) } }
-                },
-            ),
-            // Home's icons: neutral (the spec's look) or one of the accent shades.
-            SettingItem.Choice(
-                key = "icon_color",
-                title = "icons · home and quick access",
-                swatches = true,
-                options = IconColor.entries.map { color ->
-                    SettingItem.Choice.Option(
-                        label = color.label,
-                        selected = color == s.iconColor,
-                        accent = color.shade,
-                        neutralSwatch = color == IconColor.Neutral,
-                    ) { update { it.copy(iconColor = color) } }
-                },
-            ),
-            SettingItem.IconPreview("icon_preview", "how home's icons look"),
-            SettingItem.Label("background_label", "background"),
-            SettingItem.Action(
-                "background", "background image",
-                backgroundStatus ?: if (s.backgroundImage != 0L) "your photo · tap to change" else "glows only · tap to pick a photo",
-                actions::chooseBackground,
-            ),
-            if (s.backgroundImage != 0L) {
-                SettingItem.Action("background_clear", "use glows only", "remove your photo", actions::clearBackground)
-            } else {
-                null
-            },
-            toggle("glow", "background glow", "soft accent light behind the glass", s.showGlow) {
-                it.copy(showGlow = !it.showGlow)
-            },
-            toggle(
-                "album_art_background",
-                "album art behind the glass",
-                "while music plays, its cover replaces the background",
-                s.albumArtBackground,
-            ) {
-                it.copy(albumArtBackground = !it.albumArtBackground)
-            },
-            toggle("glow_drift", "glow drift", "the background drifts slowly and follows the tilt of your phone", s.glowDrift) {
-                it.copy(glowDrift = !it.glowDrift)
-            },
-            SettingItem.Choice(
-                key = "glass",
-                title = "glass",
-                options = GlassStrength.entries.map { strength ->
-                    SettingItem.Choice.Option(strength.label, strength == s.glass) { update { it.copy(glass = strength) } }
-                },
-            ),
-            SettingItem.Label("title_label", "title"),
-            toggle("ghost_word", "ghost word", "faint day name behind the title", s.showGhostWord) {
-                it.copy(showGhostWord = !it.showGhostWord)
-            },
-            SettingItem.TextEntry(
-                key = "marquee_text",
-                title = "scrolling text",
-                sub = if (s.mode.marqueeText != null) "${s.mode.name} has its own text (settings › modes)"
-                else "your words glide slowly across the top of home, just above the day",
-                value = s.marqueeText,
-                placeholder = "type something",
-                maxLength = MARQUEE_MAX_LENGTH,
-                onChange = { text -> update { it.copy(marqueeText = text) } },
-                extraSearch = "marquee ticker message custom words",
-            ),
-        )
+        // Look, in four sections: THEME, COLOUR, BACKGROUND, TITLE.
+        SettingsCategory.Look -> lookItems(s, actions, backgroundStatus)
         // Permissions: what Android lets due north do, and what due north promises never to do.
         SettingsCategory.Permissions -> homeAppItems(access, actions) + listOf(
             SettingItem.Label("access_label", "access"),
@@ -458,20 +418,24 @@ fun settingItems(
         )
         SettingsCategory.Music -> musicItems(s, music, update)
         SettingsCategory.Accessibility -> listOf(
+            SettingItem.Label("layout_label", "layout"),
             SettingItem.Choice(
                 key = "hand",
-                title = "one-handed · keeps every tap within thumb reach",
+                title = "one-handed",
+                sub = "keeps every tap within thumb reach",
                 options = Hand.entries.map { hand ->
                     SettingItem.Choice.Option(hand.label, hand == s.hand) { update { it.copy(hand = hand) } }
                 },
             ),
             SettingItem.Choice(
                 key = "text_size",
-                title = "text size · try it, the list resizes",
+                title = "text size",
+                sub = "try it, the list resizes",
                 options = TextSize.entries.map { size ->
                     SettingItem.Choice.Option(size.label, size == s.textSize) { update { it.copy(textSize = size) } }
                 },
             ),
+            SettingItem.Label("comfort_label", "motion and contrast"),
             toggle("reduce_motion", "reduce motion", "cross-fades only: no drift, tilt or slides", s.reduceMotion) {
                 it.copy(reduceMotion = !it.reduceMotion)
             },
@@ -480,6 +444,7 @@ fun settingItems(
             },
         )
         SettingsCategory.About -> listOf(
+            SettingItem.Label("version_label", "this phone"),
             SettingItem.Info("version", "due north ${BuildConfig.VERSION_NAME}", "home and settings"),
             SettingItem.Info("bytes", "0 bytes sent", "ever. due north has no internet permission"),
             SettingItem.Label("backup_label", "backup"),
@@ -496,13 +461,16 @@ fun settingItems(
  * move an app up, the rows slide past each other (animateItem), and opening a
  * picker fades its apps in under the word you tapped.
  *
+ *   MODE                                    (only with 2+ modes)
+ *   editing  everyday  workout  music
+ *   ─────
  *   ROWS ON HOME
  *   music ......................... on      tap to hide it from home
  *   phone ......................... always  calls and texts can't be hidden
  *   messages ...................... always
  *   camera, browser, calendar, maps  on
  *   settings ...................... always
- *   status lines .................. on
+ *   ─────
  *   PINNED APPS · 2
  *   1  spotify          ↑  unpin
  *   2  notion           ↑  unpin
@@ -511,6 +479,10 @@ fun settingItems(
  *   hold the arrow ................ on
  *   1  camera           ↑  remove
  *   add an app ▸                            opens every app, A–Z, with "add"
+ *   ─────
+ *   EVERY MODE
+ *   status lines .................. on
+ *   ─────
  *   MESSAGING APPS · 2
  *   1  signal           ↑  remove
  *   add a messenger ▸                       opens suggestions + "show every app"
@@ -562,29 +534,36 @@ private fun homeScreenItems(
     val update: ((LauncherSettings) -> LauncherSettings) -> Unit = { change -> actions.update(change) }
     val updateMode: ((LauncherMode) -> LauncherMode) -> Unit = { change -> actions.update { it.editMode(mode.id, change) } }
     return editingModeItems(s, mode, modes) +
-        homeRowItems(s, mode, messaging.chosen.size, updateMode, update) +
+        homeRowItems(mode, messaging.chosen.size, updateMode) +
         pinnedItems(pinned, access, actions, updateMode) +
         arrowShortcutItems(mode, shortcuts, updateMode) +
+        everyModeItems(s, update) +
         messagingItems(messaging, update)
 }
 
 /**
- * The first line of settings › home screen: whose home you're changing.
+ * The top of settings › home screen: whose home you're changing.
  *
- *   editing workout              ← tap: the next mode
- *   the mode you're in · tap to edit another
+ *   MODE
+ *   editing
+ *   everyday  workout  music          ← tap one to edit its home
+ *   the mode you're in
  *
  * It starts on the mode you're in, so "what you see is what you edit".
+ * With only one mode there's nothing to pick, so the section is left out.
  */
 private fun editingModeItems(s: LauncherSettings, mode: LauncherMode, modes: ModeOptions): List<SettingItem> = buildList {
     if (s.modes.size > 1) {
-        val next = s.modes[(s.modes.indexOf(mode) + 1) % s.modes.size]
+        add(SettingItem.Label("editing_label", "mode"))
         add(
-            SettingItem.Action(
-                "editing_mode", "editing ${mode.name}",
-                if (mode.id == s.activeModeId) "the mode you're in · tap to edit ${next.name}" else "you're in ${s.mode.name} · tap to edit ${next.name}",
-                onClick = { modes.onEdit(next.id) },
-                extraSearch = "mode modes workout music everyday",
+            SettingItem.Choice(
+                key = "editing_mode",
+                title = "editing",
+                sub = if (mode.id == s.activeModeId) "the mode you're in · pick another to change its home"
+                else "you're in ${s.mode.name} · changes here apply to ${mode.name}",
+                options = s.modes.map { m ->
+                    SettingItem.Choice.Option(m.name.ifBlank { "unnamed" }, m.id == mode.id) { modes.onEdit(m.id) }
+                },
             ),
         )
     }
@@ -594,11 +573,9 @@ private fun editingModeItems(s: LauncherSettings, mode: LauncherMode, modes: Mod
 }
 
 private fun homeRowItems(
-    s: LauncherSettings,
     mode: LauncherMode,
     messengerCount: Int,
     updateMode: ((LauncherMode) -> LauncherMode) -> Unit,
-    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ): List<SettingItem> = buildList {
     add(SettingItem.Label("rows_label", "rows on home"))
     HomeRow.entries.forEach { row ->
@@ -619,12 +596,18 @@ private fun homeRowItems(
             HOME_ROW_SEARCH,
         ),
     )
-    add(
-        SettingItem.Toggle("status_lines", "status lines", "one line of live data under each row · every mode", s.showStatusLines) {
-            update { it.copy(showStatusLines = !it.showStatusLines) }
-        },
-    )
 }
+
+/** Home settings every mode shares, after the ones for the mode you're editing. */
+private fun everyModeItems(
+    s: LauncherSettings,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = listOf(
+    SettingItem.Label("every_mode_label", if (s.modes.size > 1) "every mode" else "status"),
+    SettingItem.Toggle("status_lines", "status lines", "one line of live data under each row", s.showStatusLines) {
+        update { it.copy(showStatusLines = !it.showStatusLines) }
+    },
+)
 
 /** What each built-in row does, as the line under its switch. */
 private val HomeRow.description: String
@@ -789,6 +772,7 @@ private fun messagingItems(
 ): List<SettingItem> = buildList {
     val words = "messaging apps messages messenger"
     val chosen = messaging.chosen
+    // Messengers are shared by every mode, so they come after "every mode".
     add(SettingItem.Label("messaging_label", if (chosen.isEmpty()) "messaging apps" else "messaging apps · ${chosen.size}"))
     when (chosen.size) {
         0 -> add(SettingItem.Info("messaging_default", "your default texting app", "messages opens it. add apps to choose between them"))

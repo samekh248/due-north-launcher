@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.duenorth.launcher.appContainer
+import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.components.ChoiceRow
@@ -57,7 +58,9 @@ import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.SearchField
 import app.duenorth.launcher.core.designsystem.components.SearchWithList
-import app.duenorth.launcher.core.designsystem.components.SectionLabel
+import app.duenorth.launcher.core.designsystem.components.SettingsSectionHeader
+import app.duenorth.launcher.core.designsystem.components.SwatchDot
+import app.duenorth.launcher.core.designsystem.components.SwatchRow
 import app.duenorth.launcher.core.designsystem.components.TextEntryRow
 import app.duenorth.launcher.core.designsystem.components.ToggleRow
 import app.duenorth.launcher.core.designsystem.entrance
@@ -145,15 +148,20 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, onOpenDownloads: 
     ) {
         LazyColumn(contentPadding = ListPadding) {
             when {
-                text.isBlank() -> itemsIndexed(SettingsCategory.entries, key = { _, c -> c.name }) { index, category ->
-                    ListRow(
-                        name = category.label,
-                        icon = category.icon,
-                        status = category.summary(current, access),
-                        onClick = { onOpenCategory(category) },
-                        // animateItem: rows slide back into place when the search is cleared.
-                        modifier = Modifier.animateItem().entrance(entrance, index + 1),
-                    )
+                // The categories, under their group headings (see SettingsGroup).
+                text.isBlank() -> itemsIndexed(CategoryListEntries, key = { _, entry -> entry.key }) { index, entry ->
+                    // animateItem: rows slide back into place when the search is cleared.
+                    val rowModifier = Modifier.animateItem().entrance(entrance, index + 1)
+                    when (entry) {
+                        is CategoryListEntry.Heading -> SettingsSectionHeader(entry.group.label, first = index == 0, modifier = rowModifier)
+                        is CategoryListEntry.Category -> ListRow(
+                            name = entry.category.label,
+                            icon = entry.category.icon,
+                            status = entry.category.summary(current, access),
+                            onClick = { onOpenCategory(entry.category) },
+                            modifier = rowModifier,
+                        )
+                    }
                 }
                 hits.isEmpty() -> item(key = "no-match") {
                     Hint("no settings match “${text.trim()}”", Modifier.animateItem())
@@ -161,7 +169,7 @@ fun SettingsScreen(onOpenCategory: (SettingsCategory) -> Unit, onOpenDownloads: 
                 else -> itemsIndexed(hits, key = { _, hit -> "${hit.category.name}/${hit.item.key}" }) { index, hit ->
                     Column(Modifier.animateItem()) {
                         // Label the category where it changes, like the A–Z headers in all apps.
-                        if (index == 0 || hits[index - 1].category != hit.category) SectionLabel(hit.category.label)
+                        if (index == 0 || hits[index - 1].category != hit.category) SettingsSectionHeader(hit.category.label, first = index == 0)
                         SettingItemRow(hit.item)
                     }
                 }
@@ -204,6 +212,7 @@ fun SettingsCategoryScreen(category: SettingsCategory, onOpenDownloads: () -> Un
                 Modifier
                     .animateItem(placementSpec = if (fullMotion) spring(stiffness = Spring.StiffnessMediumLow) else null)
                     .entrance(entrance, index),
+                firstSection = index == 0,
             )
         }
     }
@@ -219,11 +228,39 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Draws one [SettingItem] with the matching design-system row. */
+/**
+ * One line of the settings list: a heading over a group of categories, or a category.
+ *
+ *   HOME AND MUSIC
+ *   home screen · modes · music
+ *   ───────
+ *   LOOK AND FEEL
+ *   …
+ */
+private sealed interface CategoryListEntry {
+    val key: String
+
+    data class Heading(val group: SettingsGroup) : CategoryListEntry {
+        override val key get() = "group/${group.name}"
+    }
+
+    data class Category(val category: SettingsCategory) : CategoryListEntry {
+        override val key get() = category.name
+    }
+}
+
+/** The categories in list order, with a heading wherever the group changes. */
+private val CategoryListEntries: List<CategoryListEntry> = SettingsCategory.entries
+    .groupBy { it.group }
+    .flatMap { (group, categories) -> listOf(CategoryListEntry.Heading(group)) + categories.map(CategoryListEntry::Category) }
+
+/**
+ * Draws one [SettingItem] with the matching design-system row.
+ * [firstSection]: this is the first line on the screen, so a section heading skips its top space.
+ */
 @Composable
-private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
+private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier, firstSection: Boolean = true) {
     val haptics = LocalHapticFeedback.current
-    val dark = DueNorthTheme.colors.isDark
     when (item) {
         is SettingItem.Toggle -> ToggleRow(
             title = item.title,
@@ -241,14 +278,29 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
         is SettingItem.Locked -> ToggleRow(item.title, item.sub, on = true, onClick = null, modifier = modifier)
         is SettingItem.Choice -> ChoiceRow(
             label = item.title,
-            swatches = item.swatches,
+            sub = item.sub,
             words = item.options.map { option ->
-                val swatch = option.accent?.forText(dark) ?: DueNorthTheme.colors.text.takeIf { option.neutralSwatch }
-                ChoiceWord(option.label, option.selected, swatch) {
+                ChoiceWord(option.label, option.selected) {
                     if (!option.selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     option.onPick()
                 }
             },
+            modifier = modifier,
+        )
+        is SettingItem.Swatches -> SwatchRow(
+            title = item.title,
+            detail = item.sub,
+            dots = item.options.map { option ->
+                // Swatches show the bright shade on both themes: it's the colour itself, not text.
+                // Neutral (no colour) is drawn in the text colour.
+                SwatchDot(option.label, option.color?.color ?: DueNorthTheme.colors.text, option.selected) {
+                    if (!option.selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    option.onPick()
+                }
+            },
+            customStart = item.current?.color ?: DueNorthTheme.colors.accent,
+            onCustomChange = { color -> item.onCustom(AccentColor.custom(color)) },
+            onCustomDone = { color -> item.onCustomDone(AccentColor.custom(color)) },
             modifier = modifier,
         )
         is SettingItem.Info -> DetailRow(item.title, item.sub, modifier)
@@ -263,7 +315,8 @@ private fun SettingItemRow(item: SettingItem, modifier: Modifier = Modifier) {
             onValueChange = item.onChange,
             modifier = modifier,
         )
-        is SettingItem.Label -> SectionLabel(item.title, modifier)
+        // In search results the category name heads each group, so labels aren't shown there.
+        is SettingItem.Label -> SettingsSectionHeader(item.title, first = firstSection, modifier = modifier)
         is SettingItem.IconPreview -> IconPreviewRow(item.title, modifier)
         is SettingItem.PickedApp -> PickedAppRow(item, modifier)
         is SettingItem.AddApp -> AddAppRow(item, modifier)

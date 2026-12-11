@@ -17,19 +17,28 @@ class IconColorTest {
 
     @Test
     fun `coloured icons use the bright shade on dark and the readable shade on light`() {
-        assertEquals(AccentColor.Lime.color, IconColor.Lime.resolve(dark = true, neutral = text))
-        assertEquals(AccentColor.Lime.onLight, IconColor.Lime.resolve(dark = false, neutral = text))
+        assertEquals(AccentColor.Lime.color, IconColor(AccentColor.Lime).resolve(dark = true, neutral = text))
+        assertEquals(AccentColor.Lime.onLight, IconColor(AccentColor.Lime).resolve(dark = false, neutral = text))
     }
 
     @Test
     fun `the icon colour is independent of the accent`() {
-        val colors = dueNorthColors(dark = true, accent = AccentColor.Orange, highContrast = false, iconColor = IconColor.Cyan)
+        val colors = dueNorthColors(dark = true, accent = AccentColor.Orange, highContrast = false, iconColor = IconColor(AccentColor.Cyan))
         assertEquals(AccentColor.Cyan.color, colors.homeIcon)
         assertEquals(AccentColor.Orange.color, colors.accent)
     }
 
     @Test
+    fun `icon colours are saved by key, custom ones too`() {
+        IconColor.presets.forEach { assertEquals(it, IconColor.fromKey(it.key)) }
+        val mine = IconColor(AccentColor.custom(Color(0xFF3A7BFF)))
+        assertEquals("#3a7bff", mine.key)
+        assertEquals(mine, IconColor.fromKey("#3a7bff"))
+        assertEquals(null, IconColor.fromKey("Chartreuse"))
+    }
+
+    @Test
     fun `every coloured choice matches an accent swatch by name`() {
-        IconColor.entries.forEach { icon -> icon.shade?.let { assertEquals(it.label, icon.label) } }
+        IconColor.presets.forEach { icon -> icon.shade?.let { assertEquals(it.label, icon.label) } }
     }
 }

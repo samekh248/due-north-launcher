@@ -1,5 +1,7 @@
 package app.duenorth.launcher.feature.settings
 
+import androidx.compose.ui.graphics.Color
+import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.core.designsystem.IconColor
 import app.duenorth.launcher.data.settings.Hand
 import app.duenorth.launcher.data.settings.LauncherMode
@@ -41,24 +43,55 @@ class SettingsItemsTest {
 
     @Test
     fun `picking an accent applies it`() {
-        val accent = items(SettingsCategory.Look).filterIsInstance<SettingItem.Choice>().first { it.key == "accent" }
+        val accent = items(SettingsCategory.Look).filterIsInstance<SettingItem.Swatches>().first { it.key == "accent" }
         accent.options.first { it.label == "teal" }.onPick()
         assertEquals("teal", actions.settings.accent.label)
     }
 
     @Test
+    fun `a custom accent applies as you drag and is kept in your colours when the picker closes`() {
+        val accent = items(SettingsCategory.Look).filterIsInstance<SettingItem.Swatches>().first { it.key == "accent" }
+        val blue = AccentColor.custom(Color(0xFF3A7BFF))
+        accent.onCustom(blue)
+        assertEquals(blue, actions.settings.accent)
+        assertEquals(emptyList<String>(), actions.settings.customColors) // not while dragging
+        accent.onCustomDone(blue)
+        assertEquals(listOf("#3a7bff"), actions.settings.customColors)
+        assertEquals("system · custom #3a7bff", SettingsCategory.Look.summary(actions.settings, AccessState()))
+        // Your colour now has its own swatch, picked, after the eight presets: in look and in every mode's accent.
+        val again = items(SettingsCategory.Look).filterIsInstance<SettingItem.Swatches>().first { it.key == "accent" }
+        assertEquals(AccentColor.presets.size + 1, again.options.size)
+        assertTrue(again.options.last().selected)
+        val icons = items(SettingsCategory.Look).filterIsInstance<SettingItem.Swatches>().first { it.key == "icon_color" }
+        assertEquals("#3a7bff", icons.options.last().label)
+    }
+
+    @Test
+    fun `a mode's accent starts with same as look`() {
+        val modes = settingItems(
+            SettingsCategory.Modes, actions.settings, AccessState(), null, actions,
+            modes = ModeOptions(openId = Modes.EVERYDAY),
+        )
+        val accent = modes.filterIsInstance<SettingItem.Swatches>().first { it.key == "mode/everyday/accent" }
+        assertEquals("same as look", accent.options.first().label)
+        assertTrue(accent.options.first().selected)
+        accent.options.first { it.label == "lime" }.onPick()
+        assertEquals(AccentColor.Lime, Modes.find(actions.settings.modes, Modes.EVERYDAY).accent)
+    }
+
+    @Test
     fun `picking an icon colour applies it, with a preview right under it`() {
         val look = items(SettingsCategory.Look)
-        val choice = look.filterIsInstance<SettingItem.Choice>().first { it.key == "icon_color" }
+        val choice = look.filterIsInstance<SettingItem.Swatches>().first { it.key == "icon_color" }
         // Neutral first and selected on a new install (the spec's look), then the accent shades.
         assertEquals("neutral", choice.options.first().label)
-        assertTrue(choice.options.first().selected && choice.options.first().neutralSwatch)
-        assertEquals(IconColor.entries.size, choice.options.size)
+        assertTrue(choice.options.first().selected && choice.options.first().color == null)
+        assertEquals(IconColor.presets.size, choice.options.size)
         // The live preview sits straight after the swatches.
         assertEquals("icon_preview", look[look.indexOf(choice) + 1].key)
 
         choice.options.first { it.label == "cyan" }.onPick()
-        assertEquals(IconColor.Cyan, actions.settings.iconColor)
+        assertEquals(IconColor(AccentColor.Cyan), actions.settings.iconColor)
         assertTrue("cyan icons" in SettingsCategory.Look.summary(actions.settings, AccessState()))
         assertTrue(searchSettings("icons", all()).any { it.item.key == "icon_color" })
     }
@@ -101,6 +134,29 @@ class SettingsItemsTest {
     }
 
     @Test
+    fun `every category opens on a section heading, and sections are never empty`() {
+        SettingsCategory.entries.forEach { category ->
+            val list = items(category)
+            assertTrue("$category starts with a heading", list.first() is SettingItem.Label)
+            list.zipWithNext().forEach { (a, b) ->
+                assertTrue("$category: ${a.key} heads an empty section", !(a is SettingItem.Label && b is SettingItem.Label))
+            }
+            assertTrue("$category ends on a heading", list.last() !is SettingItem.Label)
+        }
+    }
+
+    @Test
+    fun `the settings list groups its categories`() {
+        assertEquals(
+            listOf(SettingsGroup.HomeAndMusic, SettingsGroup.LookAndFeel, SettingsGroup.PhoneAndApp),
+            SettingsCategory.entries.map { it.group }.distinct(),
+        )
+        // Each group's categories sit together, so every group gets one heading.
+        val groups = SettingsCategory.entries.map { it.group }
+        assertEquals(groups.distinct().size, groups.zipWithNext().count { (a, b) -> a != b } + 1)
+    }
+
+    @Test
     fun `remove photo only shows when there is one`() {
         assertTrue(items(SettingsCategory.Look).none { it.key == "background_clear" })
         actions.settings = actions.settings.copy(backgroundImage = 42L)
@@ -135,9 +191,11 @@ class SettingsItemsTest {
 
     @Test
     fun `home screen edits the mode you're in, and can move on to another`() {
-        val first = items(SettingsCategory.Home).first()
-        assertEquals("editing_mode", first.key)
-        assertEquals("editing everyday", first.title)
+        val home = items(SettingsCategory.Home)
+        assertEquals(listOf("editing_label", "editing_mode"), home.take(2).map { it.key })
+        val editing = home[1] as SettingItem.Choice
+        assertEquals(listOf("everyday", "workout", "music"), editing.options.map { it.label })
+        assertTrue(editing.options.first().selected)
         // Switching a row off in workout leaves everyday alone.
         actions.settings = actions.settings.copy(activeModeId = Modes.WORKOUT)
         val music = items(SettingsCategory.Home).filterIsInstance<SettingItem.Toggle>().first { it.key == "row/Music" }
