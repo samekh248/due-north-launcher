@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.R
@@ -109,6 +110,7 @@ data class DueNorthTypography(
  *   ([BASE_WEIGHT_STEPS] = 0). The [lightTheme] goes one step heavier
  *   (Light → Normal, Normal → Medium): dark text on a bright, busy glass
  *   washes out soonest.
+ * - Text direction: always left to right, even when the layout is mirrored.
  * - [alignRight]: one-handed, right hand. Multi-line text (setting
  *   descriptions, long song titles) lines up on the right edge too.
  *   (Rows and columns are mirrored separately, in DueNorthShell.)
@@ -119,6 +121,12 @@ fun dueNorthTypography(lightTheme: Boolean, alignRight: Boolean): DueNorthTypogr
     fun TextStyle.adjust(): TextStyle = copy(
         fontWeight = fontWeight?.heavier(steps),
         textAlign = if (alignRight) TextAlign.Right else textAlign,
+        // Always read left to right. Right-handed mode mirrors the layout by switching
+        // to right-to-left, and text with no direction of its own follows the layout:
+        // "12 songs · 0 min" would come out as "songs · 0 min 12", and "add to
+        // playlist…" as "…add to playlist". (Alignment is absolute, above, so the
+        // right-hand edge still lines up.)
+        textDirection = TextDirection.Ltr,
     )
     return DueNorthTypography(
         title = base.title.adjust(),
