@@ -262,15 +262,27 @@ private fun Hub(
     // was on. If the Home button changed [pivot] meanwhile, [pivot] must win:
     // so the pager's first page is never reported back (it would undo the Home
     // button), and a page that doesn't match [pivot] jumps there straight away.
+    //
+    // While the pager glides to [pivot] for the Home button, the pages it passes on
+    // the way aren't reported ([steering]). Reporting them (songs → home passes
+    // artists) changed [pivot] mid-glide, which restarted the effect below and
+    // stopped the glide on artists.
     val reportPivot by rememberUpdatedState(onPivotChange)
+    var steering by remember { mutableStateOf(false) }
     LaunchedEffect(pager) {
-        snapshotFlow { pager.currentPage }.drop(1).collect { reportPivot(it) }
+        // Report the page as it is now (a late-arriving value from mid-glide could be stale).
+        snapshotFlow { pager.currentPage }.drop(1).collect { if (!steering) reportPivot(pager.currentPage) }
     }
     var arrived by remember { mutableStateOf(false) }
     LaunchedEffect(pivot) {
         if (pager.currentPage != pivot && !pager.isScrollInProgress) {
-            // Just arrived: snap (the screen is still rising in). Already here: glide.
-            if (fullMotion && arrived) pager.animateScrollToPage(pivot) else pager.scrollToPage(pivot)
+            steering = true
+            try {
+                // Just arrived: snap (the screen is still rising in). Already here: glide.
+                if (fullMotion && arrived) pager.animateScrollToPage(pivot) else pager.scrollToPage(pivot)
+            } finally {
+                steering = false
+            }
         }
         arrived = true
     }
