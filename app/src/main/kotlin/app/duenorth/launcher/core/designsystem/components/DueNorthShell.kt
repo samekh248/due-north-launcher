@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.absolutePadding
@@ -41,14 +42,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,16 +58,16 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -513,28 +514,44 @@ private fun Marquee(text: String?) {
 private fun MarqueeLine(text: String) {
     val scrolling = DueNorthTheme.motion.fullMotion
     val density = LocalDensity.current
+    val style = DueNorthTheme.type.marquee
+    val color = DueNorthTheme.colors.marquee
     val restPx = with(density) { DueNorthLayout.GhostStart.roundToPx() }
     val gapPx = with(density) { DueNorthLayout.MarqueeGap.roundToPx() }
 
-    // Widths in pixels, learned once things are measured. (0 = not yet.)
-    var lanePx by remember { mutableIntStateOf(0) }
-    var textPx by remember { mutableIntStateOf(0) }
+    // Lay the words out once, by hand, instead of using Text composables.
+    // A TextMeasurer does what Text does internally (shape the letters, measure
+    // them) and hands back a TextLayoutResult we can draw wherever we like.
+    // Always left to right: in right-handed mode the screen is mirrored, but
+    // English still reads (and scrolls) left to right.
+    val measurer = rememberTextMeasurer()
+    val line = remember(text, style, density, measurer) {
+        measurer.measure(
+            text = text,
+            style = style,
+            overflow = TextOverflow.Visible,
+            softWrap = false,
+            maxLines = 1,
+            layoutDirection = LayoutDirection.Ltr,
+            density = density,
+        )
+    }
+    val textPx = line.size.width
+    // The tails of g, y, p reach below the line box (see descenderRoom()):
+    // the lane is made this much taller so they always fall inside it.
+    val roomPx = (with(density) { style.fontSize.toPx() } * DueNorthLayout.DescenderRoom).roundToInt()
 
     // One "period" = the text plus the gap after it. Copies sit one period apart:
     //
     //   x        x + period   x + 2·period
     //   ├─ text ─┤gap├─ text ─┤gap├─ text ─┤ ...
-    //
-    // Enough copies to cover the screen even when x has slid a whole period left
-    // (short text needs several; long text needs two).
     val periodPx = textPx + gapPx
-    val copies = if (scrolling && lanePx > 0 && textPx > 0) ceil(lanePx / periodPx.toFloat()).toInt() + 2 else 1
 
     // The first copy's x position, in pixels from the screen's left edge.
     // Animatable is a value you can animate from a coroutine, step by step.
     val x = remember { Animatable(restPx.toFloat()) }
-    LaunchedEffect(scrolling, lanePx, textPx) {
-        if (!scrolling || lanePx == 0 || textPx == 0) {
+    LaunchedEffect(scrolling, periodPx) {
+        if (!scrolling || textPx == 0) {
             x.snapTo(restPx.toFloat())
             return@LaunchedEffect
         }
@@ -551,45 +568,45 @@ private fun MarqueeLine(text: String) {
         }
     }
 
-    // A tiny custom layout: the lane is the full screen width, and each copy
-    // inside is measured as wide as it likes (one long line, never wrapped).
-    Layout(
-        content = {
-            repeat(copies) { index ->
-                Text(
-                    text = text,
-                    style = DueNorthTheme.type.marquee,
-                    color = DueNorthTheme.colors.marquee,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Visible,
-                    modifier = Modifier
-                        .descenderRoom(DueNorthTheme.type.marquee.fontSize) // the tails of g, y, p
-                        .then(
-                            // The first copy reports its width and is what TalkBack reads;
-                            // the rest are just pictures of it.
-                            if (index == 0) Modifier.onSizeChanged { textPx = it.width } else Modifier.clearAndSetSemantics {},
-                        ),
-                )
-            }
-        },
-        modifier = Modifier.fillMaxWidth().onSizeChanged { lanePx = it.width },
-    ) { measurables, constraints ->
-        val lines = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
-        layout(constraints.maxWidth, lines.first().height) {
-            if (scrolling) {
-                // place() ignores the mirrored right-hand layout: English always scrolls right to left.
-                // The x value is read inside each layer block, so each frame only moves pixels:
-                // no recomposition, no re-measuring.
-                lines.forEachIndexed { index, line ->
-                    line.placeWithLayer(0, 0) { translationX = x.value + index * periodPx }
+    // One full-width lane that paints every copy itself. Why not a Text per copy,
+    // each slid along on its own graphics layer? On a real Pixel those moving
+    // layers cut the letters off flat just under the line, slicing the tails of
+    // g and y, even with extra room around them. A plain drawing has no layer,
+    // so there is no edge to cut against:
+    //
+    //   ┌ lane (full width, line + room) ───────────────┐
+    //   │ ough faith    good morning, dustin    good mo │
+    //   │    ╰g                ╰g      ╰g         ╰g    │ ← tails land inside
+    //   └───────────────────────────────────────────────┘
+    //
+    // x is read only in the draw block, so each frame just repaints this lane:
+    // no recomposition, no re-measuring.
+    val laneHeight = with(density) { (line.size.height + roomPx).toDp() }
+    Spacer(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(laneHeight)
+            // TalkBack reads the words once, not each copy.
+            .clearAndSetSemantics { contentDescription = text }
+            .drawBehind {
+                if (scrolling && textPx > 0) {
+                    // Enough copies to cover the lane even when x has slid a whole
+                    // period left (short text needs several; long text needs two).
+                    val copies = ceil(size.width / periodPx).toInt() + 2
+                    repeat(copies) { index ->
+                        drawText(line, color = color, topLeft = Offset(x.value + index * periodPx, 0f))
+                    }
+                } else {
+                    // At rest it hangs off the same edge as the ghost word (the right, in right-handed mode).
+                    val restX = if (layoutDirection == LayoutDirection.Ltr) {
+                        restPx.toFloat()
+                    } else {
+                        size.width - restPx - textPx
+                    }
+                    drawText(line, color = color, topLeft = Offset(restX, 0f))
                 }
-            } else {
-                // At rest it hangs off the same edge as the ghost word (the right, in right-handed mode).
-                lines.first().placeRelative(restPx, 0)
-            }
-        }
-    }
+            },
+    )
 }
 
 /**
@@ -598,9 +615,9 @@ private fun MarqueeLine(text: String) {
  *
  * Our display styles set the line height equal to the font size, but Outfit's
  * letters reach a little lower than that. Anything that clips to the box then
- * slices the tails off: AnimatedContent does by default, the scrolling text's
- * own moving layer is cut to its box, and any layer that is fading draws into
- * a buffer exactly the size of its box. Rather than chase each one, make the
+ * slices the tails off: AnimatedContent does by default, and any layer that
+ * is fading draws into a buffer exactly the size of its box. (The scrolling
+ * text draws itself instead, in a lane with the same room: see MarqueeLine.) Rather than chase each one, make the
  * box tall enough that no edge falls on a letter.
  *
  *   before                          after
