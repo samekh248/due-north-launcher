@@ -471,6 +471,28 @@ internal fun Modifier.acrylicFrost(progress: () -> Float): Modifier {
 }
 
 /**
+ * The acrylic sheet itself: a glass tint and a little grain over the blurred home,
+ * as far as [progress] says. Shared by quick access and the mode picker, so both
+ * frost the same. High contrast swaps it for a near-solid background.
+ */
+@Composable
+internal fun Modifier.acrylicSheet(progress: () -> Float): Modifier {
+    val colors = DueNorthTheme.colors
+    val grain = rememberGrainBrush()
+    val tint = colors.glassTint.compositeOver(colors.wellFill)
+    return drawBehind {
+        val f = progress()
+        if (f <= 0f) return@drawBehind
+        if (colors.solidSurfaces) {
+            drawRect(colors.background, alpha = ArrowMenuTokens.SOLID_SHEET_ALPHA * f)
+        } else {
+            drawRect(tint, alpha = f)
+            drawRect(grain, alpha = ArrowMenuTokens.GRAIN_ALPHA * f)
+        }
+    }
+}
+
+/**
  * The acrylic sheet, the hold ring, the bubbles and the picked name.
  * Draws over the whole screen (status bar included) but never takes touches:
  * your finger stays with the arrow from press to release.
@@ -514,8 +536,6 @@ internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Han
 
     // Where this overlay starts on screen, so window positions can be turned into ours.
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val grain = rememberGrainBrush()
-    val tint = colors.glassTint.compositeOver(colors.wellFill)
     val ringColor = colors.text.copy(alpha = ArrowMenuTokens.RING_ALPHA)
     val poolColor = colors.text.copy(alpha = ArrowMenuTokens.LIGHT_POOL_ALPHA)
     val statusBarPx = WindowInsets.statusBars.getTop(density)
@@ -550,21 +570,17 @@ internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Han
                     Modifier
                 },
             )
+            .acrylicSheet { state.frost.value }
             .drawBehind {
                 val f = state.frost.value
                 val local = center - origin
-                if (f > 0f) {
-                    if (colors.solidSurfaces) {
-                        drawRect(colors.background, alpha = ArrowMenuTokens.SOLID_SHEET_ALPHA * f)
-                    } else {
-                        drawRect(tint, alpha = f)
-                        drawRect(grain, alpha = ArrowMenuTokens.GRAIN_ALPHA * f)
-                        val pool = ArrowMenuTokens.LightPool.toPx()
-                        drawCircle(
-                            Brush.radialGradient(listOf(poolColor, Color.Transparent), center = local, radius = pool),
-                            radius = pool, center = local, alpha = f,
-                        )
-                    }
+                // (The tint and grain come from acrylicSheet, just before this.)
+                if (f > 0f && !colors.solidSurfaces) {
+                    val pool = ArrowMenuTokens.LightPool.toPx()
+                    drawCircle(
+                        Brush.radialGradient(listOf(poolColor, Color.Transparent), center = local, radius = pool),
+                        radius = pool, center = local, alpha = f,
+                    )
                 }
                 val r = state.ring.value
                 if (r > 0f) {
