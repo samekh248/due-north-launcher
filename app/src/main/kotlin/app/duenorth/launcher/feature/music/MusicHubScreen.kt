@@ -365,9 +365,10 @@ private fun RecentPage(library: MusicLibrary, menus: MusicMenus, onOpenAlbum: (A
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
     val playedLately = remember(library, plays) { PlayHistory.albumsPlayedLately(plays, library) }
     val plex by container.plex.state.collectAsStateWithLifecycle()
+    // One-handed, offline mode is in the bottom strip instead (see OfflineStripSwitch).
+    val oneHanded = DueNorthTheme.hand.oneHanded
     LazyColumn(contentPadding = listPadding()) {
-        // One-handed, offline mode is in the bottom strip instead (see OfflineStripSwitch).
-        if (plex is PlexState.SignedIn && !DueNorthTheme.hand.oneHanded) {
+        if (plex is PlexState.SignedIn && !oneHanded) {
             item(key = "offline") { OfflineModeRow(Modifier.entrance(entrance, 0)) }
         }
         item(key = "shuffle") {
