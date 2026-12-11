@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
@@ -166,12 +166,9 @@ internal fun ModeDots(switcher: ModeSwitcher, picker: ModePickerState, onOpen: (
         Box(
             Modifier
                 .fillMaxWidth()
-                // Place our top so the dots' centre lands on centerY (we sit at the screen's top).
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    val top = (centerY - ModeLayout.TapHeight.toPx() / 2).toInt()
-                    layout(placeable.width, placeable.height) { placeable.place(0, top) }
-                }
+                // Push the dots down so their centre lands on centerY (we sit at the screen's top).
+                // Real padding, not an offset: a tap only reaches what lies inside its parent's bounds.
+                .padding(top = (with(density) { centerY.toDp() } - ModeLayout.TapHeight / 2).coerceAtLeast(0.dp))
                 // The dots fade as they unfold into the picker (it draws them as rows).
                 .graphicsLayer { alpha = 1f - picker.progress.value },
         ) {
