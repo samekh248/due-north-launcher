@@ -30,7 +30,6 @@ sleep 20
 adb shell wm size; adb shell wm density; adb shell getprop ro.build.version.sdk
 timeout 120 adb install -r -g app/build/outputs/apk/debug/*.apk
 adb shell cmd package set-home-activity $PKG/.MainActivity || adb shell cmd role add-role-holder android.app.role.HOME $PKG
-adb shell settings put global animator_duration_scale 0
 
 # A few tagged songs, so the hub has something to show.
 mkdir -p songs
