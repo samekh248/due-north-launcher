@@ -162,7 +162,7 @@ fun AlbumMenu(album: Album, menus: MusicMenus, onOpenArtist: ((String) -> Unit)?
  * when none are from Plex (songs on the phone are always offline).
  */
 @Composable
-fun downloadItem(songs: List<Song>): ContextMenuItem? {
+fun downloadItem(songs: List<Song>, onOpenActiveDownloads: (() -> Unit)? = null): ContextMenuItem? {
     val downloads = appContainer().plexDownloads
     val downloaded by downloads.downloaded.collectAsStateWithLifecycle()
     val pending by downloads.pending.collectAsStateWithLifecycle()
@@ -170,7 +170,8 @@ fun downloadItem(songs: List<Song>): ContextMenuItem? {
     if (plexSongs.isEmpty()) return null
     return when {
         plexSongs.all { it.id in downloaded } -> ContextMenuItem("remove download") { downloads.remove(plexSongs) }
-        plexSongs.any { it.id in pending } -> ContextMenuItem("downloading…", enabled = false) { }
+        // While downloading: opens the downloads manager, where it can be paused or cancelled.
+        plexSongs.any { it.id in pending } -> ContextMenuItem("downloading…", enabled = onOpenActiveDownloads != null) { onOpenActiveDownloads?.invoke() }
         else -> ContextMenuItem("download for offline") { downloads.download(plexSongs) }
     }
 }

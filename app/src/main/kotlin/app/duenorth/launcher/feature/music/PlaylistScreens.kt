@@ -240,6 +240,7 @@ fun PlaylistScreen(
     onOpenArtist: (String) -> Unit,
     onDeleted: () -> Unit,
     onOpenNowPlaying: () -> Unit,
+    onOpenActiveDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = appContainer()
@@ -293,7 +294,7 @@ fun PlaylistScreen(
                             onOpenNowPlaying()
                         })
                     }
-                    downloadItem(songs)?.let { item ->
+                    downloadItem(songs, onOpenActiveDownloads)?.let { item ->
                         ActionWord(if (item.label == "download for offline") "download" else item.label, MusicIcons.Download, onClick = item.onClick)
                     }
                     if (shown.editable) {

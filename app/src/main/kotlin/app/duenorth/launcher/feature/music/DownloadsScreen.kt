@@ -44,7 +44,6 @@ import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.Song
 import app.duenorth.launcher.data.music.library.songCount
-import app.duenorth.launcher.data.music.plex.DownloadPause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,11 +56,8 @@ import kotlinx.coroutines.withContext
  *   128 songs · 1.2 gb                         ← accent: data
  *   offline mode  off                          ← on: only these songs show and play
  *   ( ▶ play all )  ⤮ shuffle  🗑 remove all   ← tap remove all twice to confirm
- *   DOWNLOADING · 3 LEFT
- *   [▪] northern lights   downloading · 42%    ← one song at a time; hold: cancel
- *   [▪] the long road     waiting
- *   COULDN'T DOWNLOAD
- *   [▪] old song          not on your server   ← hold: try again, let go
+ *   [↓] active downloads                       ← tap: the downloads manager
+ *       downloading · 4,674 left
  *   SAVED
  *   [▪] the long road     12 songs · 140 mb    ← tap: the album · hold: play, remove
  */
@@ -74,6 +70,7 @@ private data class SavedAlbum(val id: String, val title: String, val artist: Str
 fun DownloadsScreen(
     onOpenAlbum: (id: String, title: String, artist: String) -> Unit,
     onOpenNowPlaying: () -> Unit,
+    onOpenActive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = appContainer()
@@ -84,8 +81,8 @@ fun DownloadsScreen(
     val downloaded by downloads.downloaded.collectAsStateWithLifecycle()
     val pending by downloads.pending.collectAsStateWithLifecycle()
     val failed by downloads.failed.collectAsStateWithLifecycle()
-    val progress by downloads.progress.collectAsStateWithLifecycle()
-    val paused by downloads.paused.collectAsStateWithLifecycle()
+    val state by downloads.state.collectAsStateWithLifecycle()
+    val wifiOnly by downloads.wifiOnly.collectAsStateWithLifecycle()
     val plexSongs by plex.songs.collectAsStateWithLifecycle()
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
     val player by musicPlayer.state.collectAsStateWithLifecycle()
@@ -111,8 +108,6 @@ fun DownloadsScreen(
     }
     val allSaved = remember(albums) { albums.flatMap { it.songs } }
     val totalBytes = albums.sumOf { it.bytes }
-    val waiting = remember(pending, plexSongs) { pending.mapNotNull(plex::song) }
-    val couldNot = remember(failed, plexSongs) { failed.mapNotNull(plex::song) }
 
     // "remove all" asks for a second tap within a few seconds, instead of a dialog.
     var confirmRemoveAll by remember { mutableStateOf(false) }
@@ -169,66 +164,21 @@ fun DownloadsScreen(
                     }
                 }
             }
-            if (waiting.isNotEmpty()) {
-                item(key = "pending-label") {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        SectionLabel("downloading · ${waiting.size} left", Modifier.weight(1f))
-                        ActionWord("cancel all", MusicIcons.Trash, onClick = { downloads.cancel(pending) })
-                    }
-                }
-                itemsIndexed(waiting, key = { _, s -> "p-${s.id}" }) { i, song ->
-                    Box(Modifier.animateItem()) {
-                        SongRow(
-                            song = song,
-                            isCurrent = false,
-                            showArt = true,
-                            detail = when {
-                                offline -> "paused while offline"
-                                i > 0 -> "waiting"
-                                paused == DownloadPause.STORAGE_FULL -> "paused · phone storage is nearly full"
-                                paused == DownloadPause.NO_SERVER -> "can't reach your server · trying again soon"
-                                progress?.songId == song.id -> progress?.fraction?.let { "downloading · ${(it * 100).toInt()}%" } ?: "downloading"
-                                else -> "waiting"
-                            },
-                            onClick = { },
-                            onLongClick = { menus.openFor = "p-${song.id}" },
-                            modifier = Modifier.entrance(entrance, 3 + i),
-                        )
-                        if (menus.openFor == "p-${song.id}") {
-                            ContextMenu(song.title.lowercase(), listOf(ContextMenuItem("cancel download") { downloads.cancel(listOf(song.id)) }), menus::close)
-                        }
-                    }
-                }
-            }
-            if (couldNot.isNotEmpty()) {
-                item(key = "failed-label") {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        SectionLabel("couldn't download", Modifier.weight(1f))
-                        ActionWord("try again", MusicIcons.Download, onClick = { downloads.retry(failed) })
-                    }
-                }
-                itemsIndexed(couldNot, key = { _, s -> "f-${s.id}" }) { i, song ->
-                    Box(Modifier.animateItem()) {
-                        SongRow(
-                            song = song,
-                            isCurrent = false,
-                            showArt = true,
-                            detail = "not on your server any more",
-                            onClick = { },
-                            onLongClick = { menus.openFor = "f-${song.id}" },
-                            modifier = Modifier.entrance(entrance, 3 + waiting.size + i),
-                        )
-                        if (menus.openFor == "f-${song.id}") {
-                            ContextMenu(
-                                song.title.lowercase(),
-                                listOf(
-                                    ContextMenuItem("try again") { downloads.retry(listOf(song.id)) },
-                                    ContextMenuItem("remove from list") { downloads.cancel(listOf(song.id)) },
-                                ),
-                                menus::close,
-                            )
-                        }
-                    }
+            if (pending.isNotEmpty() || failed.isNotEmpty()) {
+                // One row for the queue; the downloads manager has the detail.
+                item(key = "active") {
+                    ListRow(
+                        name = "active downloads",
+                        status = listOfNotNull(
+                            stateText(state, wifiOnly),
+                            pending.size.takeIf { it > 0 }?.let { "${"%,d".format(it)} left" },
+                            failed.size.takeIf { it > 0 }?.let { "$it couldn't download" },
+                        ).joinToString(" · "),
+                        icon = MusicIcons.Download,
+                        onClickLabel = "manage downloads",
+                        onClick = onOpenActive,
+                        modifier = Modifier.entrance(entrance, 3),
+                    )
                 }
             }
             if (albums.isNotEmpty()) {
@@ -243,7 +193,7 @@ fun DownloadsScreen(
                         onClick = { onOpenAlbum(album.id, album.title, album.artist) },
                         onLongClick = { menus.openFor = "a-${album.id}" },
                         onLongClickLabel = "more options",
-                        modifier = Modifier.entrance(entrance, 4 + waiting.size + i),
+                        modifier = Modifier.entrance(entrance, 4 + i),
                     )
                     if (menus.openFor == "a-${album.id}") {
                         ContextMenu(
@@ -258,7 +208,7 @@ fun DownloadsScreen(
                     }
                 }
             }
-            if (allSaved.isEmpty() && waiting.isEmpty() && couldNot.isEmpty()) {
+            if (allSaved.isEmpty() && pending.isEmpty() && failed.isEmpty()) {
                 item(key = "empty") {
                     MusicMessage("hold a plex album, song or playlist and pick download for offline. it's saved here.")
                 }

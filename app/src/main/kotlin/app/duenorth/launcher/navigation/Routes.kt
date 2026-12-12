@@ -59,6 +59,10 @@ data class PlaylistRoute(val id: String, val name: String) : NavKey
 @Serializable
 data object DownloadsRoute : NavKey
 
+/** The downloads manager: what's downloading now, up next, and what couldn't. */
+@Serializable
+data object ActiveDownloadsRoute : NavKey
+
 /** Up next (the play queue). */
 @Serializable
 data object QueueRoute : NavKey
