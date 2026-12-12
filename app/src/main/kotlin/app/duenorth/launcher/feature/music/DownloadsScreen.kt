@@ -44,6 +44,7 @@ import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.Song
 import app.duenorth.launcher.data.music.library.songCount
+import app.duenorth.launcher.data.music.plex.DownloadPause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,7 +58,10 @@ import kotlinx.coroutines.withContext
  *   offline mode  off                          ← on: only these songs show and play
  *   ( ▶ play all )  ⤮ shuffle  🗑 remove all   ← tap remove all twice to confirm
  *   DOWNLOADING · 3 LEFT
- *   [▪] northern lights   waiting              ← hold: cancel
+ *   [▪] northern lights   downloading · 42%    ← one song at a time; hold: cancel
+ *   [▪] the long road     waiting
+ *   COULDN'T DOWNLOAD
+ *   [▪] old song          not on your server   ← hold: try again, let go
  *   SAVED
  *   [▪] the long road     12 songs · 140 mb    ← tap: the album · hold: play, remove
  */
@@ -79,6 +83,9 @@ fun DownloadsScreen(
     val musicPlayer = container.musicPlayer
     val downloaded by downloads.downloaded.collectAsStateWithLifecycle()
     val pending by downloads.pending.collectAsStateWithLifecycle()
+    val failed by downloads.failed.collectAsStateWithLifecycle()
+    val progress by downloads.progress.collectAsStateWithLifecycle()
+    val paused by downloads.paused.collectAsStateWithLifecycle()
     val plexSongs by plex.songs.collectAsStateWithLifecycle()
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
     val player by musicPlayer.state.collectAsStateWithLifecycle()
@@ -105,6 +112,7 @@ fun DownloadsScreen(
     val allSaved = remember(albums) { albums.flatMap { it.songs } }
     val totalBytes = albums.sumOf { it.bytes }
     val waiting = remember(pending, plexSongs) { pending.mapNotNull(plex::song) }
+    val couldNot = remember(failed, plexSongs) { failed.mapNotNull(plex::song) }
 
     // "remove all" asks for a second tap within a few seconds, instead of a dialog.
     var confirmRemoveAll by remember { mutableStateOf(false) }
@@ -174,13 +182,51 @@ fun DownloadsScreen(
                             song = song,
                             isCurrent = false,
                             showArt = true,
-                            detail = if (offline) "paused while offline" else "waiting",
+                            detail = when {
+                                offline -> "paused while offline"
+                                i > 0 -> "waiting"
+                                paused == DownloadPause.STORAGE_FULL -> "paused · phone storage is nearly full"
+                                paused == DownloadPause.NO_SERVER -> "can't reach your server · trying again soon"
+                                progress?.songId == song.id -> progress?.fraction?.let { "downloading · ${(it * 100).toInt()}%" } ?: "downloading"
+                                else -> "waiting"
+                            },
                             onClick = { },
                             onLongClick = { menus.openFor = "p-${song.id}" },
                             modifier = Modifier.entrance(entrance, 3 + i),
                         )
                         if (menus.openFor == "p-${song.id}") {
                             ContextMenu(song.title.lowercase(), listOf(ContextMenuItem("cancel download") { downloads.cancel(listOf(song.id)) }), menus::close)
+                        }
+                    }
+                }
+            }
+            if (couldNot.isNotEmpty()) {
+                item(key = "failed-label") {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        SectionLabel("couldn't download", Modifier.weight(1f))
+                        ActionWord("try again", MusicIcons.Download, onClick = { downloads.retry(failed) })
+                    }
+                }
+                itemsIndexed(couldNot, key = { _, s -> "f-${s.id}" }) { i, song ->
+                    Box(Modifier.animateItem()) {
+                        SongRow(
+                            song = song,
+                            isCurrent = false,
+                            showArt = true,
+                            detail = "not on your server any more",
+                            onClick = { },
+                            onLongClick = { menus.openFor = "f-${song.id}" },
+                            modifier = Modifier.entrance(entrance, 3 + waiting.size + i),
+                        )
+                        if (menus.openFor == "f-${song.id}") {
+                            ContextMenu(
+                                song.title.lowercase(),
+                                listOf(
+                                    ContextMenuItem("try again") { downloads.retry(listOf(song.id)) },
+                                    ContextMenuItem("remove from list") { downloads.cancel(listOf(song.id)) },
+                                ),
+                                menus::close,
+                            )
                         }
                     }
                 }
@@ -212,7 +258,7 @@ fun DownloadsScreen(
                     }
                 }
             }
-            if (allSaved.isEmpty() && waiting.isEmpty()) {
+            if (allSaved.isEmpty() && waiting.isEmpty() && couldNot.isEmpty()) {
                 item(key = "empty") {
                     MusicMessage("hold a plex album, song or playlist and pick download for offline. it's saved here.")
                 }
