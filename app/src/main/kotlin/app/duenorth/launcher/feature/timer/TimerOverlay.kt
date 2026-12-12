@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,8 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.TimerDigitLight
 import app.duenorth.launcher.core.designsystem.TimerLayout
 import app.duenorth.launcher.core.designsystem.TimerMotion
 import app.duenorth.launcher.core.designsystem.components.LineIcon
@@ -102,22 +104,29 @@ fun WorkoutTimerOverlay(
 
 /** A rounded pill: start, again, close, end, resume. [strong] = the main choice (a firmer edge). */
 @Composable
-internal fun PillButton(text: String, onClick: () -> Unit, strong: Boolean, modifier: Modifier = Modifier) {
+internal fun PillButton(text: String, onClick: () -> Unit, strong: Boolean, modifier: Modifier = Modifier, filled: Boolean = false) {
     val colors = DueNorthTheme.colors
     val shape = RoundedCornerShape(TimerLayout.PillHeight / 2)
     Box(
         modifier
             .height(TimerLayout.PillHeight)
             .clip(shape)
-            .border(
-                if (strong) TimerLayout.PillStroke else TimerLayout.PillStrokeSoft,
-                if (strong) colors.text else colors.text.copy(alpha = TimerMotion.SOFT_EDGE_ALPHA),
-                shape,
+            .then(
+                // filled: setup's start, solid lime. Otherwise an outline.
+                if (filled) {
+                    Modifier.background(limeOf(colors.accent))
+                } else {
+                    Modifier.border(
+                        if (strong) TimerLayout.PillStroke else TimerLayout.PillStrokeSoft,
+                        if (strong) colors.text else colors.text.copy(alpha = TimerMotion.SOFT_EDGE_ALPHA),
+                        shape,
+                    )
+                },
             )
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = DueNorthTheme.type.timerWord, color = colors.text)
+        Text(text, style = DueNorthTheme.type.timerWord, color = if (filled) TimerDigitLight.OnLime else colors.text)
     }
 }
 

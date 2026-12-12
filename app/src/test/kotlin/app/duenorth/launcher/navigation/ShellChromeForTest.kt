@@ -50,4 +50,11 @@ class ShellChromeForTest {
         // Deeper music screens never show the gear.
         assertFalse(shellChromeFor(NowPlayingRoute, "sunday", true, musicOnly = true, quickAccessOn = false).settingsShortcut)
     }
+
+    @Test
+    fun `workout's sporty face reaches home's header, nowhere else`() {
+        assertTrue(shellChromeFor(HomeRoute, "sunday", true, sportyHome = true).sporty)
+        assertFalse(shellChromeFor(HomeRoute, "sunday", true).sporty)
+        assertFalse(shellChromeFor(SettingsRoute, "sunday", true, sportyHome = true).sporty)
+    }
 }

@@ -85,6 +85,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.LocalReveal
+import app.duenorth.launcher.core.designsystem.SportyType
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.RevealState
@@ -122,6 +123,8 @@ data class ShellChrome(
     val settingsShortcut: Boolean = false,
     /** The mode dots at the top (home, or the music hub standing in for it). */
     val showModeDots: Boolean = false,
+    /** Title, ghost word, section and scrolling text in the sporty face (workout's home). */
+    val sporty: Boolean = false,
 )
 
 /*
@@ -227,15 +230,19 @@ fun DueNorthShell(
             // layers, each blurred on its own: twice the GPU work every frame while open.)
             Box(Modifier.fillMaxSize().then(menuFrost)) {
                 Box(Modifier.fillMaxSize().then(flipLayer)) {
-                    Marquee(chrome.marquee)
-                    chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
+                    SportyType(enabled = chrome.sporty) {
+                        Marquee(chrome.marquee)
+                        chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
+                    }
                 }
                 // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
                     // Everything that mirrors fades and slides together during a hand switch.
                     Box(Modifier.fillMaxSize().then(flipLayer)) {
-                        ShellTitle(chrome)
-                        SectionWord(chrome.section)
+                        SportyType(enabled = chrome.sporty) {
+                            ShellTitle(chrome)
+                            SectionWord(chrome.section)
+                        }
                         Box(
                             Modifier
                                 .fillMaxSize()

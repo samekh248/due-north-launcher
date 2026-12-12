@@ -25,7 +25,7 @@ import kotlin.math.sin
  */
 class LitDigitsBrush(accent: Color) : ShaderBrush() {
 
-    private val lime = lerp(accent, TimerDigitLight.Boost, TimerDigitLight.BOOST_FRACTION)
+    private val lime = limeOf(accent)
 
     override fun createShader(size: Size): Shader {
         val radians = Math.toRadians(TimerDigitLight.ANGLE_DEG.toDouble())
@@ -46,3 +46,6 @@ class LitDigitsBrush(accent: Color) : ShaderBrush() {
     override fun equals(other: Any?) = other is LitDigitsBrush && other.lime == lime
     override fun hashCode() = lime.hashCode()
 }
+
+/** The mode's accent pushed towards lime: the digits' main colour, and the start button's fill. */
+fun limeOf(accent: Color): Color = lerp(accent, TimerDigitLight.Boost, TimerDigitLight.BOOST_FRACTION)

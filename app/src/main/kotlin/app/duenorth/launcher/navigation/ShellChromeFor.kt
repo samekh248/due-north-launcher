@@ -28,6 +28,8 @@ fun shellChromeFor(
     music: MusicChrome = MusicChrome(),
     musicOnly: Boolean = false,
     quickAccessOn: Boolean = true,
+    /** Home is drawn in the sporty face (workout mode): its header and scrolling text follow. */
+    sportyHome: Boolean = false,
 ): ShellChrome {
     fun ghost(word: String?) = word?.lowercase()?.takeIf { showGhostWord }
     val backToRoot = if (musicOnly) "back to music" else "back to home"
@@ -81,6 +83,7 @@ fun shellChromeFor(
         else -> ShellChrome( // HomeRoute
             title = null, ghostWord = ghost(dayWord), marquee = homeMarquee(marqueeText),
             arrowPointsBack = false, arrowLabel = "all apps", showModeDots = true,
+            sporty = sportyHome,
         )
     }
 }
