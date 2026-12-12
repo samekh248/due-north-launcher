@@ -55,7 +55,8 @@ import kotlinx.coroutines.delay
  *   active downloads                          ← 40sp
  *   4,674 left · 4.1 mb/s                     ← accent: data
  *   downloading                               ← what the queue is doing (or why it's stopped)
- *   ( ⏸ pause )  🗑 cancel all                 ← cancel all asks for a second tap
+ *   timed out                                 ← why the last try failed, when it did
+ *   ( ⏸ pause )  🗑 cancel all                 ← cancel all asks for a second tap; "try now" when stuck
  *   wi-fi only  off                           ← never use mobile data
  *   NOW
  *   [▪] northern lights   42% · 12 of 31 mb   ← hold: cancel
@@ -78,6 +79,7 @@ fun ActiveDownloadsScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Mod
     val progress by downloads.progress.collectAsStateWithLifecycle()
     val state by downloads.state.collectAsStateWithLifecycle()
     val wifiOnly by downloads.wifiOnly.collectAsStateWithLifecycle()
+    val lastError by downloads.lastError.collectAsStateWithLifecycle()
     val plexSongs by plex.songs.collectAsStateWithLifecycle()
     val player by musicPlayer.state.collectAsStateWithLifecycle()
     val colors = DueNorthTheme.colors
@@ -115,6 +117,10 @@ fun ActiveDownloadsScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Mod
                     )
                     if (pending.isNotEmpty()) {
                         Text(stateText(state, wifiOnly), style = type.status, color = colors.textSecondary)
+                        // Why the last try failed, in a few words ("timed out", "server said 401").
+                        if (state == QueueState.NO_SERVER || state == QueueState.NO_NETWORK) {
+                            lastError?.let { Text(it, style = type.status, color = colors.textSecondary) }
+                        }
                     }
                 }
             }
@@ -124,6 +130,9 @@ fun ActiveDownloadsScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Mod
                         Modifier.horizontalScroll(rememberScrollState()).padding(vertical = MusicLayout.ActionRowPaddingCompact).entrance(entrance, 1),
                         horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap),
                     ) {
+                        if (state == QueueState.NO_SERVER || state == QueueState.NO_NETWORK) {
+                            ActionWord("try now", MusicIcons.Download, onClick = downloads::tryNow)
+                        }
                         if (pending.isNotEmpty()) {
                             if (state == QueueState.PAUSED) {
                                 ActionWord("resume", DueNorthIcons.Play, ringed = true, onClick = downloads::resumeAll)

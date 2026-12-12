@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -28,6 +29,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -149,6 +153,23 @@ class PlexDownloads(
     /** Set by the downloader when it stops for a reason of its own (storage, server, network). */
     private val problem = MutableStateFlow<QueueState?>(null)
 
+    private val _lastError = MutableStateFlow<String?>(null)
+    /**
+     * What went wrong last time, in a few words ("timed out", "server said 401"),
+     * or null. Shown under "can't reach your server" so a stuck queue says why.
+     */
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    /** Pokes the in-app downloader out of its wait between tries (see [startInApp]). */
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    /**
+     * Times in a row the server answered with an error for one song. After
+     * [MAX_STRIKES] the song moves to "couldn't download" so it can't hold up
+     * the rest of the queue.
+     */
+    private val strikes = HashMap<String, Int>()
+
     /** Bumped when a downloader starts or stops, so [state] is worked out again. */
     private val drainingTick = MutableStateFlow(0)
 
@@ -201,6 +222,16 @@ class PlexDownloads(
             save()
             kick()
             watchdog()
+            listenForNetwork()
+        }
+    }
+
+    /** A connection came back (or changed): try again now instead of waiting out the pause. */
+    private fun listenForNetwork() {
+        runCatching {
+            connectivity?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = tryNow()
+            })
         }
     }
 
@@ -335,6 +366,14 @@ class PlexDownloads(
     /** Starts the queue again (offline mode was switched off). */
     fun resume() = saveAndKick()
 
+    /** Skips the wait after a failed try and goes again now. */
+    fun tryNow() {
+        if (_pending.value.isEmpty() || _pausedByYou.value) return
+        problem.value = null
+        wake.trySend(Unit)
+        scope.launch { kick() }
+    }
+
     suspend fun removeAll() {
         loaded.await()
         _pending.value = emptySet()
@@ -373,18 +412,33 @@ class PlexDownloads(
         lock.withLock { if (!draining) enqueueJob(delaySec = 0) }
     }
 
+    /**
+     * The in-app downloader. After a failed try (server didn't answer, no
+     * connection) it waits and goes again by itself: 15 s, 30 s, 1 min… up to
+     * 5 min, or straight away when the connection comes back or you tap
+     * "try now". It never depends on Android choosing to run the job.
+     */
     private fun startInApp() {
-        if (inApp?.isActive == true) return
+        if (inApp?.isActive == true) {
+            wake.trySend(Unit)
+            return
+        }
         inApp = scope.launch(Dispatchers.IO) {
-            if (!startDraining()) return@launch
-            val outcome = try {
-                drain(network = null) { false }
-            } finally {
-                withContext(NonCancellable) { stopDraining() }
+            var waitMs = RETRY_FIRST_MS
+            while (isActive) {
+                if (!startDraining()) return@launch // the job is on it
+                val outcome = try {
+                    drain(network = null) { false }
+                } finally {
+                    withContext(NonCancellable) { stopDraining() }
+                }
+                if (outcome == Outcome.DONE) return@launch
+                // Backup in case Android closes the app meanwhile.
+                lock.withLock { if (!draining) enqueueJob(delaySec = RETRY_AFTER_SEC) }
+                while (wake.tryReceive().isSuccess) Unit // forget pokes from before this try
+                withTimeoutOrNull(waitMs) { wake.receive() }
+                waitMs = (waitMs * 2).coerceAtMost(RETRY_MAX_MS)
             }
-            // The connection dropped or the server didn't answer: let the job
-            // try again in a little while (it waits for a connection itself).
-            if (outcome == Outcome.TRY_LATER) lock.withLock { if (!draining) enqueueJob(delaySec = RETRY_AFTER_SEC) }
         }
     }
 
@@ -444,20 +498,39 @@ class PlexDownloads(
             if (song == null) {
                 // No songs at all: not synced yet or signed out, so try later.
                 // Otherwise it's gone from the server.
-                if (plex.songs.value.isEmpty()) return trouble(QueueState.NO_SERVER)
+                if (plex.songs.value.isEmpty()) {
+                    _lastError.value = "plex library not loaded yet"
+                    return trouble(QueueState.NO_SERVER)
+                }
                 couldNotDownload(id)
                 continue
             }
             if (!hasRoom()) return trouble(QueueState.STORAGE_FULL)
-            val url = plex.streamUrl(song) ?: return trouble(QueueState.NO_SERVER)
+            val url = plex.streamUrl(song) ?: run {
+                _lastError.value = "no server address yet"
+                return trouble(QueueState.NO_SERVER)
+            }
             val target = target(song)
             try {
                 if (fetchTo(url, target, id, network)) finished(id, target)
+                strikes.remove(id)
+                _lastError.value = null
             } catch (_: SongGone) {
                 couldNotDownload(id)
-            } catch (_: IOException) {
+            } catch (e: ServerSaid) {
+                // The server answered, but with an error, for this song.
+                Log.w(TAG, "plex answered ${e.code} for $id")
+                _lastError.value = "server said ${e.code}"
+                val count = (strikes[id] ?: 0) + 1
+                strikes[id] = count
+                if (count < MAX_STRIKES) return trouble(QueueState.NO_SERVER)
+                strikes.remove(id)
+                couldNotDownload(id) // and carry on with the next song
+            } catch (e: IOException) {
                 // Connection dropped or the server didn't answer: the .part
                 // file stays, and the next try carries on from there.
+                Log.w(TAG, "download of $id failed", e)
+                _lastError.value = describe(e)
                 return trouble(if (hasNetwork()) QueueState.NO_SERVER else QueueState.NO_NETWORK)
             }
         }
@@ -516,9 +589,9 @@ class PlexDownloads(
             if (code == HttpURLConnection.HTTP_NOT_FOUND || code == HttpURLConnection.HTTP_GONE) throw SongGone()
             if (code == RANGE_NOT_SATISFIABLE) {
                 part.delete() // the part file doesn't match the server's; start over next try
-                throw IOException("plex $code")
+                throw ServerSaid(code)
             }
-            if (code !in 200..299) throw IOException("plex $code")
+            if (code !in 200..299) throw ServerSaid(code)
             problem.value = null
             // 206 = "here's the rest"; 200 = the server sent the whole file, so start over.
             val resumed = code == HttpURLConnection.HTTP_PARTIAL
@@ -555,7 +628,7 @@ class PlexDownloads(
                 part.delete()
                 return@withContext false
             }
-            if (!part.renameTo(target)) throw IOException("couldn't save")
+            if (!part.renameTo(target)) throw IOException("couldn't save the file")
             true
         } finally {
             connection.disconnect()
@@ -581,6 +654,18 @@ class PlexDownloads(
 
     /** The server says this song isn't there any more (404). */
     private class SongGone : IOException()
+
+    /** The server answered, with an error status (401, 500…). */
+    private class ServerSaid(val code: Int) : IOException("server said $code")
+
+    /** A few words for what went wrong, for the downloads manager. */
+    private fun describe(e: IOException): String = when (e) {
+        is java.net.SocketTimeoutException -> "timed out"
+        is java.net.UnknownHostException -> "couldn't find the server's address"
+        is java.net.ConnectException -> "connection refused"
+        is javax.net.ssl.SSLException -> "secure connection failed"
+        else -> e.message?.lowercase()?.take(60) ?: e.javaClass.simpleName.lowercase()
+    }
 
     private suspend fun save() {
         lock.withLock {
@@ -608,7 +693,11 @@ class PlexDownloads(
         /** A song cut off part-way: <id>.flac.part, resumed next time. */
         private const val PART = ".part"
 
+        private const val TAG = "PlexDownloads"
         private const val RETRY_AFTER_SEC = 30L
+        private const val RETRY_FIRST_MS = 15_000L
+        private const val RETRY_MAX_MS = 5 * 60_000L
+        private const val MAX_STRIKES = 3
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000
         private const val RANGE_NOT_SATISFIABLE = 416
