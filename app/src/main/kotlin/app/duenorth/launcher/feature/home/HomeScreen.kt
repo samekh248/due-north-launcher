@@ -91,7 +91,7 @@ fun HomeScreen(
         SavedList.resolve(settings.messagingApps, installed.orEmpty()) { it.settingsKey }
     }
     // The built-in rows you've left on (settings › home › rows on home)…
-    val rows = remember(settings.hiddenHomeRows) { HomeRow.visible(settings) }
+    val rows = remember(settings.mode) { HomeRow.visible(settings) }
     // …and your pinned apps (settings › home › pinned apps), still installed, in order.
     val pinned = remember(settings.pinnedApps, installed) {
         SavedList.resolve(settings.pinnedApps, installed.orEmpty()) { it.settingsKey }
@@ -191,8 +191,8 @@ fun HomeScreen(
                             messagesOpen -> "fold messaging apps"
                             else -> "show messaging apps"
                         },
-                        // Rows you can switch off get a menu with "hide from home" (phone and messages can't be hidden).
-                        onLongClick = if (pin.alwaysOn) {
+                        // Rows you can switch off get a menu with "hide from home" (in everyday, phone and messages can't be hidden).
+                        onLongClick = if (pin.lockedIn(settings.mode)) {
                             null
                         } else {
                             {
@@ -200,7 +200,7 @@ fun HomeScreen(
                                 menuFor = pin.name
                             }
                         },
-                        onLongClickLabel = if (pin.alwaysOn) null else "more options",
+                        onLongClickLabel = if (pin.lockedIn(settings.mode)) null else "more options",
                         leading = if (pin == HomeRow.Music) {
                             { MusicRowLeading(showPlayer, isPlaying = playing?.isPlaying == true) }
                         } else {
