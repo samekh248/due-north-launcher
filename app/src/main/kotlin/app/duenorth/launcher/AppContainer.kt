@@ -1,5 +1,6 @@
 package app.duenorth.launcher
 
+import app.duenorth.launcher.data.timer.WorkoutTimer
 import android.app.Application
 import app.duenorth.launcher.data.apps.AppIconLoader
 import app.duenorth.launcher.data.apps.AppsRepository
@@ -77,6 +78,9 @@ class AppContainer(app: Application) {
     val nowPlaying = NowPlayingRepository(app, notificationStatus, musicPlayer, appScope) // our player, or other apps (notification access)
     val calendar = CalendarRepository(app)                          // today's events (READ_CALENDAR)
     val defaultLauncher = DefaultLauncher(app)                      // are we the home app? (no permission)
+
+    // The workout timer on home (feature/timer): shared by the widget and the full-screen clock.
+    val workoutTimer = WorkoutTimer(app, appScope)
 
     init {
         // Album art switched on: albums that had no cover get another look.

@@ -311,7 +311,9 @@ val Licences = listOf(
 fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String = when (this) {
     SettingsCategory.Home -> if (s.musicOnly) "${s.mode.name} opens to music" else listOfNotNull(
         s.mode.name.takeIf { s.modes.size > 1 },
-        HomeRow.visible(s).size.let { on -> if (on == HomeRow.entries.size) "all rows on" else "$on of ${HomeRow.entries.size} rows on" },
+        // Rows that start off (the timer) are counted on their own, so "all rows on" still means the usual ones.
+        HomeRow.visible(s).count { !it.startsOff }.let { on -> if (on == RegularRows) "all rows on" else "$on of $RegularRows rows on" },
+        "timer on".takeIf { HomeRow.Timer.isOnIn(s.mode) },
         s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
         "quick access off".takeUnless { s.arrowShortcutsOn },
         s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
@@ -583,7 +585,7 @@ private fun homeRowItems(
         if (row.lockedIn(mode)) {
             add(SettingItem.Locked(key, row.label, row.alwaysOnReason(messengerCount), HOME_ROW_SEARCH))
         } else {
-            val on = row.name !in mode.hiddenHomeRows
+            val on = row.isOnIn(mode)
             val sub = if (row.essential) row.otherModeReason(messengerCount) else row.description
             add(SettingItem.Toggle(key, row.label, sub, on, HOME_ROW_SEARCH) { updateMode { it.toggleHomeRow(row) } })
         }
@@ -610,6 +612,9 @@ private fun everyModeItems(
     },
 )
 
+/** How many rows are on out of the box (everything but the start-off ones, like the timer). */
+private val RegularRows = HomeRow.entries.count { !it.startsOff }
+
 /** What each built-in row does, as the line under its switch. */
 private val HomeRow.description: String
     get() = when (this) {
@@ -618,6 +623,7 @@ private val HomeRow.description: String
         HomeRow.Browser -> "your default browser"
         HomeRow.Calendar -> "today's events and your next alarm"
         HomeRow.Maps -> "your default maps app"
+        HomeRow.Timer -> "a workout clock · emom, amrap, tabata and more"
         HomeRow.Phone, HomeRow.Messages -> ""
     }
 

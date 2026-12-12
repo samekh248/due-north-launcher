@@ -37,6 +37,12 @@ data class LauncherMode(
     val opensTo: ModeRoot = ModeRoot.Home,
     /** Built-in rows switched off in this mode, by HomeRow name ("Camera"…). */
     val hiddenHomeRows: Set<String> = emptySet(),
+    /**
+     * Rows that start off and you switch on (the workout timer), by HomeRow name.
+     * null = this mode's defaults (the timer is on in workout only), so modes
+     * saved before the timer existed get it in workout without a migration.
+     */
+    val addedHomeRows: Set<String>? = null,
     /** Your own app rows, in order (component names, see SavedList). */
     val pinnedApps: List<String> = emptyList(),
     /** Apps around the arrow when you hold it (see QuickAccessList for the empty / "none" rules). */
@@ -55,6 +61,9 @@ data class LauncherMode(
     val marqueeText: String? = null,
 ) {
     val builtIn: Boolean get() = id in Modes.BUILT_IN_IDS
+
+    /** The start-off rows that are on in this mode (see [addedHomeRows]). */
+    val shownAddedRows: Set<String> get() = addedHomeRows ?: Modes.defaultAddedRows(id)
 }
 
 /**
@@ -108,6 +117,9 @@ object Modes {
         ),
         LauncherMode(MUSIC, "music", opensTo = ModeRoot.Music),
     )
+
+    /** Start-off rows a mode shows until you change them: the timer, in workout. */
+    fun defaultAddedRows(id: String): Set<String> = if (id == WORKOUT) setOf("Timer") else emptySet()
 
     /** A built-in mode as it came out of the box (for "reset"), or null for one of yours. */
     fun original(id: String): LauncherMode? = builtIns.firstOrNull { it.id == id }

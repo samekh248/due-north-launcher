@@ -3,6 +3,7 @@ package app.duenorth.launcher.feature.home
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.provider.AlarmClock
 import android.provider.CallLog
 import android.provider.MediaStore
 import android.view.View
@@ -56,6 +57,7 @@ import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.SavedList
 import app.duenorth.launcher.feature.appmenu.AppContextMenu
+import app.duenorth.launcher.feature.timer.TimerWidget
 
 @Composable
 fun HomeScreen(
@@ -167,7 +169,16 @@ fun HomeScreen(
                         .graphicsLayer { alpha = if (pin == HomeRow.Messages) 1f else othersAlpha }
                         .trackLaunchBounds(bounds),
                 ) {
-                    ListRow(
+                    // The workout timer is a live widget, not an app (feature/timer/TimerWidget.kt).
+                    if (pin == HomeRow.Timer) {
+                        TimerWidget(
+                            iconTint = homeIcon,
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menuFor = pin.name
+                            },
+                        )
+                    } else ListRow(
                         name = pin.label,
                         icon = pin.icon,
                         iconTint = homeIcon,
@@ -347,6 +358,8 @@ private fun intentFor(context: Context, item: HomeRow, hasMissedCalls: Boolean):
         HomeRow.Calendar -> defaults.launchIntentFor(Job.Calendar)
         HomeRow.Maps -> defaults.launchIntentFor(Job.Maps)
         HomeRow.Music -> defaults.launchIntentFor(Job.Music)
+        // Never used: the timer row opens our own timer. Here only so every row has an answer.
+        HomeRow.Timer -> Intent(AlarmClock.ACTION_SHOW_TIMERS)
     }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
