@@ -17,13 +17,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -126,15 +125,22 @@ internal fun TimerClockScreen(timer: WorkoutTimer, prefs: TimerPrefs) {
                 }
             },
     ) {
-        // The accent glow behind the digits, over the frosted home.
+        // The accent washes the whole screen, over the frosted home: strongest in the
+        // middle behind the digits, a little softer towards the edges, never gone.
         Box(
             Modifier
-                .align(Alignment.Center)
-                .offset(x = -TimerLayout.GlowSize / 6)
-                .size(TimerLayout.GlowSize)
-                .graphicsLayer { alpha = glow }
-                .blur(TimerLayout.GlowSize / 5)
-                .background(colors.accent, CircleShape),
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to colors.accent,
+                            1f to colors.accent.copy(alpha = TimerMotion.GLOW_EDGE_FRACTION),
+                            center = center,
+                            radius = size.maxDimension * 0.75f,
+                        ),
+                        alpha = glow,
+                    )
+                },
         )
 
         // The words keep clear of the camera cutout and (when you peek at them) the system bars.
@@ -353,12 +359,16 @@ private fun FitDigits(text: String, template: String, style: TextStyle, modifier
             IntSize(maxOf(a.width, b.width), maxOf(a.height, b.height))
         }
         val scale = minOf(constraints.maxWidth / size.width.toFloat(), constraints.maxHeight / size.height.toFloat()) * FIT_SAFETY
+        // Lime, lit from the top left. The brush wins over any flat colour.
+        val accent = DueNorthTheme.colors.accent
+        val brush = remember(accent) { LitDigitsBrush(accent) }
         Text(
             text = text,
-            style = probe.copy(fontSize = (PROBE_SP * scale).sp),
-            color = DueNorthTheme.colors.text,
+            style = probe.copy(fontSize = (PROBE_SP * scale).sp, brush = brush),
             maxLines = 1,
             softWrap = false,
+            // Italic digits lean past their box on the right: draw them whole rather than clip.
+            overflow = TextOverflow.Visible,
             // TalkBack reads the time out when it changes, politely, between other speech.
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )

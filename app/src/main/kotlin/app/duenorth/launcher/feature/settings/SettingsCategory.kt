@@ -299,6 +299,7 @@ interface SettingsActions {
 val Licences = listOf(
     "outfit · sil open font licence 1.1",
     "inter · sil open font licence 1.1",
+    "kanit · sil open font licence 1.1",
     "jetpack compose & androidx · apache 2.0",
     "kotlin & kotlinx · apache 2.0",
     "haze (blur) · apache 2.0",

@@ -1,5 +1,6 @@
 package app.duenorth.launcher.core.designsystem
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /*
@@ -11,7 +12,7 @@ import androidx.compose.ui.unit.dp
  *   │   12:00          │ ──────▶ │                  │
  *   │   emom · 12 × 1:00│        │      0:38        │  ← timerDigits
  *   └──────────────────┘         │      work        │  ← timerWord, accent
- *                                │ ▬▬▬▬▬▬▭▭▭▭▭▭     │  ← round ticks
+ *                                │ ▬▬▬▬▬▬▭▭▭▭▭▭     │  ← round ticks, over an accent wash
  *                                └──────────────────┘
  */
 object TimerLayout {
@@ -47,8 +48,6 @@ object TimerLayout {
     val CloseButton = 48.dp
     val CloseGlyph = 22.dp
     val CloseStroke = 1.6.dp
-    /** The accent glow behind the clock: bright during work, softer otherwise. */
-    val GlowSize = 620.dp
     /** The clock's digits fill the screen's width (or height) less this, on each side. */
     val DigitsPadding = 12.dp
 }
@@ -63,6 +62,8 @@ object TimerMotion {
     const val GLOW_ALPHA = 0.30f
     /** Rest, lead-in, paused, done: the green stays, just softer. */
     const val GLOW_REST_ALPHA = 0.14f
+    /** The wash at the screen's edges, as a share of its strength in the middle. */
+    const val GLOW_EDGE_FRACTION = 0.6f
     /** The last 3 seconds of a round: each number lands with a small pulse. */
     const val PULSE_SCALE = 1.06f
     const val PULSE_MS = 220
@@ -81,4 +82,28 @@ object TimerMotion {
     const val BEEP_VOLUME = 90
     const val SHORT_BEEP_MS = 120
     const val LONG_BEEP_MS = 450
+}
+
+/*
+ * How the countdown digits are coloured (canvas board 18, option "e5b3"):
+ * lime, lit from the top left.
+ *
+ *   ╲ white  ── a thin highlight on the top-left corner
+ *    ╲ lime  ── the mode's accent, pushed towards lime so it pops off the green wash
+ *     ╲ gray ── a touch of lowlight at the very bottom right
+ *
+ * The digits are data (the time), so the accent is allowed here.
+ */
+object TimerDigitLight {
+    /** The gradient's direction, CSS style: 0 = up, 90 = right, 180 = down. 160 = down and a little right. */
+    const val ANGLE_DEG = 160f
+    val Highlight = Color(0xFFFFFFFF)
+    val Lowlight = Color(0xFF8E939C)
+    /** Mixed into the accent so it reads as bright lime (or a brighter orange, pink, blue in other modes). */
+    val Boost = Color(0xFFE8FF3A)
+    const val BOOST_FRACTION = 0.30f
+    /** Where each colour sits along the gradient, 0 = top-left corner, 1 = bottom-right. */
+    const val HIGHLIGHT_STOP = 0.07f
+    const val ACCENT_START = 0.22f
+    const val ACCENT_END = 0.72f
 }

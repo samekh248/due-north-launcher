@@ -225,3 +225,5 @@ storage permission) and keeps a screen-sized private copy of the one photo.
 ## Fonts
 
 Outfit and Inter are bundled (SIL Open Font License, see `licenses/`).
+The workout timer uses Kanit Bold and ExtraBold Italic (same licence), cut down to
+Latin and given tabular digits by `tools/make_timer_font.py`.
