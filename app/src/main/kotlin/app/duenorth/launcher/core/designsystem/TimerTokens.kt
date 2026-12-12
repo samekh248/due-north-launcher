@@ -2,6 +2,7 @@ package app.duenorth.launcher.core.designsystem
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /*
  * Sizes and timings for the workout timer (feature/timer, canvas "Workout timer").
@@ -38,7 +39,9 @@ object TimerLayout {
     val PillStrokeSoft = 1.2.dp
     /** − and + beside the setup numbers. */
     val StepperButton = 48.dp
-    val StepperNumberWidth = 150.dp
+    /** Fits "15:00" in the timer's wide italic digits at full size; longer caps shrink to fit. */
+    val StepperNumberWidth = 184.dp
+    val StepperNumberMinSize = 28.sp
     val StepperGap = 18.dp
     /** Space between the setup's groups. */
     val SetupGap = 26.dp

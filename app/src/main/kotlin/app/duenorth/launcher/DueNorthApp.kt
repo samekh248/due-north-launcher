@@ -40,6 +40,7 @@ import androidx.navigation3.ui.NavDisplay
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.ModeMotion
+import app.duenorth.launcher.core.designsystem.SportyType
 import app.duenorth.launcher.core.designsystem.SwipeDirection
 import app.duenorth.launcher.core.designsystem.TimerMotion
 import app.duenorth.launcher.core.designsystem.components.DueNorthShell
@@ -293,20 +294,23 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         transitionSpec = { modeSwitchTransition(fullMotion, modeShiftIn, modeShiftOut) },
                                         label = "modeSwitch",
                                     ) { modeId ->
-                                        HomeScreen(
-                                            settings = settings.copy(activeModeId = modeId),
-                                            // Opening music from home starts on music home.
-                                            onOpenMusic = {
-                                                musicPivot = MusicPivot.Home.ordinal
-                                                navigator.openMusic()
-                                            },
-                                            onOpenNowPlaying = navigator::openNowPlaying,
-                                            onOpenSettings = navigator::openSettings,
-                                            onSwipeToAllApps = {
-                                                panSideways = true
-                                                navigator.openAllApps()
-                                            },
-                                        )
+                                        // Workout's home is drawn in the sporty face; other modes keep the usual fonts.
+                                        SportyType(enabled = Modes.usesSportyType(modeId)) {
+                                            HomeScreen(
+                                                settings = settings.copy(activeModeId = modeId),
+                                                // Opening music from home starts on music home.
+                                                onOpenMusic = {
+                                                    musicPivot = MusicPivot.Home.ordinal
+                                                    navigator.openMusic()
+                                                },
+                                                onOpenNowPlaying = navigator::openNowPlaying,
+                                                onOpenSettings = navigator::openSettings,
+                                                onSwipeToAllApps = {
+                                                    panSideways = true
+                                                    navigator.openAllApps()
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                                 entry<AllAppsRoute> { route ->

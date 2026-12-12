@@ -63,6 +63,17 @@ object DueNorthTheme {
         @Composable @ReadOnlyComposable get() = LocalHand.current
 }
 
+/**
+ * Draws [content] in the sporty face (Kanit italic, see [sporty]) when [enabled]:
+ * workout mode's home uses it. Only the text styles change; colours, motion and sizes stay.
+ */
+@Composable
+fun SportyType(enabled: Boolean = true, content: @Composable () -> Unit) {
+    if (!enabled) return content()
+    val type = LocalTypography.current
+    CompositionLocalProvider(LocalTypography provides remember(type) { type.sporty() }, content = content)
+}
+
 @Composable
 fun DueNorthTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
     // isSystemInDarkTheme() reads the current Configuration, which Compose
