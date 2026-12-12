@@ -121,6 +121,9 @@ object Modes {
     /** Start-off rows a mode shows until you change them: the timer, in workout. */
     fun defaultAddedRows(id: String): Set<String> = if (id == WORKOUT) setOf("Timer") else emptySet()
 
+    /** Modes whose home is drawn in the sporty face (Kanit italic, like the workout timer). */
+    fun usesSportyType(id: String): Boolean = id == WORKOUT
+
     /** A built-in mode as it came out of the box (for "reset"), or null for one of yours. */
     fun original(id: String): LauncherMode? = builtIns.firstOrNull { it.id == id }
 

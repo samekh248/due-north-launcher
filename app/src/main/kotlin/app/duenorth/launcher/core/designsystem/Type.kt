@@ -53,13 +53,19 @@ val Inter = FontFamily(
 )
 
 /**
- * The workout timer's sporty face: Kanit, bold italic, leaning forward like it's running.
+ * The sporty face: Kanit italic, leaning forward like it's running. Used by the
+ * workout timer, and by home's rows in workout mode ([sporty]).
  * Our copy is cut down to Latin and has tabular digits added (every digit the same
- * width, so the countdown doesn't wobble): see tools/make_timer_font.py.
+ * width, so a countdown doesn't wobble): see tools/make_timer_font.py.
  */
 val KanitTimer = FontFamily(
+    Font(R.font.kanit_timer_w300_italic, FontWeight.Light, FontStyle.Italic),
+    Font(R.font.kanit_timer_w400_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.kanit_timer_w500_italic, FontWeight.Medium, FontStyle.Italic),
+    Font(R.font.kanit_timer_w600_italic, FontWeight.SemiBold, FontStyle.Italic),
     Font(R.font.kanit_timer_w700_italic, FontWeight.Bold, FontStyle.Italic),
     Font(R.font.kanit_timer_w800_italic, FontWeight.ExtraBold, FontStyle.Italic),
+    Font(R.font.kanit_timer_w900_italic, FontWeight.Black, FontStyle.Italic),
 )
 
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
@@ -210,3 +216,34 @@ private const val LIGHT_THEME_EXTRA_STEPS = 1
  */
 private fun FontWeight.heavier(steps: Int): FontWeight =
     FontWeight((weight + steps * 100).coerceAtMost(900))
+
+/**
+ * The same typography in the sporty face (workout mode's home, see SportyType in
+ * Theme.kt). Every style keeps its size and spacing; the family becomes Kanit
+ * italic and the weight goes [SPORTY_WEIGHT_STEPS] heavier, so thin names
+ * (Light) become Medium: sporty, but still lighter than the timer's digits.
+ */
+fun DueNorthTypography.sporty(): DueNorthTypography {
+    fun TextStyle.kanit(): TextStyle = copy(
+        fontFamily = KanitTimer,
+        fontStyle = FontStyle.Italic,
+        fontWeight = (fontWeight ?: FontWeight.Normal).heavier(SPORTY_WEIGHT_STEPS),
+    )
+    return copy(
+        title = title.kanit(),
+        titleSmall = titleSmall.kanit(),
+        ghost = ghost.kanit(),
+        marquee = marquee.kanit(),
+        section = section.kanit(),
+        itemName = itemName.kanit(),
+        itemNameSmall = itemNameSmall.kanit(),
+        status = status.kanit(),
+        label = label.kanit(),
+        switchWord = switchWord.kanit(),
+        choiceWord = choiceWord.kanit(),
+        nowPlayingTitle = nowPlayingTitle.kanit(),
+    )
+}
+
+/** Light → Medium, Normal → SemiBold. */
+private const val SPORTY_WEIGHT_STEPS = 2
