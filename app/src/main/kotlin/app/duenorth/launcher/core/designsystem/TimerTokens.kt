@@ -1,5 +1,6 @@
 package app.duenorth.launcher.core.designsystem
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /*
@@ -81,4 +82,28 @@ object TimerMotion {
     const val BEEP_VOLUME = 90
     const val SHORT_BEEP_MS = 120
     const val LONG_BEEP_MS = 450
+}
+
+/*
+ * How the countdown digits are coloured (canvas board 18, option "e5b3"):
+ * lime, lit from the top left.
+ *
+ *   ╲ white  ── a thin highlight on the top-left corner
+ *    ╲ lime  ── the mode's accent, pushed towards lime so it pops off the green wash
+ *     ╲ gray ── a touch of lowlight at the very bottom right
+ *
+ * The digits are data (the time), so the accent is allowed here.
+ */
+object TimerDigitLight {
+    /** The gradient's direction, CSS style: 0 = up, 90 = right, 180 = down. 160 = down and a little right. */
+    const val ANGLE_DEG = 160f
+    val Highlight = Color(0xFFFFFFFF)
+    val Lowlight = Color(0xFF8E939C)
+    /** Mixed into the accent so it reads as bright lime (or a brighter orange, pink, blue in other modes). */
+    val Boost = Color(0xFFE8FF3A)
+    const val BOOST_FRACTION = 0.30f
+    /** Where each colour sits along the gradient, 0 = top-left corner, 1 = bottom-right. */
+    const val HIGHLIGHT_STOP = 0.07f
+    const val ACCENT_START = 0.22f
+    const val ACCENT_END = 0.72f
 }

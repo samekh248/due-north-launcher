@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -358,12 +359,16 @@ private fun FitDigits(text: String, template: String, style: TextStyle, modifier
             IntSize(maxOf(a.width, b.width), maxOf(a.height, b.height))
         }
         val scale = minOf(constraints.maxWidth / size.width.toFloat(), constraints.maxHeight / size.height.toFloat()) * FIT_SAFETY
+        // Lime, lit from the top left. The brush wins over any flat colour.
+        val accent = DueNorthTheme.colors.accent
+        val brush = remember(accent) { LitDigitsBrush(accent) }
         Text(
             text = text,
-            style = probe.copy(fontSize = (PROBE_SP * scale).sp),
-            color = DueNorthTheme.colors.text,
+            style = probe.copy(fontSize = (PROBE_SP * scale).sp, brush = brush),
             maxLines = 1,
             softWrap = false,
+            // Italic digits lean past their box on the right: draw them whole rather than clip.
+            overflow = TextOverflow.Visible,
             // TalkBack reads the time out when it changes, politely, between other speech.
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )

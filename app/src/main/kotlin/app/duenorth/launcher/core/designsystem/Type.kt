@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -27,6 +28,7 @@ import app.duenorth.launcher.R
  *
  * Bundling (rather than downloadable Google Fonts) keeps the launcher fully
  * offline. Licences: /licenses (SIL Open Font License).
+ * The timer also bundles Kanit (see KanitTimer below).
  */
 
 /** Display face: titles, item names, ghost word. */
@@ -48,6 +50,16 @@ val Inter = FontFamily(
     Font(R.font.inter_w700, FontWeight.Bold),
     Font(R.font.inter_w800, FontWeight.ExtraBold),
     Font(R.font.inter_w900, FontWeight.Black),
+)
+
+/**
+ * The workout timer's sporty face: Kanit, bold italic, leaning forward like it's running.
+ * Our copy is cut down to Latin and has tabular digits added (every digit the same
+ * width, so the countdown doesn't wobble): see tools/make_timer_font.py.
+ */
+val KanitTimer = FontFamily(
+    Font(R.font.kanit_timer_w700_italic, FontWeight.Bold, FontStyle.Italic),
+    Font(R.font.kanit_timer_w800_italic, FontWeight.ExtraBold, FontStyle.Italic),
 )
 
 /** Named text styles. Screens pick a role (e.g. `itemName`), never a raw size. */
@@ -107,38 +119,38 @@ data class DueNorthTypography(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 33.sp,
     ),
     /*
-     * The workout timer (feature/timer) is bold sans serif throughout, so it
-     * reads from across the gym: Inter ExtraBold digits, Inter Bold words.
-     * tnum = tabular figures: every digit is the same width, so "1:11" and
-     * "0:58" don't jiggle sideways as the seconds tick.
+     * The workout timer (feature/timer) is sporty throughout, so it reads from
+     * across the gym: Kanit ExtraBold Italic digits and words, Kanit Bold Italic
+     * small text. Kanit has no tnum feature, so our copy of the font has tabular
+     * digits built in: "1:11" and "0:58" are the same width.
      */
     /**
-     * The full-screen countdown: Inter ExtraBold. 136 is only the starting
-     * point: the clock grows it to fill the screen (FitDigits). Spacing and
-     * line height are in em, so they grow with it.
+     * The full-screen countdown. 136 is only the starting point: the clock
+     * grows it to fill the screen (FitDigits). Spacing and line height are
+     * in em, so they grow with it.
      */
     val timerDigits: TextStyle = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 136.sp, lineHeight = 1.1.em,
-        letterSpacing = (-0.03).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+        fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 136.sp, lineHeight = 1.1.em,
+        letterSpacing = (-0.01).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
     ),
-    /** The 3-2-1 before it starts: Inter ExtraBold, grown to fit like the countdown. */
+    /** The 3-2-1 before it starts, grown to fit like the countdown. */
     val timerLeadIn: TextStyle = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 240.sp, lineHeight = 1.1.em,
-        letterSpacing = (-0.03).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+        fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 240.sp, lineHeight = 1.1.em,
+        letterSpacing = (-0.01).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
     ),
-    /** The widget on home and the setup numbers: Inter ExtraBold 56. */
+    /** The widget on home and the setup numbers: 56. */
     val timerNumber: TextStyle = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 56.sp, lineHeight = 62.sp,
-        letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum", textDirection = TextDirection.Ltr,
+        fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 56.sp, lineHeight = 62.sp,
+        letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum", textDirection = TextDirection.Ltr,
     ),
-    /** The timer's small words: choices, recent setups, hints. Inter Bold 15. */
+    /** The timer's small words: choices, recent setups, hints. 15. */
     val timerSmall: TextStyle = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 22.sp,
+        fontFamily = KanitTimer, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic, fontSize = 15.sp, lineHeight = 22.sp,
         textDirection = TextDirection.Ltr,
     ),
-    /** "work", "rest", "6 rounds", "+1 round", "start": Inter Bold 28. */
+    /** "work", "rest", "6 rounds", "+1 round", "start": 28. */
     val timerWord: TextStyle = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp,
+        fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 28.sp, lineHeight = 34.sp,
         letterSpacing = (-0.3).sp, textDirection = TextDirection.Ltr,
     ),
 )
