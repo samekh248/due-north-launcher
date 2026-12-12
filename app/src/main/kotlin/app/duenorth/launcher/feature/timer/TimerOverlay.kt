@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,7 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +35,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.TimerLayout
 import app.duenorth.launcher.core.designsystem.TimerMotion
 import app.duenorth.launcher.core.designsystem.components.LineIcon
+import app.duenorth.launcher.core.designsystem.components.acrylicSheet
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.data.timer.TimerScreen
 
@@ -50,13 +50,21 @@ import app.duenorth.launcher.data.timer.TimerScreen
  *     └──── back or × ───────┴───────────────┘
  *
  * Opening: a short rise and fade (reduce motion: a cross-fade).
+ *
+ * Behind it, home goes to acrylic exactly like quick access does: blurred
+ * (DueNorthApp) with the same glass tint and grain on top (acrylicSheet),
+ * so your mode's glow (the green in workout) shows through. The sheet runs
+ * edge to edge, under the status and navigation bars; only the content keeps
+ * clear of them (and of the camera cutout).
  */
 @Composable
-fun WorkoutTimerOverlay() {
+fun WorkoutTimerOverlay(
+    /** 0 → 1 as the timer opens: how much of the acrylic sheet to draw (home is blurred to match, in DueNorthApp). */
+    frost: () -> Float,
+) {
     val timer = appContainer().workoutTimer
     val screen by timer.screen.collectAsStateWithLifecycle()
     val prefs by timer.prefs.collectAsStateWithLifecycle()
-    val colors = DueNorthTheme.colors
     val fullMotion = DueNorthTheme.motion.fullMotion
 
     BackHandler(enabled = screen != TimerScreen.Closed) { timer.close() }
@@ -74,14 +82,18 @@ fun WorkoutTimerOverlay() {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(colors.background.copy(alpha = TimerMotion.SHEET_ALPHA))
+                .acrylicSheet(frost)
                 // Touches stop here: nothing behind the timer reacts while it's open.
-                .pointerInput(Unit) { detectTapGestures { } }
-                .windowInsetsPadding(WindowInsets.systemBars),
+                .pointerInput(Unit) { detectTapGestures { } },
         ) {
+            // The clock draws its glow across the whole sheet, so it gets the insets to keep its words clear of.
             when (shown) {
-                TimerScreen.Setup -> TimerSetupScreen(timer, prefs)
-                TimerScreen.Clock -> if (prefs.run != null) TimerClockScreen(timer, prefs) else TimerSetupScreen(timer, prefs)
+                TimerScreen.Setup -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { TimerSetupScreen(timer, prefs) }
+                TimerScreen.Clock -> if (prefs.run != null) {
+                    TimerClockScreen(timer, prefs)
+                } else {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { TimerSetupScreen(timer, prefs) }
+                }
                 TimerScreen.Closed -> Unit
             }
         }
