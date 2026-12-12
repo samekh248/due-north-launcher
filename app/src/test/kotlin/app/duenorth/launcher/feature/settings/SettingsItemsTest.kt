@@ -176,7 +176,7 @@ class SettingsItemsTest {
     }
 
     @Test
-    fun `every built-in row can be switched off except phone, messages and settings`() {
+    fun `in everyday, every built-in row can be switched off except phone, messages and settings`() {
         val home = items(SettingsCategory.Home)
         val locked = home.filterIsInstance<SettingItem.Locked>().map { it.key }
         assertEquals(listOf("row/Phone", "row/Messages", "row/settings"), locked)
@@ -235,10 +235,19 @@ class SettingsItemsTest {
     }
 
     @Test
-    fun `phone and messages stay on even if a backup says they're hidden`() {
-        val mode = LauncherMode("my-1", "test", hiddenHomeRows = setOf("Phone", "Messages", "Music"))
+    fun `in everyday, phone and messages stay on even if a backup says they're hidden`() {
+        val mode = LauncherMode(Modes.EVERYDAY, "everyday", hiddenHomeRows = setOf("Phone", "Messages", "Music"))
         assertEquals(HomeRow.entries - HomeRow.Music, HomeRow.visible(mode))
         assertEquals(mode, mode.toggleHomeRow(HomeRow.Phone))
+    }
+
+    @Test
+    fun `other modes can hide phone, messages and music`() {
+        val workout = LauncherMode(Modes.WORKOUT, "workout")
+        val trimmed = workout.toggleHomeRow(HomeRow.Phone).toggleHomeRow(HomeRow.Messages).toggleHomeRow(HomeRow.Music)
+        assertEquals(HomeRow.entries - HomeRow.Phone - HomeRow.Messages - HomeRow.Music, HomeRow.visible(trimmed))
+        // And they come back.
+        assertEquals(HomeRow.entries, HomeRow.visible(trimmed.toggleHomeRow(HomeRow.Phone).toggleHomeRow(HomeRow.Messages).toggleHomeRow(HomeRow.Music)))
     }
 
     @Test

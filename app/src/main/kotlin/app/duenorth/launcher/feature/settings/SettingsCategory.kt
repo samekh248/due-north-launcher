@@ -580,11 +580,12 @@ private fun homeRowItems(
     add(SettingItem.Label("rows_label", "rows on home"))
     HomeRow.entries.forEach { row ->
         val key = "row/${row.name}"
-        if (row.alwaysOn) {
+        if (row.lockedIn(mode)) {
             add(SettingItem.Locked(key, row.label, row.alwaysOnReason(messengerCount), HOME_ROW_SEARCH))
         } else {
             val on = row.name !in mode.hiddenHomeRows
-            add(SettingItem.Toggle(key, row.label, row.description, on, HOME_ROW_SEARCH) { updateMode { it.toggleHomeRow(row) } })
+            val sub = if (row.essential) row.otherModeReason(messengerCount) else row.description
+            add(SettingItem.Toggle(key, row.label, sub, on, HOME_ROW_SEARCH) { updateMode { it.toggleHomeRow(row) } })
         }
     }
     // Settings left home for quick access; it only comes back when quick access is off.
@@ -620,7 +621,18 @@ private val HomeRow.description: String
         HomeRow.Phone, HomeRow.Messages -> ""
     }
 
-/** Why phone and messages can't be switched off, plus what messages does right now. */
+/** Phone and messages outside everyday: what they do, and that everyday keeps them. */
+private fun HomeRow.otherModeReason(messengerCount: Int): String = when (this) {
+    HomeRow.Phone -> "missed calls show here · always on in everyday"
+    HomeRow.Messages -> when (messengerCount) {
+        0 -> "opens your default texting app · always on in everyday"
+        1 -> "opens your messenger · always on in everyday"
+        else -> "unfolds your $messengerCount messengers · always on in everyday"
+    }
+    else -> ""
+}
+
+/** Why phone and messages can't be switched off in everyday, plus what messages does right now. */
 private fun HomeRow.alwaysOnReason(messengerCount: Int): String = when (this) {
     HomeRow.Phone -> "a phone can always call · missed calls show here"
     HomeRow.Messages -> when (messengerCount) {
