@@ -96,6 +96,7 @@ class AppContainer(app: Application) {
                 if (wasOffline && !offline) {
                     artwork.forgetMissing()
                     plex.sync()
+                    plexDownloads.resume() // downloads wait while offline mode is on
                 }
                 wasOffline = offline
             }

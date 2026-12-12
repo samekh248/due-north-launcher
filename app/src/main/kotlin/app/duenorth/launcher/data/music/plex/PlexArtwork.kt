@@ -5,6 +5,8 @@ import app.duenorth.launcher.data.music.online.OnlineHttp
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -16,8 +18,19 @@ class PlexArtwork(context: Context, private val plex: PlexAccount) {
 
     fun cached(key: String): File? = file(key).takeIf { it.isFile && it.length() > 0 }
 
+    /**
+     * At most a few covers come from the server at once. A playlist is often
+     * the same album many rows in a row: the rows queue here, and all but the
+     * first find the saved file when their turn comes instead of fetching it again.
+     */
+    private val fetches = Semaphore(MAX_AT_ONCE)
+
     suspend fun fetch(key: String): File? {
         cached(key)?.let { return it }
+        return fetches.withPermit { cached(key) ?: download(key) }
+    }
+
+    private suspend fun download(key: String): File? {
         val url = plex.artworkUrl(key, SIZE_PX) ?: return null
         val response = try {
             OnlineHttp.get(url, mapOf("Accept" to "image/*"))
@@ -42,5 +55,6 @@ class PlexArtwork(context: Context, private val plex: PlexAccount) {
     private companion object {
         /** One size for everything: sharp at now playing's full width, small on disk. */
         const val SIZE_PX = 640
+        const val MAX_AT_ONCE = 4
     }
 }

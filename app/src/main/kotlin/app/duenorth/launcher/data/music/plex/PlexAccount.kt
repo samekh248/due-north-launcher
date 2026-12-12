@@ -14,6 +14,7 @@ import app.duenorth.launcher.data.storage.JsonFile
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -207,21 +208,35 @@ class PlexAccount(
 
     private var signIn: Job? = null
 
+    /** Done once the saved account, songs and playlists are read from disk (see init). */
+    private val loaded = CompletableDeferred<Unit>()
+
+    /**
+     * Waits until the saved account and songs are read. Background work (the
+     * download worker) can start in a fresh process, before init has finished:
+     * without this it would see "no songs, not signed in".
+     */
+    suspend fun awaitLoaded() = loaded.await()
+
     init {
         scope.launch {
-            setup = savedSetup.read() ?: Setup().also { savedSetup.write(it) }
-            tokens = withContext(Dispatchers.IO) { secrets.read() }?.let { runCatching { json.decodeFromString(Secrets.serializer(), it) }.getOrNull() }
-            if (tokens != null) {
-                File(context.filesDir, "music/plex-library.json").delete() // the old v1 copy
-                serverPlaylists = mergeDuplicates(savedPlaylists.read().orEmpty())
-                setLibraries(savedSongs.read().orEmpty())
-                _state.value = signedIn()
-                // Fresh copy in the background; the saved one shows meanwhile.
-                // The launcher's process restarts often (Android reclaims memory),
-                // so a copy from the last hour is fresh enough: no re-download.
-                // settings › music › plex › sync now always reads the server.
-                if (setup.serverId != null && isStale()) sync()
-            }
+            try { load() } finally { loaded.complete(Unit) }
+        }
+    }
+
+    private suspend fun load() {
+        setup = savedSetup.read() ?: Setup().also { savedSetup.write(it) }
+        tokens = withContext(Dispatchers.IO) { secrets.read() }?.let { runCatching { json.decodeFromString(Secrets.serializer(), it) }.getOrNull() }
+        if (tokens != null) {
+            File(context.filesDir, "music/plex-library.json").delete() // the old v1 copy
+            serverPlaylists = mergeDuplicates(savedPlaylists.read().orEmpty())
+            setLibraries(savedSongs.read().orEmpty())
+            _state.value = signedIn()
+            // Fresh copy in the background; the saved one shows meanwhile.
+            // The launcher's process restarts often (Android reclaims memory),
+            // so a copy from the last hour is fresh enough: no re-download.
+            // settings › music › plex › sync now always reads the server.
+            if (setup.serverId != null && isStale()) sync()
         }
     }
 
@@ -562,6 +577,9 @@ class PlexAccount(
         if (remotePath.isEmpty()) return null
         return "$base${remotePath}?X-Plex-Token=${OnlineHttp.encode(token)}&X-Plex-Client-Identifier=${OnlineHttp.encode(setup.clientId)}"
     }
+
+    /** True in settings › music › plex offline mode: nothing streams or downloads. */
+    val isOffline: Boolean get() = offline()
 
     /** Looks a Plex song up by id (for the player service, which only gets ids). */
     fun song(id: String): Song? = songsById[id]

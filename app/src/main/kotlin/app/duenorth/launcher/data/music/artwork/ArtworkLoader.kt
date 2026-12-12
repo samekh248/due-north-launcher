@@ -13,6 +13,7 @@ import app.duenorth.launcher.data.music.plex.PlexAccount
 import app.duenorth.launcher.data.music.plex.PlexArtwork
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -88,6 +89,22 @@ class ArtworkLoader(
         return withContext(Dispatchers.IO) { decodeFile(file, sizePx) }?.also { cache.put(k, it) }
     }
 
+    /**
+     * [load], but a Plex cover that didn't arrive (server busy or slow to
+     * answer) gets a couple more tries while the caller is still waiting,
+     * i.e. while its row is on screen. Without this the row kept its
+     * placeholder until you scrolled away and back.
+     */
+    suspend fun loadPatiently(key: String, sizePx: Int): Bitmap? {
+        load(key, sizePx)?.let { return it }
+        if (!key.startsWith(PlexAccount.ART_PREFIX)) return null
+        for (wait in PLEX_RETRY_MS) {
+            delay(wait)
+            load(key, sizePx)?.let { return it }
+        }
+        return null
+    }
+
     /** Forget "no picture" answers, e.g. after online look-ups are switched on. */
     fun forgetMissing() = missing.evictAll()
 
@@ -147,6 +164,9 @@ class ArtworkLoader(
     companion object {
         private const val ALBUM = "album:"
         private const val SMALL_PX = 256
+
+        /** Waits between tries for a Plex cover (see [loadPatiently]). */
+        private val PLEX_RETRY_MS = listOf(3_000L, 10_000L)
 
         fun albumKey(albumId: Long) = "$ALBUM$albumId"
 

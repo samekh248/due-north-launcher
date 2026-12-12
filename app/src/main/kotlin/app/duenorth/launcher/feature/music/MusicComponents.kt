@@ -98,7 +98,7 @@ fun AlbumArt(artworkKey: String, title: String, modifier: Modifier = Modifier, l
             // its old value when the keys change, so start over from this song's picture,
             // or the last song's cover would stay up.
             value = loader.cached(artworkKey, px)?.asImageBitmap()
-            if (value == null && artworkKey.isNotEmpty()) value = loader.load(artworkKey, px)?.asImageBitmap()
+            if (value == null && artworkKey.isNotEmpty()) value = loader.loadPatiently(artworkKey, px)?.asImageBitmap()
         }
         Box(
             Modifier
