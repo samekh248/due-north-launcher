@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
  *   │   12:00          │ ──────▶ │                  │
  *   │   emom · 12 × 1:00│        │      0:38        │  ← timerDigits
  *   └──────────────────┘         │      work        │  ← timerWord, accent
- *                                │ ▬▬▬▬▬▬▭▭▭▭▭▭     │  ← round ticks
+ *                                │ ▬▬▬▬▬▬▭▭▭▭▭▭     │  ← round ticks, over an accent wash
  *                                └──────────────────┘
  */
 object TimerLayout {
@@ -47,8 +47,6 @@ object TimerLayout {
     val CloseButton = 48.dp
     val CloseGlyph = 22.dp
     val CloseStroke = 1.6.dp
-    /** The accent glow behind the clock: bright during work, softer otherwise. */
-    val GlowSize = 620.dp
     /** The clock's digits fill the screen's width (or height) less this, on each side. */
     val DigitsPadding = 12.dp
 }
@@ -63,6 +61,8 @@ object TimerMotion {
     const val GLOW_ALPHA = 0.30f
     /** Rest, lead-in, paused, done: the green stays, just softer. */
     const val GLOW_REST_ALPHA = 0.14f
+    /** The wash at the screen's edges, as a share of its strength in the middle. */
+    const val GLOW_EDGE_FRACTION = 0.6f
     /** The last 3 seconds of a round: each number lands with a small pulse. */
     const val PULSE_SCALE = 1.06f
     const val PULSE_MS = 220
