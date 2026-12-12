@@ -53,7 +53,13 @@ import app.duenorth.launcher.data.music.library.songCount
  *   ▮▮ northern lights         4:05  ← playing: accent bars
  */
 @Composable
-fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
+fun AlbumScreen(
+    albumId: String,
+    onOpenArtist: (String) -> Unit,
+    onOpenNowPlaying: () -> Unit,
+    onOpenActiveDownloads: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val container = appContainer()
     val libraryState by container.musicLibrary.state.collectAsStateWithLifecycle()
     val player by container.musicPlayer.state.collectAsStateWithLifecycle()
@@ -106,7 +112,7 @@ fun AlbumScreen(albumId: String, onOpenArtist: (String) -> Unit, onOpenNowPlayin
                     ActionWord("queue", MusicIcons.Plus, onClick = { musicPlayer.addToQueue(album.songs) })
                     ActionWord("playlist", MusicIcons.Playlist, onClick = { menus.addingToPlaylist = album.songs })
                     // Plex albums: save them for offline (or take the copy off the phone).
-                    downloadItem(album.songs)?.let { item ->
+                    downloadItem(album.songs, onOpenActiveDownloads)?.let { item ->
                         ActionWord(if (item.label == "download for offline") "download" else item.label, MusicIcons.Download, onClick = item.onClick)
                     }
                 }

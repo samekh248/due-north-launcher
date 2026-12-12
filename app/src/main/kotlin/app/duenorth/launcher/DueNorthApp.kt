@@ -56,6 +56,7 @@ import app.duenorth.launcher.data.timer.TimerScreen
 import app.duenorth.launcher.feature.allapps.AllAppsScreen
 import app.duenorth.launcher.feature.home.HomeScreen
 import app.duenorth.launcher.feature.home.rememberArrowShortcuts
+import app.duenorth.launcher.feature.music.ActiveDownloadsScreen
 import app.duenorth.launcher.feature.music.AlbumScreen
 import app.duenorth.launcher.feature.music.ArtistScreen
 import app.duenorth.launcher.feature.music.DownloadsScreen
@@ -74,6 +75,7 @@ import app.duenorth.launcher.feature.timer.WorkoutTimerOverlay
 import app.duenorth.launcher.navigation.AlbumRoute
 import app.duenorth.launcher.navigation.AllAppsRoute
 import app.duenorth.launcher.navigation.ArtistRoute
+import app.duenorth.launcher.navigation.ActiveDownloadsRoute
 import app.duenorth.launcher.navigation.DownloadsRoute
 import app.duenorth.launcher.navigation.HomeRoute
 import app.duenorth.launcher.navigation.MusicChrome
@@ -332,7 +334,11 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                     DownloadsScreen(
                                         onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
                                         onOpenNowPlaying = navigator::openNowPlaying,
+                                        onOpenActive = { navigator.open(ActiveDownloadsRoute) },
                                     )
+                                }
+                                entry<ActiveDownloadsRoute> {
+                                    ActiveDownloadsScreen(onOpenNowPlaying = navigator::openNowPlaying)
                                 }
                                 entry<PlaylistRoute> { route ->
                                     PlaylistScreen(
@@ -341,6 +347,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         onOpenArtist = { navigator.open(ArtistRoute(it)) },
                                         onDeleted = navigator::back,
                                         onOpenNowPlaying = navigator::openNowPlaying,
+                                        onOpenActiveDownloads = { navigator.open(ActiveDownloadsRoute) },
                                     )
                                 }
                                 entry<AlbumRoute> { route ->
@@ -348,6 +355,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         albumId = route.albumId,
                                         onOpenArtist = { navigator.open(ArtistRoute(it)) },
                                         onOpenNowPlaying = navigator::openNowPlaying,
+                                        onOpenActiveDownloads = { navigator.open(ActiveDownloadsRoute) },
                                     )
                                 }
                                 entry<ArtistRoute> { route ->

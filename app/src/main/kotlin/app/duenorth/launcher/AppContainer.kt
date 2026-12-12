@@ -58,7 +58,7 @@ class AppContainer(app: Application) {
     val lyrics = LyricsRepository(app) { settingsRepository.settings.value?.onlineLyrics == true } // synced lyrics (LRCLIB)
     // Plex: your server's music, streamed or downloaded (data/music/plex/).
     val plex = PlexAccount(app, appScope) { settingsRepository.settings.value?.plexOffline == true } // sign-in, server, its songs
-    val plexDownloads = PlexDownloads(app, appScope)                // songs saved for offline
+    val plexDownloads = PlexDownloads(app, appScope, plex)              // songs saved for offline
     val plexArtwork = PlexArtwork(app, plex)                        // the server's covers, saved
     val artwork = ArtworkLoader(app, onlineArtwork, plexArtwork) { settingsRepository.settings.value?.onlineAlbumArt == true } // album art
     val musicLibrary = LibraryRepository(
