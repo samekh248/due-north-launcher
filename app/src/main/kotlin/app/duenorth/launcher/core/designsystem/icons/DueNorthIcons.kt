@@ -71,6 +71,12 @@ object DueNorthIcons {
     val Modes by lazy {
         lineIcon("modes", "M7.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0", "M14.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0", "M21.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0")
     }
+    /** The workout timer on home: a stopwatch. */
+    val Timer by lazy {
+        lineIcon("timer", "M20 13a8 8 0 1 1-16 0a8 8 0 1 1 16 0", "M12 9v4", "M10 2h4", "M18.5 5.5L20 4", stroke = THIN)
+    }
+    /** Close (×) on the timer screens. */
+    val Close by lazy { lineIcon("close", "M6 6l12 12", "M18 6L6 18", stroke = BOLD) }
     val Home by lazy { lineIcon("home", "M4 11l8-7 8 7v9h-5v-6h-6v6H4z") }
     /** A palette (settings › look). */
     val Look by lazy {

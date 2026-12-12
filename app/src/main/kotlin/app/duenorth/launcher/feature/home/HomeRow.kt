@@ -17,13 +17,24 @@ import app.duenorth.launcher.data.settings.Modes
  * away in the mode dots. The settings row (not in this enum: it opens our own
  * screen) is always reachable, so you can always get back to settings.
  *
+ * [startsOff] rows (the workout timer) are the other way round: off until
+ * you switch them on, except where a mode turns them on out of the box
+ * (Modes.defaultAddedRows: the timer in workout).
+ *
  * What home shows, top to bottom:
  *
- *   built-in rows that are on   music · phone · messages · camera …
+ *   built-in rows that are on   timer · music · phone · messages · camera …
  *   your pinned apps            spotify · notion …        (settings › home › pinned apps)
  *   settings                    always last
  */
-enum class HomeRow(val label: String, val icon: ImageVector, val essential: Boolean = false) {
+enum class HomeRow(
+    val label: String,
+    val icon: ImageVector,
+    val essential: Boolean = false,
+    val startsOff: Boolean = false,
+) {
+    /** The workout timer (feature/timer): a live clock widget, not an app. */
+    Timer("timer", DueNorthIcons.Timer, startsOff = true),
     Music("music", DueNorthIcons.Music),
     Phone("phone", DueNorthIcons.Phone, essential = true),
     Messages("messages", DueNorthIcons.Messages, essential = true),
@@ -32,6 +43,13 @@ enum class HomeRow(val label: String, val icon: ImageVector, val essential: Bool
     Calendar("calendar", DueNorthIcons.Calendar),
     Maps("maps", DueNorthIcons.Maps),
     ;
+
+    /** Whether [mode] shows this row. */
+    fun isOnIn(mode: LauncherMode): Boolean = when {
+        lockedIn(mode) -> true
+        startsOff -> name in mode.shownAddedRows
+        else -> name !in mode.hiddenHomeRows
+    }
 
     /** True when this row can't be hidden in [mode]: phone and messages, in everyday only. */
     fun lockedIn(mode: LauncherMode): Boolean = essential && mode.id == Modes.EVERYDAY
@@ -42,13 +60,17 @@ enum class HomeRow(val label: String, val icon: ImageVector, val essential: Bool
 
         /** The built-in rows [mode] shows, in order. */
         fun visible(mode: LauncherMode): List<HomeRow> =
-            entries.filter { it.lockedIn(mode) || it.name !in mode.hiddenHomeRows }
+            entries.filter { it.isOnIn(mode) }
     }
 }
 
 /** Shows or hides one row in this mode. Rows locked in this mode ignore it. */
 fun LauncherMode.toggleHomeRow(row: HomeRow): LauncherMode = when {
     row.lockedIn(this) -> this
+    row.startsOff -> {
+        val shown = shownAddedRows
+        copy(addedHomeRows = if (row.name in shown) shown - row.name else shown + row.name)
+    }
     row.name in hiddenHomeRows -> copy(hiddenHomeRows = hiddenHomeRows - row.name)
     else -> copy(hiddenHomeRows = hiddenHomeRows + row.name)
 }

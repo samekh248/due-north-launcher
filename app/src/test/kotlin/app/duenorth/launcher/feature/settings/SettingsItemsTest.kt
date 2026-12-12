@@ -184,7 +184,7 @@ class SettingsItemsTest {
         assertTrue(camera.on)
         camera.onFlip()
         assertEquals(setOf("Camera"), actions.settings.hiddenHomeRows)
-        assertEquals(HomeRow.entries - HomeRow.Camera, HomeRow.visible(actions.settings))
+        assertEquals(HomeRow.entries - HomeRow.Timer - HomeRow.Camera, HomeRow.visible(actions.settings))
         // Search finds rows by what you'd want to do with them.
         assertTrue(searchSettings("hide camera", all()).any { it.item.key == "row/Camera" })
     }
@@ -237,7 +237,7 @@ class SettingsItemsTest {
     @Test
     fun `in everyday, phone and messages stay on even if a backup says they're hidden`() {
         val mode = LauncherMode(Modes.EVERYDAY, "everyday", hiddenHomeRows = setOf("Phone", "Messages", "Music"))
-        assertEquals(HomeRow.entries - HomeRow.Music, HomeRow.visible(mode))
+        assertEquals(HomeRow.entries - HomeRow.Timer - HomeRow.Music, HomeRow.visible(mode))
         assertEquals(mode, mode.toggleHomeRow(HomeRow.Phone))
     }
 
@@ -248,6 +248,21 @@ class SettingsItemsTest {
         assertEquals(HomeRow.entries - HomeRow.Phone - HomeRow.Messages - HomeRow.Music, HomeRow.visible(trimmed))
         // And they come back.
         assertEquals(HomeRow.entries, HomeRow.visible(trimmed.toggleHomeRow(HomeRow.Phone).toggleHomeRow(HomeRow.Messages).toggleHomeRow(HomeRow.Music)))
+    }
+
+    @Test
+    fun `the timer is on in workout out of the box, and off elsewhere until you switch it on`() {
+        val workout = Modes.builtIns.first { it.id == Modes.WORKOUT }
+        val everyday = Modes.builtIns.first { it.id == Modes.EVERYDAY }
+        assertEquals(HomeRow.Timer, HomeRow.visible(workout).first())
+        assertTrue(HomeRow.Timer !in HomeRow.visible(everyday))
+        // A workout mode saved before the timer existed (no addedHomeRows) still gets it.
+        assertTrue(HomeRow.Timer in HomeRow.visible(workout.copy(addedHomeRows = null)))
+        // Switching it off in workout sticks; switching it on in everyday sticks.
+        assertTrue(HomeRow.Timer !in HomeRow.visible(workout.toggleHomeRow(HomeRow.Timer)))
+        assertTrue(HomeRow.Timer in HomeRow.visible(everyday.toggleHomeRow(HomeRow.Timer)))
+        // Hiding it doesn't touch the usual hidden rows.
+        assertEquals(workout.hiddenHomeRows, workout.toggleHomeRow(HomeRow.Timer).hiddenHomeRows)
     }
 
     @Test

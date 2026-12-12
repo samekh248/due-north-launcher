@@ -106,6 +106,37 @@ data class DueNorthTypography(
     val nowPlayingTitle: TextStyle = TextStyle(
         fontFamily = Outfit, fontWeight = FontWeight.Light, fontSize = 30.sp, lineHeight = 33.sp,
     ),
+    /*
+     * The workout timer (feature/timer) is bold sans serif throughout, so it
+     * reads from across the gym: Inter ExtraBold digits, Inter Bold words.
+     * tnum = tabular figures: every digit is the same width, so "1:11" and
+     * "0:58" don't jiggle sideways as the seconds tick.
+     */
+    /** The full-screen countdown: Inter ExtraBold 136. */
+    val timerDigits: TextStyle = TextStyle(
+        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 136.sp, lineHeight = 150.sp,
+        letterSpacing = (-4).sp, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+    ),
+    /** The 3-2-1 before it starts: Inter ExtraBold 240. */
+    val timerLeadIn: TextStyle = TextStyle(
+        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 240.sp, lineHeight = 250.sp,
+        letterSpacing = (-6).sp, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+    ),
+    /** The widget on home and the setup numbers: Inter ExtraBold 56. */
+    val timerNumber: TextStyle = TextStyle(
+        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 56.sp, lineHeight = 62.sp,
+        letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum", textDirection = TextDirection.Ltr,
+    ),
+    /** The timer's small words: choices, recent setups, hints. Inter Bold 15. */
+    val timerSmall: TextStyle = TextStyle(
+        fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 22.sp,
+        textDirection = TextDirection.Ltr,
+    ),
+    /** "work", "rest", "6 rounds", "+1 round", "start": Inter Bold 28. */
+    val timerWord: TextStyle = TextStyle(
+        fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp,
+        letterSpacing = (-0.3).sp, textDirection = TextDirection.Ltr,
+    ),
 )
 
 /**
@@ -147,6 +178,7 @@ fun dueNorthTypography(lightTheme: Boolean, alignRight: Boolean): DueNorthTypogr
         switchWord = base.switchWord.adjust(),
         choiceWord = base.choiceWord.adjust(),
         nowPlayingTitle = base.nowPlayingTitle.adjust(),
+        // The timer's styles stay as drawn: already bold, and centred or left-aligned on purpose.
     )
 }
 
