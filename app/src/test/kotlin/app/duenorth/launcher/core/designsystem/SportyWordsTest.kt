@@ -14,7 +14,7 @@ class SportyWordsTest {
         assertEquals(green.red, day.red, 0.01f)
         assertEquals(green.green, day.green, 0.01f)
         assertEquals(green.blue, day.blue, 0.01f)
-        assertEquals(SportyWords.DAY_ALPHA, day.alpha, 0.001f)
+        assertEquals(SportyWords.DAY_ALPHA, day.alpha, 0.01f) // alpha is stored in 8 bits: 0.30 comes back as 0.298 or 0.302
     }
 
     @Test
@@ -25,7 +25,7 @@ class SportyWordsTest {
         assertEquals(lime.red, marquee.red, 0.01f)
         assertEquals(lime.green, marquee.green, 0.01f)
         assertEquals(lime.blue, marquee.blue, 0.01f)
-        assertEquals(SportyWords.MARQUEE_ALPHA, marquee.alpha, 0.001f)
+        assertEquals(SportyWords.MARQUEE_ALPHA, marquee.alpha, 0.01f) // alpha is stored in 8 bits: 0.30 comes back as 0.298 or 0.302
         // More red and more green than the accent: a step towards yellow.
         assertTrue(marquee.red > green.red)
         assertTrue(marquee.green > green.green)
