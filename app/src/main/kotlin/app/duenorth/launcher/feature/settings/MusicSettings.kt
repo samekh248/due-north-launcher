@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
+import app.duenorth.launcher.feature.music.stateText
 import app.duenorth.launcher.data.music.library.LibraryState
 import app.duenorth.launcher.data.music.library.formatLongDuration
 import app.duenorth.launcher.data.music.library.songCount
@@ -46,10 +47,13 @@ data class MusicOptions(
     val onPlexSignOut: () -> Unit = {},
     val onRemoveDownloads: () -> Unit = {},
     val onOpenDownloads: () -> Unit = {},
+    /** "downloading · 4,674 left", or null when nothing is queued. */
+    val activeDownloads: String? = null,
+    val onOpenActiveDownloads: () -> Unit = {},
 )
 
 @Composable
-fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}): MusicOptions {
+fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}, onOpenActiveDownloads: () -> Unit = {}): MusicOptions {
     val container = appContainer()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -63,6 +67,10 @@ fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}): MusicOptions {
     val plex by container.plex.state.collectAsStateWithLifecycle()
     val downloaded by container.plexDownloads.downloaded.collectAsStateWithLifecycle()
     val downloadBytes by produceState(0L, downloaded.size) { value = container.plexDownloads.sizeBytes() }
+    val pending by container.plexDownloads.pending.collectAsStateWithLifecycle()
+    val failed by container.plexDownloads.failed.collectAsStateWithLifecycle()
+    val queueState by container.plexDownloads.state.collectAsStateWithLifecycle()
+    val wifiOnly by container.plexDownloads.wifiOnly.collectAsStateWithLifecycle()
 
     val library = (libraryState as? LibraryState.Ready)?.library?.takeIf { !it.isEmpty }?.let { lib ->
         val count = NumberFormat.getIntegerInstance().format(lib.songs.size)
@@ -98,6 +106,12 @@ fun rememberMusicOptions(onOpenDownloads: () -> Unit = {}): MusicOptions {
         },
         onRemoveDownloads = { scope.launch { container.plexDownloads.removeAll() } },
         onOpenDownloads = onOpenDownloads,
+        activeDownloads = if (pending.isEmpty() && failed.isEmpty()) null else listOfNotNull(
+            stateText(queueState, wifiOnly),
+            pending.size.takeIf { it > 0 }?.let { "${NumberFormat.getIntegerInstance().format(it)} left" },
+            failed.size.takeIf { it > 0 }?.let { "$it couldn't download" },
+        ).joinToString(" · "),
+        onOpenActiveDownloads = onOpenActiveDownloads,
     )
 }
 
@@ -180,6 +194,7 @@ private fun plexItems(
  *
  *   signed in to plex   offline mode        ( ●)   only downloaded songs show and play
  *                       manage downloads     ▸     1.2 gb saved for offline
+ *                       active downloads     ▸     downloading · 4,674 left
  *   no plex             works offline       (●)    locked: songs on the phone never need internet
  */
 private fun offlineItems(
@@ -199,6 +214,12 @@ private fun offlineItems(
                 "plex_downloads", "manage downloads",
                 music.downloads?.let { "$it saved for offline · see, play or remove them" } ?: "nothing saved yet",
                 music.onOpenDownloads, extraSearch = "offline storage remove",
+            ),
+            // The download queue, from anywhere in music: pause, reorder, cancel, wi-fi only.
+            SettingItem.Action(
+                "plex_active_downloads", "active downloads",
+                music.activeDownloads ?: "nothing downloading",
+                music.onOpenActiveDownloads, extraSearch = "download queue pause cancel wifi progress",
             ),
         )
     } else {

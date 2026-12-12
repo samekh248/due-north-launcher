@@ -377,10 +377,18 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                     QueueScreen(onOpenNowPlaying = navigator::back)
                                 }
                                 entry<SettingsRoute> {
-                                    SwipeHome(swipeHome) { SettingsScreen(onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) }, onOpenDownloads = { navigator.open(DownloadsRoute) }) }
+                                    SwipeHome(swipeHome) { SettingsScreen(
+                                        onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) },
+                                        onOpenDownloads = { navigator.open(DownloadsRoute) },
+                                        onOpenActiveDownloads = { navigator.open(ActiveDownloadsRoute) },
+                                    ) }
                                 }
                                 entry<SettingsCategoryRoute> { route ->
-                                    SwipeHome(swipeHome) { SettingsCategoryScreen(category = route.category, onOpenDownloads = { navigator.open(DownloadsRoute) }) }
+                                    SwipeHome(swipeHome) { SettingsCategoryScreen(
+                                        category = route.category,
+                                        onOpenDownloads = { navigator.open(DownloadsRoute) },
+                                        onOpenActiveDownloads = { navigator.open(ActiveDownloadsRoute) },
+                                    ) }
                                 }
                             },
                         )
