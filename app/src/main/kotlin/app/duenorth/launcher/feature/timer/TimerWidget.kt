@@ -41,7 +41,7 @@ import app.duenorth.launcher.data.timer.clock
  * The timer's row on home (canvas boards 1 and 9). No name: the clock icon,
  * as tall as the whole widget, says what it is, and the digits do the talking.
  *
- *   ┌────┐ 12:00                       ← the whole workout, before you start
+ *   ┌────┐ --:--                       ← nothing running or paused
  *   │ ◷  │ emom · 12 × 1:00 · tap to start
  *   └────┘
  *
@@ -67,7 +67,8 @@ fun TimerWidget(
 
     val digits = when {
         run != null && snapshot != null -> if (snapshot.phase == ClockPhase.LeadIn) clock(snapshot.shownSec) else digitsFor(snapshot)
-        else -> prefs.setup.totalSec()?.let(::clock) ?: "0:00"
+        // Nothing running or paused: a blank clock face, so a time only shows when one is live.
+        else -> IDLE_DIGITS
     }
     val line = if (run != null && snapshot != null) widgetLine(run, snapshot) else "${prefs.setup.summary()} · tap to start"
     val showBar = snapshot != null && !snapshot.countsUp && snapshot.phase in setOf(ClockPhase.Work, ClockPhase.Rest)
@@ -85,7 +86,7 @@ fun TimerWidget(
                 onClick = timer::openFromHome,
             )
             // One sentence for TalkBack instead of three separate bits.
-            .semantics(mergeDescendants = true) { contentDescription = "timer, $digits, $line" }
+            .semantics(mergeDescendants = true) { contentDescription = if (run != null) "timer, $digits, $line" else "timer, not running, $line" }
             .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical)
             // IntrinsicSize.Min makes the row exactly as tall as its text, so the
             // icon's fillMaxHeight below means "as tall as the text", not "the whole screen".
@@ -124,3 +125,6 @@ fun TimerWidget(
         }
     }
 }
+
+/** The widget's time when no timer is running or paused. */
+private const val IDLE_DIGITS = "--:--"
