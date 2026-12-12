@@ -1,6 +1,8 @@
 package app.duenorth.launcher.feature.timer
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -198,12 +200,17 @@ private fun Stepper(label: String, value: String, onLess: () -> Unit, onMore: ()
         Text(label.uppercase(), style = type.label, color = colors.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TimerLayout.StepperGap)) {
             RoundButton("−", "less $label", onLess)
-            Text(
+            // autoSize: drawn at the full size when it fits, a step smaller when it doesn't
+            // (a 1:30:00 cap), so the number is never cut off.
+            BasicText(
                 value,
-                style = type.timerNumber,
-                color = colors.text,
-                textAlign = TextAlign.Center,
+                style = type.timerNumber.copy(color = colors.text, textAlign = TextAlign.Center),
                 maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = TimerLayout.StepperNumberMinSize,
+                    maxFontSize = type.timerNumber.fontSize,
+                ),
                 modifier = Modifier.width(TimerLayout.StepperNumberWidth).semantics { contentDescription = "$label, $value" },
             )
             RoundButton("+", "more $label", onMore)
