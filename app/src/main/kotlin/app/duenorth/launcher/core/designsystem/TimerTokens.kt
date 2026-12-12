@@ -1,6 +1,7 @@
 package app.duenorth.launcher.core.designsystem
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -120,4 +121,35 @@ object TimerDigitLight {
     const val HIGHLIGHT_STOP = 0.07f
     const val ACCENT_START = 0.22f
     const val ACCENT_END = 0.72f
+}
+
+/** The mode's accent pushed towards lime: the digits' main colour, the start button's fill,
+ *  and workout home's scrolling text (see [SportyWords]). */
+fun limeOf(accent: Color): Color = lerp(accent, TimerDigitLight.Boost, TimerDigitLight.BOOST_FRACTION)
+
+/*
+ * Workout home's two big background words (canvas board 21, option "b"):
+ *
+ *   ┌──────────────────────────────┐
+ *   │ push · pull · legs           │ ← scrolling text: lime (the timer digits' colour)
+ *   │ saturday                     │ ← day word: the mode's green
+ *   │   timer                      │
+ *   │   0:38                       │
+ *
+ * Everywhere else they're faint white (colors.ghost / colors.marquee). Here they
+ * take the mode's colour, a little stronger than the white so the colour reads,
+ * but still well behind the rows. Both follow the mode's accent, so a workout
+ * mode you've set to orange gets orange and a brighter orange.
+ *
+ * The day word and your scrolling text are data (today, your words), so the
+ * accent is allowed here.
+ */
+object SportyWords {
+    /** Opacity of the day word, in the mode's accent. (White ghost: 0.06.) */
+    const val DAY_ALPHA = 0.22f
+    /** Opacity of the scrolling text, in limeOf(accent). (White marquee: 0.11.) */
+    const val MARQUEE_ALPHA = 0.30f
+
+    fun day(accent: Color): Color = accent.copy(alpha = DAY_ALPHA)
+    fun marquee(accent: Color): Color = limeOf(accent).copy(alpha = MARQUEE_ALPHA)
 }

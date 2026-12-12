@@ -86,6 +86,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.LocalReveal
 import app.duenorth.launcher.core.designsystem.SportyType
+import app.duenorth.launcher.core.designsystem.SportyWords
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.RevealState
@@ -231,8 +232,8 @@ fun DueNorthShell(
             Box(Modifier.fillMaxSize().then(menuFrost)) {
                 Box(Modifier.fillMaxSize().then(flipLayer)) {
                     SportyType(enabled = chrome.sporty) {
-                        Marquee(chrome.marquee)
-                        chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift) }
+                        Marquee(chrome.marquee, sporty = chrome.sporty)
+                        chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift, sporty = chrome.sporty) }
                     }
                 }
                 // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
@@ -502,7 +503,10 @@ private fun SectionWord(section: String?) {
 
 /** The faint giant word (day of week, or settings section) behind the title. */
 @Composable
-private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
+private fun GhostWord(word: String, parallax: Int, drift: Boolean, sporty: Boolean = false) {
+    // Workout home: the mode's green instead of faint white (SportyWords).
+    val colors = DueNorthTheme.colors
+    val color = if (sporty) SportyWords.day(colors.accent) else colors.ghost
     val fullMotion = DueNorthTheme.motion.fullMotion
     // Now playing: the word glides left and back over ~40 s, like a slow
     // camera pan. Off with reduce motion or battery saver (ambient motion).
@@ -550,7 +554,7 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
         Text(
             text = text,
             style = DueNorthTheme.type.ghost,
-            color = DueNorthTheme.colors.ghost,
+            color = color,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
@@ -578,7 +582,7 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean) {
  * It fades in and out when it appears, changes, or you leave home.
  */
 @Composable
-private fun Marquee(text: String?) {
+private fun Marquee(text: String?, sporty: Boolean = false) {
     AnimatedContent(
         targetState = text,
         transitionSpec = {
@@ -601,16 +605,18 @@ private fun Marquee(text: String?) {
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(top = DueNorthLayout.MarqueeTop),
     ) { words ->
-        if (words != null) MarqueeLine(words)
+        if (words != null) MarqueeLine(words, sporty)
     }
 }
 
 @Composable
-private fun MarqueeLine(text: String) {
+private fun MarqueeLine(text: String, sporty: Boolean) {
     val scrolling = DueNorthTheme.motion.fullMotion
     val density = LocalDensity.current
     val style = DueNorthTheme.type.marquee
-    val color = DueNorthTheme.colors.marquee
+    // Workout home: lime, the timer digits' colour, instead of faint white (SportyWords).
+    val colors = DueNorthTheme.colors
+    val color = if (sporty) SportyWords.marquee(colors.accent) else colors.marquee
     val restPx = with(density) { DueNorthLayout.GhostStart.roundToPx() }
     val gapPx = with(density) { DueNorthLayout.MarqueeGap.roundToPx() }
 

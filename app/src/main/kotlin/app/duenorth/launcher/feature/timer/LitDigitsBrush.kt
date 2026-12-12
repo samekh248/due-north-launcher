@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.lerp
 import app.duenorth.launcher.core.designsystem.TimerDigitLight
+import app.duenorth.launcher.core.designsystem.limeOf
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -46,6 +46,3 @@ class LitDigitsBrush(accent: Color) : ShaderBrush() {
     override fun equals(other: Any?) = other is LitDigitsBrush && other.lime == lime
     override fun hashCode() = lime.hashCode()
 }
-
-/** The mode's accent pushed towards lime: the digits' main colour, and the start button's fill. */
-fun limeOf(accent: Color): Color = lerp(accent, TimerDigitLight.Boost, TimerDigitLight.BOOST_FRACTION)
