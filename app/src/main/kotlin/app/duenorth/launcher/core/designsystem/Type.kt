@@ -144,6 +144,16 @@ data class DueNorthTypography(
         fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 240.sp, lineHeight = 1.1.em,
         letterSpacing = (-0.01).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
     ),
+    /** Setup's main number (canvas board 20): drawn lime, drag it up or down. Shrinks to fit. */
+    val timerSetupBig: TextStyle = TextStyle(
+        fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 112.sp, lineHeight = 1.05.em,
+        letterSpacing = (-0.01).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+    ),
+    /** Setup's other numbers (rounds, rest): smaller, white. */
+    val timerSetupSecond: TextStyle = TextStyle(
+        fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 76.sp, lineHeight = 1.05.em,
+        letterSpacing = (-0.01).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+    ),
     /** The widget on home and the setup numbers: 56. */
     val timerNumber: TextStyle = TextStyle(
         fontFamily = KanitTimer, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, fontSize = 56.sp, lineHeight = 62.sp,

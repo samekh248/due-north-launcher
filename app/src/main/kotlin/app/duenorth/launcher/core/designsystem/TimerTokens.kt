@@ -37,12 +37,19 @@ object TimerLayout {
     val PillHeight = 58.dp
     val PillStroke = 2.dp
     val PillStrokeSoft = 1.2.dp
-    /** − and + beside the setup numbers. */
-    val StepperButton = 48.dp
-    /** Fits "15:00" in the timer's wide italic digits at full size; longer caps shrink to fit. */
-    val StepperNumberWidth = 184.dp
-    val StepperNumberMinSize = 28.sp
-    val StepperGap = 18.dp
+    /** Setup's big numbers: how far a drag goes for one notch up or down. */
+    val DragNotch = 18.dp
+    /** Preset and saved-workout chips. */
+    val ChipHeight = 44.dp
+    val ChipPaddingHorizontal = 16.dp
+    val ChipGap = 8.dp
+    /** Space between a big number and its chips, and between field blocks. */
+    val ValueChipsGap = 10.dp
+    val FieldGap = 28.dp
+    /** The smallest a setup number shrinks to when it doesn't fit (a 1:30:00 cap). */
+    val SetupNumberMinSize = 28.sp
+    /** Width of the small-caps titles beside the options (lead-in, sounds, buzz). */
+    val ChoiceLabelWidth = 96.dp
     /** Space between the setup's groups. */
     val SetupGap = 26.dp
     /** Gap between the format words at the top of setup. */
@@ -68,6 +75,8 @@ object TimerMotion {
     /** The wash at the screen's edges, as a share of its strength in the middle. */
     const val GLOW_EDGE_FRACTION = 0.6f
     /** The last 3 seconds of a round: each number lands with a small pulse. */
+    /** A big setup number sliding to its next value as you drag. */
+    const val NOTCH_MS = 120
     const val PULSE_SCALE = 1.06f
     const val PULSE_MS = 220
     /** How often the full-screen clock re-reads the time. Fast, so tenths never feel late. */
@@ -102,6 +111,8 @@ object TimerDigitLight {
     const val ANGLE_DEG = 160f
     val Highlight = Color(0xFFFFFFFF)
     val Lowlight = Color(0xFF8E939C)
+    /** Text on a lime fill (the start button, a picked chip): near-black so it reads in sunlight. */
+    val OnLime = Color(0xFF16181D)
     /** Mixed into the accent so it reads as bright lime (or a brighter orange, pink, blue in other modes). */
     val Boost = Color(0xFFE8FF3A)
     const val BOOST_FRACTION = 0.30f

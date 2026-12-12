@@ -51,6 +51,8 @@ data class TimerPrefs(
     val leadInSec: Int = 10,
     /** The last few setups you started, newest first. */
     val recent: List<TimerSetup> = emptyList(),
+    /** Workouts you saved on the setup screen, newest first. */
+    val saved: List<TimerSetup> = emptyList(),
     /** The timer that's running (or finished and not yet closed). */
     val run: TimerRun? = null,
 )
@@ -95,6 +97,12 @@ class WorkoutTimer(context: Context, private val scope: CoroutineScope) {
     fun setSounds(on: Boolean) = edit { it.copy(sounds = on) }
     fun setBuzz(on: Boolean) = edit { it.copy(buzz = on) }
     fun setLeadIn(sec: Int) = edit { it.copy(leadInSec = sec) }
+
+    /** Setup › save this: keeps the setup on screen in your saved workouts. */
+    fun saveSetup() = edit { it.copy(saved = it.saved.withSaved(it.setup)) }
+
+    /** Press and hold a saved workout › remove. */
+    fun removeSaved(setup: TimerSetup) = edit { it.copy(saved = it.saved.withoutSaved(setup)) }
 
     /** Starts the setup on screen, remembers it as recent, and shows the clock. */
     fun start() {
@@ -154,6 +162,7 @@ private fun TimerPrefs.sanitized(): TimerPrefs = copy(
     setup = setup.sanitized(),
     leadInSec = leadInSec.coerceIn(0, 30),
     recent = recent.map { it.sanitized() },
+    saved = saved.map { it.sanitized() }.take(SAVED_COUNT),
     // A run from before the phone restarted can't be resumed: elapsedRealtime starts again from 0.
     run = run?.takeIf { it.startedAt <= SystemClock.elapsedRealtime() }?.let { it.copy(setup = it.setup.sanitized()) },
 )
