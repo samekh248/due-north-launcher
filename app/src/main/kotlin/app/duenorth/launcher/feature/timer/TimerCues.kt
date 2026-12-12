@@ -3,6 +3,7 @@ package app.duenorth.launcher.feature.timer
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.duenorth.launcher.core.designsystem.TimerMotion
 import app.duenorth.launcher.data.timer.TimerSnapshot
 
@@ -67,3 +71,19 @@ internal fun TimerCues(snapshot: TimerSnapshot?, sounds: Boolean, buzz: Boolean)
 
 /** Beeps for the last this-many seconds of each step. */
 internal const val COUNTDOWN_SECONDS = 3
+
+/**
+ * While the clock is showing, the status bar and navigation bar slide out
+ * of the way, so the clock has the whole screen. Swipe in from an edge to
+ * see them for a moment. They come back as soon as the clock closes.
+ */
+@Composable
+internal fun FullScreenWhileShown() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}

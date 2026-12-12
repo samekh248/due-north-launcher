@@ -47,8 +47,10 @@ object TimerLayout {
     val CloseButton = 48.dp
     val CloseGlyph = 22.dp
     val CloseStroke = 1.6.dp
-    /** The accent glow behind the clock during work. */
-    val GlowSize = 520.dp
+    /** The accent glow behind the clock: bright during work, softer otherwise. */
+    val GlowSize = 620.dp
+    /** The clock's digits fill the screen's width (or height) less this, on each side. */
+    val DigitsPadding = 12.dp
 }
 
 object TimerMotion {
@@ -58,7 +60,9 @@ object TimerMotion {
     const val OPEN_START_SCALE = 0.94f
     /** Work ↔ rest: the glow fades in and out, so you can tell from across the room. */
     const val GLOW_MS = 300
-    const val GLOW_ALPHA = 0.22f
+    const val GLOW_ALPHA = 0.30f
+    /** Rest, lead-in, paused, done: the green stays, just softer. */
+    const val GLOW_REST_ALPHA = 0.14f
     /** The last 3 seconds of a round: each number lands with a small pulse. */
     const val PULSE_SCALE = 1.06f
     const val PULSE_MS = 220
@@ -68,8 +72,6 @@ object TimerMotion {
     const val WIDGET_TICK_MS = 250L
     /** Paused: the digits dim to this. */
     const val PAUSED_ALPHA = 0.45f
-    /** The timer sheet over home. */
-    const val SHEET_ALPHA = 0.97f
     /** Lines that are secondary on the clock (hints, labels). */
     const val HINT_ALPHA = 0.62f
     const val TICK_OFF_ALPHA = 0.18f

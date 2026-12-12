@@ -112,15 +112,19 @@ data class DueNorthTypography(
      * tnum = tabular figures: every digit is the same width, so "1:11" and
      * "0:58" don't jiggle sideways as the seconds tick.
      */
-    /** The full-screen countdown: Inter ExtraBold 136. */
+    /**
+     * The full-screen countdown: Inter ExtraBold. 136 is only the starting
+     * point: the clock grows it to fill the screen (FitDigits). Spacing and
+     * line height are in em, so they grow with it.
+     */
     val timerDigits: TextStyle = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 136.sp, lineHeight = 150.sp,
-        letterSpacing = (-4).sp, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 136.sp, lineHeight = 1.1.em,
+        letterSpacing = (-0.03).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
     ),
-    /** The 3-2-1 before it starts: Inter ExtraBold 240. */
+    /** The 3-2-1 before it starts: Inter ExtraBold, grown to fit like the countdown. */
     val timerLeadIn: TextStyle = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 240.sp, lineHeight = 250.sp,
-        letterSpacing = (-6).sp, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
+        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = 240.sp, lineHeight = 1.1.em,
+        letterSpacing = (-0.03).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center, textDirection = TextDirection.Ltr,
     ),
     /** The widget on home and the setup numbers: Inter ExtraBold 56. */
     val timerNumber: TextStyle = TextStyle(

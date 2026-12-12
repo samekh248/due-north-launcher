@@ -9,16 +9,20 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -38,7 +42,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.TimerLayout
@@ -77,9 +85,21 @@ internal fun TimerClockScreen(timer: WorkoutTimer, prefs: TimerPrefs) {
 
     TimerCues(snapshot, sounds = prefs.sounds, buzz = prefs.buzz)
 
-    // Work glows in the accent; rest, lead-in and paused don't. Fades, so the change is calm but visible.
+    // Full screen: the status and navigation bars slide away while the clock is up
+    // (swipe from an edge to peek at them), and the screen stays on.
+    FullScreenWhileShown()
+
+    // Your mode's accent glows behind the clock: bright while you work, softer the rest
+    // of the time. It fades between the two, so the change is calm but visible across the room.
     val working = snapshot.phase == ClockPhase.Work && !snapshot.paused
-    val glow by animateFloatAsState(if (working) TimerMotion.GLOW_ALPHA else 0f, tween(TimerMotion.GLOW_MS), label = "timerGlow")
+    val glow by animateFloatAsState(
+        if (working) TimerMotion.GLOW_ALPHA else TimerMotion.GLOW_REST_ALPHA,
+        tween(TimerMotion.GLOW_MS),
+        label = "timerGlow",
+    )
+    // The digits keep one size for the whole workout (sized for the longest time it will show),
+    // so they don't jump when 10:00 becomes 9:59.
+    val template = remember(run.setup, run.leadInMs) { widestDigits(run) }
 
     // The last seconds of a step: each number lands with a small pulse (full motion only).
     val pulse = remember { Animatable(1f) }
@@ -106,19 +126,20 @@ internal fun TimerClockScreen(timer: WorkoutTimer, prefs: TimerPrefs) {
                 }
             },
     ) {
-        // The accent glow, low behind the digits.
+        // The accent glow behind the digits, over the frosted home.
         Box(
             Modifier
                 .align(Alignment.Center)
-                .offset(x = -TimerLayout.GlowSize / 4)
+                .offset(x = -TimerLayout.GlowSize / 6)
                 .size(TimerLayout.GlowSize)
                 .graphicsLayer { alpha = glow }
                 .blur(TimerLayout.GlowSize / 5)
                 .background(colors.accent, CircleShape),
         )
 
+        // The words keep clear of the camera cutout and (when you peek at them) the system bars.
         Column(
-            Modifier.fillMaxSize().padding(horizontal = DueNorthLayout.ContentPadding),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
@@ -127,31 +148,40 @@ internal fun TimerClockScreen(timer: WorkoutTimer, prefs: TimerPrefs) {
                 color = colors.textSecondary,
                 modifier = Modifier.padding(top = TimerLayout.ClockTop + TimerLayout.CloseButton / 4),
             )
-            Spacer(Modifier.weight(1f))
-            Text(
+            // The digits take every bit of room the rest leaves, edge to edge less a little padding.
+            val leadIn = snapshot.phase == ClockPhase.LeadIn
+            FitDigits(
                 text = digitsFor(snapshot),
-                style = if (snapshot.phase == ClockPhase.LeadIn) type.timerLeadIn else type.timerDigits,
-                color = colors.text,
-                maxLines = 1,
+                template = if (leadIn) LEAD_IN_TEMPLATE else template,
+                style = if (leadIn) type.timerLeadIn else type.timerDigits,
                 modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = TimerLayout.DigitsPadding)
                     .graphicsLayer {
                         scaleX = pulse.value
                         scaleY = pulse.value
                         alpha = if (run.paused) TimerMotion.PAUSED_ALPHA else 1f
-                    }
-                    // TalkBack reads the time out when it changes, politely, between other speech.
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    },
             )
             val (word, isData) = phaseWord(run, snapshot)
             Text(word, style = type.timerWord, color = if (isData) colors.accentText else colors.textSecondary, textAlign = TextAlign.Center)
             RoundTicks(snapshot, Modifier.padding(top = DueNorthLayout.StackGap))
-            Spacer(Modifier.weight(1f))
-            ClockActions(timer, run, snapshot)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = DueNorthLayout.ContentPadding).padding(top = DueNorthLayout.SectionGap),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ClockActions(timer, run, snapshot)
+            }
             Spacer(Modifier.height(DueNorthLayout.ContentPaddingBottom))
         }
 
         if (!done) {
-            CloseButton(onClick = timer::close, label = "close, the timer keeps running", modifier = Modifier.align(Alignment.TopEnd).padding(top = TimerLayout.ClockTop))
+            CloseButton(
+                onClick = timer::close,
+                label = "close, the timer keeps running",
+                modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = TimerLayout.ClockTop),
+            )
         }
     }
 }
@@ -297,3 +327,64 @@ private fun Hint(text: String) {
 
 /** Two taps to finish a for time: the second must come within this long. */
 private const val ARM_MS = 2_500L
+
+/**
+ * Text grown (or shrunk) to fill its box: as wide as it can be, but never
+ * taller than the box. It's sized for [template], the widest thing it will
+ * show ("00:00"), so the size holds steady from second to second. With
+ * tabular figures every digit is as wide as "0", so zeros measure them all.
+ *
+ *   ┌──────────────────────────┐
+ *   │                          │
+ *   │  ███  ███    ███  ███    │  ← fits the width (portrait), or the height
+ *   │                          │
+ *   └──────────────────────────┘
+ */
+@Composable
+private fun FitDigits(text: String, template: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val probe = style.copy(fontSize = PROBE_SP.sp)
+        // Only the shape of the text matters ("0:00" vs "00:00"), so this re-measures only when that changes.
+        val shape = text.map { if (it.isDigit()) '0' else it }.joinToString("")
+        val size = remember(shape, template, probe, measurer) {
+            val a = measurer.measure(template, probe, maxLines = 1, softWrap = false).size
+            val b = measurer.measure(shape, probe, maxLines = 1, softWrap = false).size
+            IntSize(maxOf(a.width, b.width), maxOf(a.height, b.height))
+        }
+        val scale = minOf(constraints.maxWidth / size.width.toFloat(), constraints.maxHeight / size.height.toFloat()) * FIT_SAFETY
+        Text(
+            text = text,
+            style = probe.copy(fontSize = (PROBE_SP * scale).sp),
+            color = DueNorthTheme.colors.text,
+            maxLines = 1,
+            softWrap = false,
+            // TalkBack reads the time out when it changes, politely, between other speech.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/** The widest time this run will show, as zeros: "0:00" for an emom, "00:00" for a 20:00 amrap. */
+private fun widestDigits(run: TimerRun): String {
+    val steps = run.setup.steps()
+    val longest = when {
+        run.setup.format == TimerFormat.ForTime -> if (run.setup.capSec > 0) run.setup.capSec else OPEN_COUNT_UP_SEC
+        else -> (steps.maxOf { it.lengthMs ?: 0L } / 1000).toInt()
+    }
+    // The done screen shows the whole workout's time; size for whichever is wider.
+    val total = run.setup.totalSec() ?: longest
+    return listOf(clock(longest), clock(total)).maxBy { it.length }.map { if (it.isDigit()) '0' else it }.joinToString("")
+}
+
+/** The lead-in counts 10 → 1: two digits at most. */
+private const val LEAD_IN_TEMPLATE = "00"
+
+/** For time with no cap: size for anything under an hour (it shrinks if you go past). */
+private const val OPEN_COUNT_UP_SEC = 59 * 60 + 59
+
+/** The size text is measured at before it's scaled to fit. Any size works; the ratio is what counts. */
+private const val PROBE_SP = 100f
+
+/** A hair under the exact fit, so rounding never clips the last digit. */
+private const val FIT_SAFETY = 0.97f
