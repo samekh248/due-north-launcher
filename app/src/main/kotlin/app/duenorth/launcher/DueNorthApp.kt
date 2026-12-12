@@ -169,6 +169,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         music = MusicChrome(pivot = musicPivot, artist = artist),
         musicOnly = settings.musicOnly,
         quickAccessOn = settings.arrowShortcutsOn,
+        sportyHome = Modes.usesSportyType(settings.activeModeId),
     )
 
     // Your own photo behind the glass, if you picked one (settings › look).
