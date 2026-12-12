@@ -5,12 +5,16 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,24 +32,22 @@ import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.TimerLayout
 import app.duenorth.launcher.core.designsystem.TimerMotion
-import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.revealLight
 import app.duenorth.launcher.data.timer.ClockPhase
 import app.duenorth.launcher.data.timer.clock
 
 /**
- * The timer's row on home (canvas boards 1 and 9). A home row like the
- * others, with the time in big bold digits under its name:
+ * The timer's row on home (canvas boards 1 and 9). No name: the clock icon,
+ * as tall as the whole widget, says what it is, and the digits do the talking.
  *
- *   ◷  timer
- *      12:00                         ← the whole workout, before you start
- *      emom · 12 × 1:00 · tap to start
+ *   ┌────┐ 12:00                       ← the whole workout, before you start
+ *   │ ◷  │ emom · 12 × 1:00 · tap to start
+ *   └────┘
  *
- *   ◷  timer
- *      0:38                          ← live, while it runs
- *      round 5 of 12 · work
- *      ▬▬▬▬▬▭▭▭▭▭                     ← this round so far
+ *   ┌────┐ 0:38                        ← live, while it runs
+ *   │ ◷  │ round 5 of 12 · work
+ *   └────┘ ▬▬▬▬▬▭▭▭▭▭                  ← this round so far
  *
  * Tap: setup, or the full-screen clock while a timer is out.
  * Press and hold: home's usual "hide from home" menu (HomeScreen).
@@ -84,13 +86,21 @@ fun TimerWidget(
             )
             // One sentence for TalkBack instead of three separate bits.
             .semantics(mergeDescendants = true) { contentDescription = "timer, $digits, $line" }
-            .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical),
-        verticalAlignment = Alignment.Top,
+            .padding(horizontal = DueNorthLayout.RowInset, vertical = DueNorthLayout.RowPaddingVertical)
+            // IntrinsicSize.Min makes the row exactly as tall as its text, so the
+            // icon's fillMaxHeight below means "as tall as the text", not "the whole screen".
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.IconGap),
     ) {
-        LineIcon(DueNorthIcons.Timer, contentDescription = null, tint = iconTint)
+        // A square as tall as the digits, status line (and progress bar) together.
+        Icon(
+            imageVector = DueNorthIcons.Timer,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+        )
         Column(verticalArrangement = Arrangement.spacedBy(TimerLayout.WidgetGap)) {
-            Text("timer", style = type.itemName, color = colors.text, maxLines = 1)
             Text(digits, style = type.timerNumber, color = colors.text, maxLines = 1)
             // The status line is data, so it's in the accent.
             Text(line, style = type.status, color = colors.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
