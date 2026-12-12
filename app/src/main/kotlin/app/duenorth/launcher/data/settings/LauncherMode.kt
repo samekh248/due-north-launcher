@@ -1,7 +1,15 @@
 package app.duenorth.launcher.data.settings
 
 import app.duenorth.launcher.core.designsystem.AccentColor
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.nullable
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Modes: different homes for different parts of your day.
@@ -37,12 +45,36 @@ data class LauncherMode(
     val quickAccessOn: Boolean = true,
     /** In a music mode, quick access holds albums, artists and playlists instead (see MusicShortcutRef). */
     val musicShortcuts: List<String> = emptyList(),
-    /** This mode's own accent; null uses the one from settings › look. */
+    /**
+     * This mode's own accent; null uses the one from settings › look.
+     * Saved as its key ("Lime" or "#3a7bff"), see [AccentKeySerializer].
+     */
+    @Serializable(with = AccentKeySerializer::class)
     val accent: AccentColor? = null,
     /** This mode's own scrolling text; null uses the one from settings › look. */
     val marqueeText: String? = null,
 ) {
     val builtIn: Boolean get() = id in Modes.BUILT_IN_IDS
+}
+
+/**
+ * Saves a mode's accent as one short string: a preset's name ("Lime", the
+ * same text the old enum wrote, so saved modes still load) or "#rrggbb".
+ * A key we can't read (say, from a newer version) becomes null, "same as
+ * look", rather than failing the whole list of modes.
+ *
+ * A KSerializer is kotlinx.serialization's hook for "write this type my way".
+ */
+@OptIn(ExperimentalSerializationApi::class)
+object AccentKeySerializer : KSerializer<AccentColor?> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("AccentKey", PrimitiveKind.STRING).nullable
+
+    override fun serialize(encoder: Encoder, value: AccentColor?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeString(value.key)
+    }
+
+    override fun deserialize(decoder: Decoder): AccentColor? =
+        if (decoder.decodeNotNullMark()) AccentColor.fromKey(decoder.decodeString()) else decoder.decodeNull()
 }
 
 /** Where a mode opens: home's list of rows, or the music hub. */

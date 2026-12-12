@@ -88,6 +88,36 @@ object DueNorthLayout {
     val RowMinHeight = 56.dp
     val CompactRowMinHeight = 50.dp
     val SettingRowPaddingVertical = 10.dp
+    /**
+     * settings: the clear space between one section and the next. A hairline
+     * sits in the middle of it, so each group reads as its own block.
+     *
+     *   high contrast ................ on
+     *                                          ┐
+     *   ───────────────────────────────         │ SectionGap
+     *                                          ┘
+     *   BACKUP                                    ← SectionLabel
+     */
+    val SectionGap = 36.dp
+    val Hairline = 1.dp
+    /** Settings: a sub-group title ("accent") and the space between its controls. */
+    val SubGroupGap = 8.dp
+
+    /** Colour swatches: the dot, the ring round the picked one, and the tap area round each. */
+    val Swatch = 34.dp
+    val SwatchRing = 2.dp
+    val SwatchRingGap = 3.dp
+    val SwatchTouch = 46.dp
+    /** The custom colour picker: the shade square, the hue bar, their thumbs and the preview dot. */
+    val PickerPanelHeight = 150.dp
+    val PickerHueHeight = 22.dp
+    val PickerThumb = 24.dp
+    val PickerThumbStroke = 2.dp
+    val PickerCorner = 12.dp
+    val PickerPadding = 16.dp
+    val PickerGapInside = 14.dp
+    val PickerPreview = 40.dp
+
     /** Space above / below a small-caps label ("MODE", "A"). */
     val LabelTop = 18.dp
     val LabelBottom = 4.dp
@@ -99,7 +129,6 @@ object DueNorthLayout {
     val SwitchHeight = 28.dp
     val SwitchThumb = 20.dp
     val SwitchStroke = 1.5.dp
-    val SwatchGap = 18.dp
     val ChoiceMinHeight = 48.dp
 
     /** Vertical gap between stacked blocks (now playing, about). */

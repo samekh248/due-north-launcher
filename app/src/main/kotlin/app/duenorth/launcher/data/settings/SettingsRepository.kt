@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.duenorth.launcher.core.designsystem.AccentColor
+import app.duenorth.launcher.core.designsystem.IconColor
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -130,8 +131,9 @@ class SettingsRepository(
 
     private fun MutablePreferences.write(s: LauncherSettings) {
         this[Keys.themeMode] = s.themeMode.name
-        this[Keys.accent] = s.accent.name
-        this[Keys.iconColor] = s.iconColor.name
+        this[Keys.accent] = s.accent.key
+        this[Keys.iconColor] = s.iconColor.key
+        this[Keys.customColors] = CustomColors.encode(s.customColors)
         this[Keys.showStatusLines] = s.showStatusLines
         this[Keys.showGhostWord] = s.showGhostWord
         this[Keys.marqueeText] = s.marqueeText
@@ -175,8 +177,9 @@ class SettingsRepository(
         }
         return LauncherSettings(
             themeMode = enumOrDefault(this[Keys.themeMode], defaults.themeMode),
-            accent = enumOrDefault(this[Keys.accent], defaults.accent),
-            iconColor = enumOrDefault(this[Keys.iconColor], defaults.iconColor),
+            accent = AccentColor.fromKey(this[Keys.accent]) ?: defaults.accent,
+            iconColor = IconColor.fromKey(this[Keys.iconColor]) ?: defaults.iconColor,
+            customColors = CustomColors.decode(this[Keys.customColors]),
             showStatusLines = this[Keys.showStatusLines] ?: defaults.showStatusLines,
             showGhostWord = this[Keys.showGhostWord] ?: defaults.showGhostWord,
             marqueeText = this[Keys.marqueeText] ?: defaults.marqueeText,
@@ -209,6 +212,7 @@ class SettingsRepository(
         val themeMode = stringPreferencesKey("theme_mode")
         val accent = stringPreferencesKey("accent")
         val iconColor = stringPreferencesKey("icon_color")
+        val customColors = stringPreferencesKey("custom_colors")
         val showStatusLines = booleanPreferencesKey("show_status_lines")
         val showGhostWord = booleanPreferencesKey("show_ghost_word")
         val marqueeText = stringPreferencesKey("marquee_text")

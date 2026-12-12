@@ -2,8 +2,6 @@ package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,13 +10,17 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -40,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -50,7 +51,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
@@ -71,43 +72,45 @@ import kotlinx.coroutines.flow.drop
  */
 
 
-/** One word in a [ChoiceRow]. [color] overrides the usual accent/secondary (accent swatches). */
-data class ChoiceWord(val label: String, val selected: Boolean, val color: Color? = null, val onPick: () -> Unit)
+/** One word in a [ChoiceRow]. */
+data class ChoiceWord(val label: String, val selected: Boolean, val onPick: () -> Unit)
 
 /**
- * Pick one: a small-caps label over a row of words. The chosen word is in
- * the accent; the rest are secondary. With [swatches], each word is drawn in
- * its own colour and the chosen one grows (22 → 32sp), as in the mockup.
+ * Pick one: a title (and an optional [sub] line), then a row of words. The
+ * chosen word is in the accent (it's data: the current value); the rest are
+ * secondary.
+ *
+ *   text size
+ *   try it, the list resizes
+ *   small   default   large
+ *
+ * The title is a row title, not a small-caps label: small caps are kept for
+ * section headings, so the two levels never look alike.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChoiceRow(label: String, words: List<ChoiceWord>, swatches: Boolean, modifier: Modifier = Modifier) {
+fun ChoiceRow(label: String, words: List<ChoiceWord>, modifier: Modifier = Modifier, sub: String = "") {
     val colors = DueNorthTheme.colors
-    val fullMotion = DueNorthTheme.motion.fullMotion
-    Column(modifier.fillMaxWidth()) {
-        SectionLabel(label)
+    val type = DueNorthTheme.type
+    Column(modifier.fillMaxWidth().padding(top = DueNorthLayout.SettingRowPaddingVertical)) {
+        Column(Modifier.padding(horizontal = DueNorthLayout.RowInset)) {
+            Text(label, style = type.itemNameSmall, color = colors.text)
+            if (sub.isNotEmpty()) Text(sub, style = type.status, color = colors.textSecondary)
+        }
         // The words keep their reading order ("small default large") even when the
         // layout is mirrored for the right hand; they just line up on the right instead.
-        val gap = if (swatches) DueNorthLayout.SwatchGap else DueNorthLayout.ChoiceGap
         val alignRight = DueNorthTheme.hand == Hand.Right
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = DueNorthLayout.RowInset),
-                horizontalArrangement = Arrangement.spacedBy(gap, if (alignRight) Alignment.End else Alignment.Start),
+                horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.ChoiceGap, if (alignRight) Alignment.End else Alignment.Start),
                 verticalArrangement = Arrangement.Center,
             ) {
                 words.forEach { word ->
-                    val baseStyle = if (swatches) DueNorthTheme.type.itemNameSmall else DueNorthTheme.type.choiceWord
-                    val size by animateFloatAsState(
-                        targetValue = if (swatches && word.selected) SWATCH_SELECTED_SP else baseStyle.fontSize.value,
-                        animationSpec = if (fullMotion) tween(DueNorthMotion.CROSSFADE_MS) else snap(),
-                        label = "choiceSize",
-                    )
-                    val color = word.color ?: if (word.selected) colors.accentText else colors.textSecondary
                     Text(
                         text = word.label,
-                        style = baseStyle.copy(fontSize = size.sp, lineHeight = (size + 6).sp),
-                        color = color,
+                        style = type.choiceWord,
+                        color = if (word.selected) colors.accentText else colors.textSecondary,
                         modifier = Modifier
                             .heightIn(min = DueNorthLayout.ChoiceMinHeight)
                             .selectable(selected = word.selected, role = Role.RadioButton, onClick = word.onPick)
@@ -120,7 +123,35 @@ fun ChoiceRow(label: String, words: List<ChoiceWord>, swatches: Boolean, modifie
     }
 }
 
-private const val SWATCH_SELECTED_SP = 32f
+/**
+ * The heading of a settings section: clear space and a hairline above, then
+ * the small-caps label. The first section on a screen skips the space and
+ * line, so the list still starts right under the title.
+ *
+ *   reduce motion ................ on
+ *
+ *   ──────────────────────────────────        ← hairline, in the middle of SectionGap
+ *
+ *   BACKUP
+ */
+@Composable
+fun SettingsSectionHeader(text: String, first: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        if (!first) {
+            Spacer(Modifier.height(DueNorthLayout.SectionGap / 2))
+            Box(
+                Modifier
+                    .padding(horizontal = DueNorthLayout.RowInset)
+                    .fillMaxWidth()
+                    .height(DueNorthLayout.Hairline)
+                    .background(DueNorthTheme.colors.hairline),
+            )
+            // SectionLabel adds LabelTop itself, so subtract it to keep the line centred.
+            Spacer(Modifier.height((DueNorthLayout.SectionGap / 2 - DueNorthLayout.LabelTop).coerceAtLeast(0.dp)))
+        }
+        SectionLabel(text)
+    }
+}
 
 /** A title with a line of detail under it. Accent detail = data; tappable if [onClick] is set. */
 @Composable

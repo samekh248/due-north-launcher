@@ -1,6 +1,5 @@
 package app.duenorth.launcher.feature.settings
 
-import app.duenorth.launcher.core.designsystem.AccentColor
 import app.duenorth.launcher.data.settings.LauncherMode
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.ModeRoot
@@ -16,7 +15,7 @@ import app.duenorth.launcher.feature.home.HomeRow
  *   everyday                         on now · default · 7 rows
  *   workout                          5 rows · lime
  *     name ............ workout
- *     accent .......... same  orange  lime …
+ *     accent .......... ◉ ● ● ● … (+)   same as look, the swatches, custom
  *     scrolling text .. push · pull · legs
  *     default mode .... off
  *     switch to workout
@@ -86,14 +85,16 @@ private fun openModeItems(
             onChange = { text -> edit { it.copy(name = text.lowercase()) } },
         ),
     )
-    // "same" follows settings › look; the swatch shows which colour that is right now.
+    // The first swatch, "same as look", follows settings › look and shows which colour that is right now.
     add(
-        SettingItem.Choice(
-            key = "mode/$id/accent", title = "accent", swatches = true,
-            options = listOf(SettingItem.Choice.Option("same", mode.accent == null, s.accent) { edit { it.copy(accent = null) } }) +
-                AccentColor.entries.map { accent ->
-                    SettingItem.Choice.Option(accent.label, accent == mode.accent, accent) { edit { it.copy(accent = accent) } }
-                },
+        SettingItem.Swatches(
+            key = "mode/$id/accent", title = "accent",
+            sub = mode.accent?.let { "${colourName(it)} · only in ${mode.name}" } ?: "same as look (${colourName(s.accent)})",
+            options = listOf(SettingItem.Swatches.Swatch("same as look", s.accent, mode.accent == null) { edit { it.copy(accent = null) } }) +
+                accentSwatches(mode.accent, s.customColors) { accent -> edit { it.copy(accent = accent) } },
+            current = mode.accent ?: s.accent,
+            onCustom = { accent -> edit { it.copy(accent = accent) } },
+            onCustomDone = { accent -> update { it.rememberCustom(accent) } },
         ),
     )
     add(
@@ -171,5 +172,5 @@ internal fun modeSummary(s: LauncherSettings, mode: LauncherMode): String = list
         HomeRow.visible(mode).size.let { "$it rows" }
     },
     mode.pinnedApps.size.takeIf { it > 0 && mode.opensTo == ModeRoot.Home }?.let { "$it pinned" },
-    mode.accent?.label,
+    mode.accent?.let(::colourName),
 ).joinToString(" · ")

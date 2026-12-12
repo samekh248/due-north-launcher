@@ -2,6 +2,9 @@ package app.duenorth.launcher.core.designsystem
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 
 /*
  * Colour tokens from design/due-north-home-design-spec.md ("Colour" table)
@@ -14,26 +17,122 @@ import androidx.compose.ui.graphics.Color
  */
 
 /**
- * The accent colours the user can pick in settings › look (the eight
- * swatches from the R7 settings mockup).
+ * An accent colour: one of the eight swatches from the R7 settings mockup,
+ * or a colour you picked yourself with the custom colour picker.
  *
- * [color] is used on dark backgrounds and for strokes; [onLight] is a darker
- * shade for small text on the light theme, so 13sp status lines pass WCAG AA
- * (4.5:1) against the light background #E4E6EC.
+ *   ● ● ● ● ● ● ● ●  (+)      ← the eight presets, then "custom colour"
+ *
+ * [color] is the colour itself, used for strokes, glows and the swatch.
+ * Small text needs more care: a 13sp status line must reach WCAG AA (4.5:1)
+ * against the background, so [onDark] and [onLight] are the shades used for
+ * text on each theme. For the presets they're hand-picked; for a custom
+ * colour [custom] works them out (see [readableOn]).
+ *
+ * [key] is what gets saved: the preset's name ("Orange") or "#rrggbb" for a
+ * custom colour. Presets keep the names the old enum used, so settings saved
+ * by earlier versions still load.
+ *
+ * It's a data class rather than an enum because a custom colour can be any
+ * of 16 million values. `AccentColor.Orange` and `AccentColor.presets` read
+ * just like an enum did.
  */
-enum class AccentColor(val label: String, val color: Color, val onLight: Color) {
-    Orange("orange", Color(0xFFF0640A), Color(0xFFB04600)),
-    Magenta("magenta", Color(0xFFE3197B), Color(0xFFA8105B)),
-    Cyan("cyan", Color(0xFF1BA1E2), Color(0xFF0B6A99)),
-    Lime("lime", Color(0xFF8CBF26), Color(0xFF4E7012)),
-    Red("red", Color(0xFFE51400), Color(0xFFA80F00)),
-    Teal("teal", Color(0xFF00ABA9), Color(0xFF00706E)),
-    Purple("purple", Color(0xFFA24BD8), Color(0xFF7A2FB0)),
-    Amber("amber", Color(0xFFF0A30A), Color(0xFF8A5C00)),
-    ;
+@Immutable
+data class AccentColor(
+    val key: String,
+    val label: String,
+    val color: Color,
+    val onLight: Color,
+    val onDark: Color = color,
+) {
+    /** A colour you picked with the custom colour picker (not one of the eight). */
+    val isCustom: Boolean get() = key.startsWith("#")
 
     /** The shade to use for small text on the current background. */
-    fun forText(dark: Boolean): Color = if (dark) color else onLight
+    fun forText(dark: Boolean): Color = if (dark) onDark else onLight
+
+    companion object {
+        val Orange = AccentColor("Orange", "orange", Color(0xFFF0640A), Color(0xFFB04600))
+        val Magenta = AccentColor("Magenta", "magenta", Color(0xFFE3197B), Color(0xFFA8105B))
+        val Cyan = AccentColor("Cyan", "cyan", Color(0xFF1BA1E2), Color(0xFF0B6A99))
+        val Lime = AccentColor("Lime", "lime", Color(0xFF8CBF26), Color(0xFF4E7012))
+        val Red = AccentColor("Red", "red", Color(0xFFE51400), Color(0xFFA80F00))
+        val Teal = AccentColor("Teal", "teal", Color(0xFF00ABA9), Color(0xFF00706E))
+        val Purple = AccentColor("Purple", "purple", Color(0xFFA24BD8), Color(0xFF7A2FB0))
+        val Amber = AccentColor("Amber", "amber", Color(0xFFF0A30A), Color(0xFF8A5C00))
+
+        /** The swatches, in the order settings shows them. */
+        val presets: List<AccentColor> = listOf(Orange, Magenta, Cyan, Lime, Red, Teal, Purple, Amber)
+
+        /**
+         * A colour you picked. Alpha is dropped (an accent is always solid), and
+         * the text shades are nudged until they're readable on each theme.
+         */
+        fun custom(color: Color): AccentColor {
+            // Round to what "#rrggbb" can hold, so the colour you pick equals the one read back after a restart.
+            val hex = toHex(color)
+            val solid = parseHex(hex) ?: color.copy(alpha = 1f)
+            return AccentColor(
+                key = hex,
+                label = hex,
+                color = solid,
+                onLight = readableOn(solid, LightBackground),
+                onDark = readableOn(solid, DarkBackground),
+            )
+        }
+
+        /** "Orange" → the preset; "#3a7bff" → a custom colour; anything else → null. */
+        fun fromKey(key: String?): AccentColor? {
+            if (key == null) return null
+            presets.firstOrNull { it.key == key }?.let { return it }
+            return parseHex(key)?.let(::custom)
+        }
+
+        /** "#3a7bff" (or "3A7BFF") → the colour; null if it isn't six hex digits. */
+        fun parseHex(text: String): Color? {
+            val digits = text.trim().removePrefix("#")
+            if (digits.length != 6 || digits.any { it.lowercaseChar() !in "0123456789abcdef" }) return null
+            return Color(0xFF000000 or digits.toLong(16))
+        }
+
+        /** The colour as "#rrggbb", lowercase like everything else we show. */
+        fun toHex(color: Color): String {
+            val argb = color.toArgb()
+            return "#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0')
+        }
+    }
+}
+
+/** The two backgrounds from the spec's colour table. Text contrast is measured against these. */
+internal val DarkBackground = Color(0xFF1D1F25)
+internal val LightBackground = Color(0xFFE4E6EC)
+
+/** WCAG AA for small text. */
+private const val MIN_TEXT_CONTRAST = 4.5f
+
+/**
+ * [color], made just dark enough (on a light background) or light enough
+ * (on a dark one) to reach 4.5:1 contrast for small text. A colour that
+ * already passes comes back unchanged, so the hue you picked is kept as far
+ * as possible.
+ *
+ *   picked #3a7bff on light #E4E6EC → 3.2:1 ✗ → step towards black → #2a59b8 4.6:1 ✓
+ */
+internal fun readableOn(color: Color, background: Color): Color {
+    val towards = if (background.luminance() > 0.5f) Color.Black else Color.White
+    var t = 0f
+    var shade = color
+    while (contrast(shade, background) < MIN_TEXT_CONTRAST && t < 1f) {
+        t += 0.04f
+        shade = lerp(color, towards, t.coerceAtMost(1f))
+    }
+    return shade
+}
+
+/** The WCAG contrast ratio between two colours (1 = same, 21 = black on white). */
+internal fun contrast(a: Color, b: Color): Float {
+    val la = a.luminance()
+    val lb = b.luminance()
+    return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
 /**
@@ -41,26 +140,32 @@ enum class AccentColor(val label: String, val color: Color, val onLight: Color) 
  * beside each row, pinned apps, and the glyphs in quick access).
  *
  * The spec keeps icons neutral, so [Neutral] (the text colour) is the
- * default. The other choices reuse the eight accent shades, so an icon
- * colour always looks like it belongs with the accent swatches, and on the
- * light theme uses the darker shade that stays readable on the pale background.
+ * default. Otherwise it's an [AccentColor]: one of the eight swatches or a
+ * custom colour, using the same readable shade on the light theme.
  *
- * Stored by name, so reordering this list never changes anyone's choice.
+ * Saved by [key]: "Neutral", a preset's name, or "#rrggbb".
  */
-enum class IconColor(val label: String, val shade: AccentColor?) {
-    Neutral("neutral", null),
-    Orange("orange", AccentColor.Orange),
-    Magenta("magenta", AccentColor.Magenta),
-    Cyan("cyan", AccentColor.Cyan),
-    Lime("lime", AccentColor.Lime),
-    Red("red", AccentColor.Red),
-    Teal("teal", AccentColor.Teal),
-    Purple("purple", AccentColor.Purple),
-    Amber("amber", AccentColor.Amber),
-    ;
+@Immutable
+data class IconColor(val shade: AccentColor?) {
+    val key: String get() = shade?.key ?: NEUTRAL_KEY
+    val label: String get() = shade?.label ?: "neutral"
 
     /** The colour to draw icons in, given the theme and its neutral text colour. */
     fun resolve(dark: Boolean, neutral: Color): Color = shade?.forText(dark) ?: neutral
+
+    companion object {
+        private const val NEUTRAL_KEY = "Neutral"
+        val Neutral = IconColor(null)
+
+        /** Neutral, then the eight accent swatches. */
+        val presets: List<IconColor> = listOf(Neutral) + AccentColor.presets.map(::IconColor)
+
+        fun fromKey(key: String?): IconColor? = when (key) {
+            null -> null
+            NEUTRAL_KEY -> Neutral
+            else -> AccentColor.fromKey(key)?.let(::IconColor)
+        }
+    }
 }
 
 /** Every colour the UI uses. Components read these, never raw hex values. */
@@ -103,6 +208,10 @@ data class DueNorthColors(
     val ghost: Color,
     /** Your scrolling text above the day word: the ghost's colour, a little more opaque. */
     val marquee: Color,
+    /** The thin line between settings sections. */
+    val hairline: Color,
+    /** Edge of the custom colour picker's card and of swatches that would vanish into the background. */
+    val swatchEdge: Color,
     /** Raised-screen bevel: light on the top-left edges, shadow on the bottom-right. */
     val bevelHighlight: Color,
     val bevelShadow: Color,
@@ -130,7 +239,7 @@ fun dueNorthColors(
     val showGlow = glow && !highContrast
     return if (dark) {
         val text = if (highContrast) Color.White else Color(0xFFF2F3F5)
-        val bg = if (highContrast) Color.Black else Color(0xFF1D1F25)
+        val bg = if (highContrast) Color.Black else DarkBackground
         DueNorthColors(
             isDark = true,
             solidSurfaces = highContrast,
@@ -138,7 +247,7 @@ fun dueNorthColors(
             text = text,
             textSecondary = if (highContrast) Color(0xFFD5D8DF) else Color(0xFFAEB3BE),
             accent = accent.color,
-            accentText = accent.color,
+            accentText = accent.onDark,
             wellFill = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = glassAlpha),
             wellFallback = if (highContrast) Color(0xFF15161B) else Color(0xFF1D1F25).copy(alpha = glassFallbackAlpha),
             glassLuminance = 0.13f,
@@ -150,12 +259,14 @@ fun dueNorthColors(
             homeIcon = iconColor.resolve(dark = true, neutral = text),
             ghost = text.copy(alpha = 0.06f),
             marquee = text.copy(alpha = 0.11f),
+            hairline = text.copy(alpha = if (highContrast) 0.35f else 0.08f),
+            swatchEdge = text.copy(alpha = if (highContrast) 0.6f else 0.18f),
             bevelHighlight = Color(0xFF40434D).copy(alpha = 0.55f),
             bevelShadow = Color.Black.copy(alpha = 0.65f),
         )
     } else {
         val text = if (highContrast) Color.Black else Color(0xFF1F2330)
-        val bg = if (highContrast) Color.White else Color(0xFFE4E6EC)
+        val bg = if (highContrast) Color.White else LightBackground
         DueNorthColors(
             isDark = false,
             solidSurfaces = highContrast,
@@ -175,6 +286,8 @@ fun dueNorthColors(
             homeIcon = iconColor.resolve(dark = false, neutral = text),
             ghost = text.copy(alpha = 0.06f),
             marquee = text.copy(alpha = 0.11f),
+            hairline = text.copy(alpha = if (highContrast) 0.35f else 0.10f),
+            swatchEdge = text.copy(alpha = if (highContrast) 0.6f else 0.20f),
             bevelHighlight = Color.White.copy(alpha = 0.95f),
             bevelShadow = Color(0xFFA3A8B6).copy(alpha = 0.50f),
         )
