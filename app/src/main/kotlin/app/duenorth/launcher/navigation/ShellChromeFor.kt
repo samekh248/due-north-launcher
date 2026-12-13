@@ -36,6 +36,8 @@ fun shellChromeFor(
     return when (route) {
         is AllAppsRoute -> ShellChrome(
             title = "apps", arrowPointsBack = true, arrowLabel = backToRoot,
+            // Picking for quick access: say so under the title, so a tap's meaning is clear.
+            section = if (route.pickForQuickAccess) "add to quick access" else null,
         )
         // Music: the hub's ghost word is the pivot you're on, and the title
         // slides a step left per pivot (panorama parallax).

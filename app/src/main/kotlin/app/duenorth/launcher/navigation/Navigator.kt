@@ -61,6 +61,9 @@ class Navigator(private val backStack: MutableList<NavKey>) {
 
     fun openAllApps(focusSearch: Boolean = false) = replaceAboveRoot(AllAppsRoute(focusSearch))
 
+    /** All apps as a picker: tap one to add it to quick access (from a "+" bubble). */
+    fun pickQuickAccessApp() = replaceAboveRoot(AllAppsRoute(pickForQuickAccess = true))
+
     fun openSettings() {
         if (current is SettingsRoute) return
         replaceAboveRoot(SettingsRoute)

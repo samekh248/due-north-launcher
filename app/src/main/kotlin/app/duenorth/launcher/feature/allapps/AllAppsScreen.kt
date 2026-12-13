@@ -42,9 +42,18 @@ import app.duenorth.launcher.feature.appmenu.AppContextMenu
  * by the search button (then the field is focused and the keyboard shows).
  * Pressing "go" on the keyboard opens the first match. Press and hold an app
  * to pin it to home (or unpin it): its row then says "on home".
+ *
+ * [pickForQuickAccess]: opened from an empty "+" spot in quick access. Then a
+ * tap adds the app to quick access instead of opening it, and [onPicked]
+ * takes you back (optimistic: the setting is written in the background).
  */
 @Composable
-fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
+fun AllAppsScreen(
+    focusSearch: Boolean,
+    modifier: Modifier = Modifier,
+    pickForQuickAccess: Boolean = false,
+    onPicked: () -> Unit = {},
+) {
     val container = appContainer()
     val viewModel: AllAppsViewModel = viewModel { AllAppsViewModel(container.appsRepository, container.settingsRepository) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -54,19 +63,31 @@ fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
     val keyboard = LocalSoftwareKeyboardController.current
     val view = LocalView.current
     val entrance = rememberEntrance()
+    // One place for "a row was chosen": open the app, or (picking) add it to quick access.
+    val choose: (LaunchableApp, LaunchBounds?) -> Unit = { app, bounds ->
+        if (pickForQuickAccess) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            if (!container.quickAccess.contains(app)) container.quickAccess.add(app)
+            onPicked()
+        } else if (bounds != null) {
+            viewModel.launch(app, bounds.toAndroidRect(), clipRevealOptions(view, bounds))
+        } else {
+            viewModel.launch(app)
+        }
+    }
 
     SearchWithList(
         modifier = modifier.padding(horizontal = DueNorthLayout.ContentPadding),
         search = {
             SearchField(
                 state = viewModel.query,
-                placeholder = "search apps",
+                placeholder = if (pickForQuickAccess) "pick an app for quick access" else "search apps",
                 autoFocus = focusSearch,
                 imeAction = ImeAction.Go,
                 onAction = {
                     state.firstApp?.let { app ->
                         keyboard?.hide()
-                        viewModel.launch(app)
+                        choose(app, null)
                     }
                 },
                 modifier = Modifier.entrance(entrance, 0),
@@ -86,9 +107,8 @@ fun AllAppsScreen(focusSearch: Boolean, modifier: Modifier = Modifier) {
                 entrance,
                 pinned = pinned,
                 quickAccess = remember(quickAccess) { quickAccess.map { it.settingsKey }.toSet() },
-                onLaunch = { app, bounds ->
-                    viewModel.launch(app, bounds.toAndroidRect(), clipRevealOptions(view, bounds))
-                },
+                onLaunch = { app, bounds -> choose(app, bounds) },
+                tapLabel = if (pickForQuickAccess) "add to quick access" else "open",
                 onHold = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
             )
         }
@@ -103,6 +123,7 @@ private fun AppList(
     quickAccess: Set<String>,
     onLaunch: (app: LaunchableApp, bounds: LaunchBounds) -> Unit,
     onHold: () -> Unit,
+    tapLabel: String,
 ) {
     val listState = rememberLazyListState()
     // The app whose press-and-hold menu is open (by key), or null.
@@ -140,7 +161,7 @@ private fun AppList(
                         compact = true,
                         leading = { AppIconView(app) },
                         onClick = { onLaunch(app, bounds) },
-                        onClickLabel = "open",
+                        onClickLabel = tapLabel,
                         onLongClick = {
                             onHold()
                             menuFor = app.key

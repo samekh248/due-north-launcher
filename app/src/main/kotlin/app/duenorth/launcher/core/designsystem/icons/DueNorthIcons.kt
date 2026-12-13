@@ -48,6 +48,8 @@ object DueNorthIcons {
     }
 
     /** A gear (the settings row on home). */
+    /** A plus: an empty quick access spot, tap to add an app. */
+    val Plus by lazy { lineIcon("plus", "M12 5v14", "M5 12h14") }
     val Settings by lazy {
         lineIcon(
             "settings",

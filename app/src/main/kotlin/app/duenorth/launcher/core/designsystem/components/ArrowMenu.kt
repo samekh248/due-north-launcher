@@ -133,6 +133,8 @@ data class ArrowMenuItem(
     val key: String,
     val label: String,
     val hasOptions: Boolean = true,
+    /** What TalkBack calls it; null = "open <label>". Items with the same action are offered once. */
+    val actionLabel: String? = null,
     val icon: @Composable () -> Unit,
 )
 
