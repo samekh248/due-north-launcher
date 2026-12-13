@@ -87,6 +87,7 @@ object SettingsCodec {
             setProperty("online_album_art", s.onlineAlbumArt.toString())
             setProperty("online_lyrics", s.onlineLyrics.toString())
             setProperty("plex_offline", s.plexOffline.toString())
+            setProperty("download_limit_gb", s.downloadLimitGb.toString())
             setProperty("text_size", s.textSize.name)
             setProperty("reduce_motion", s.reduceMotion.toString())
             setProperty("hand", s.hand.name)
@@ -140,6 +141,7 @@ object SettingsCodec {
             onlineAlbumArt = bool("online_album_art", d.onlineAlbumArt),
             onlineLyrics = bool("online_lyrics", d.onlineLyrics),
             plexOffline = bool("plex_offline", d.plexOffline),
+            downloadLimitGb = props.getProperty("download_limit_gb")?.toIntOrNull()?.coerceAtLeast(0) ?: d.downloadLimitGb,
             textSize = enumOr(props.getProperty("text_size"), d.textSize),
             reduceMotion = bool("reduce_motion", d.reduceMotion),
             hand = enumOr(props.getProperty("hand"), d.hand),

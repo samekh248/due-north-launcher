@@ -153,6 +153,7 @@ class SettingsRepository(
         this[Keys.onlineAlbumArt] = s.onlineAlbumArt
         this[Keys.onlineLyrics] = s.onlineLyrics
         this[Keys.plexOffline] = s.plexOffline
+        this[Keys.downloadLimitGb] = s.downloadLimitGb
         this[Keys.textSize] = s.textSize.name
         this[Keys.reduceMotion] = s.reduceMotion
         this[Keys.hand] = s.hand.name
@@ -196,6 +197,7 @@ class SettingsRepository(
             onlineAlbumArt = this[Keys.onlineAlbumArt] ?: defaults.onlineAlbumArt,
             onlineLyrics = this[Keys.onlineLyrics] ?: defaults.onlineLyrics,
             plexOffline = this[Keys.plexOffline] ?: defaults.plexOffline,
+            downloadLimitGb = this[Keys.downloadLimitGb] ?: defaults.downloadLimitGb,
             textSize = enumOrDefault(this[Keys.textSize], defaults.textSize),
             reduceMotion = this[Keys.reduceMotion] ?: defaults.reduceMotion,
             hand = enumOrDefault(this[Keys.hand], defaults.hand),
@@ -237,6 +239,7 @@ class SettingsRepository(
         val onlineAlbumArt = booleanPreferencesKey("online_album_art")
         val onlineLyrics = booleanPreferencesKey("online_lyrics")
         val plexOffline = booleanPreferencesKey("plex_offline")
+        val downloadLimitGb = intPreferencesKey("download_limit_gb")
         val textSize = stringPreferencesKey("text_size")
         val reduceMotion = booleanPreferencesKey("reduce_motion")
         val hand = stringPreferencesKey("hand")

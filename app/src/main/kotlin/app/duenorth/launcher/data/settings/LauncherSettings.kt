@@ -61,6 +61,11 @@ data class LauncherSettings(
     val onlineLyrics: Boolean = true,
     /** Plex offline mode: only downloaded Plex songs show and play; nothing streams or syncs. */
     val plexOffline: Boolean = false,
+    /**
+     * Most space Plex downloads may use, in gigabytes. 0 = no limit (downloads
+     * still always leave 2 GB free on the phone).
+     */
+    val downloadLimitGb: Int = 0,
     // accessibility
     val textSize: TextSize = TextSize.Default,
     val reduceMotion: Boolean = false,
