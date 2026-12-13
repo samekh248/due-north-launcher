@@ -159,19 +159,21 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         }
     }
     val container = appContainer()
-    // The root only needs the artist's name (for now playing's ghost word).
+    // The root only needs the artist's name (for now playing's ghost word) and the
+    // song's title (for the music screens' scrolling header).
     // derivedStateOf: we hold the player's State without reading it here, and
-    // only the artist is read from it. So play/pause, seeks and queue changes
-    // don't recompose the whole app from the top; a new artist does.
+    // only those two are read from it. So play/pause, seeks and queue changes
+    // don't recompose the whole app from the top; a new song does.
     val playerState = container.musicPlayer.state.collectAsStateWithLifecycle()
     val artist by remember { derivedStateOf { playerState.value.current?.artist } }
+    val song by remember { derivedStateOf { playerState.value.current?.title } }
 
     val chrome = shellChromeFor(
         route = backStack.last(),
         dayWord = rememberDayWord(),
         showGhostWord = settings.showGhostWord,
         marqueeText = settings.activeMarqueeText,
-        music = MusicChrome(pivot = musicPivot, artist = artist, panorama = musicPanorama),
+        music = MusicChrome(pivot = musicPivot, artist = artist, song = song, panorama = musicPanorama),
         musicOnly = settings.musicOnly,
         quickAccessOn = settings.arrowShortcutsOn,
         sportyHome = Modes.usesSportyType(settings.activeModeId),

@@ -10,7 +10,13 @@ import app.duenorth.launcher.feature.music.MusicPivot
  * The music state the shell needs: which hub pivot is showing, how far the
  * hub has scrolled right now ([panorama], for the parallax), and who's playing.
  */
-data class MusicChrome(val pivot: Int = 0, val artist: String? = null, val panorama: FloatState? = null)
+data class MusicChrome(
+    val pivot: Int = 0,
+    val artist: String? = null,
+    /** The playing song's title (Due North's own player), or null. */
+    val song: String? = null,
+    val panorama: FloatState? = null,
+)
 
 /**
  * Describes the shell (title, ghost word, section, arrow) for each
@@ -38,6 +44,11 @@ fun shellChromeFor(
 ): ShellChrome {
     fun ghost(word: String?) = word?.lowercase()?.takeIf { showGhostWord }
     val backToRoot = if (musicOnly) "back to music" else "back to home"
+    // The music screens' header: while a song is loaded, "artist · song" scrolls
+    // across the top in the style of home's scrolling text, in place of the
+    // "music" title. Nothing loaded: the plain "music" title, as before.
+    val playingLine = if (music.artist != null && music.song != null) homeMarquee("${music.artist} · ${music.song}") else null
+    val musicTitle = if (playingLine == null) "music" else null
     return when (route) {
         is AllAppsRoute -> ShellChrome(
             title = "apps", arrowPointsBack = true, arrowLabel = backToRoot,
@@ -47,7 +58,7 @@ fun shellChromeFor(
         // Music: the hub's ghost word is the pivot you're on. The title and the
         // ghost word follow your swipe at their own speeds (panorama parallax).
         is MusicRoute -> ShellChrome(
-            title = "music", compactTitle = true, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Home }.label),
+            title = musicTitle, compactTitle = true, marquee = playingLine, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Home }.label),
             parallax = music.pivot,
             titleStep = MusicMotion.PanoramaTitleStep,
             ghostStep = MusicMotion.PanoramaGhostStep,
@@ -58,23 +69,23 @@ fun shellChromeFor(
             showModeDots = musicOnly,
         )
         is AlbumRoute -> ShellChrome(
-            title = "music", compactTitle = true, ghostWord = ghost(route.artist),
+            title = musicTitle, compactTitle = true, marquee = playingLine, ghostWord = ghost(route.artist),
             arrowPointsBack = true, arrowLabel = "back",
         )
         is ArtistRoute -> ShellChrome(
-            title = "music", compactTitle = true, ghostWord = ghost(route.name),
+            title = musicTitle, compactTitle = true, marquee = playingLine, ghostWord = ghost(route.name),
             arrowPointsBack = true, arrowLabel = "back",
         )
         is DownloadsRoute -> ShellChrome(
-            title = "music", compactTitle = true, ghostWord = ghost("downloads"),
+            title = musicTitle, compactTitle = true, marquee = playingLine, ghostWord = ghost("downloads"),
             arrowPointsBack = true, arrowLabel = "back",
         )
         is ActiveDownloadsRoute -> ShellChrome(
-            title = "music", compactTitle = true, ghostWord = ghost("downloading"),
+            title = musicTitle, compactTitle = true, marquee = playingLine, ghostWord = ghost("downloading"),
             arrowPointsBack = true, arrowLabel = "back",
         )
         is PlaylistRoute -> ShellChrome(
-            title = "music", compactTitle = true, ghostWord = ghost(route.name),
+            title = musicTitle, compactTitle = true, marquee = playingLine, ghostWord = ghost(route.name),
             arrowPointsBack = true, arrowLabel = "back",
         )
         // Now playing: no title or section word (its own pivots say "now playing");
