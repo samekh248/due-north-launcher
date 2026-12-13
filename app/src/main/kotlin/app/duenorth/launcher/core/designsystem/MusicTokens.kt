@@ -10,17 +10,21 @@ import androidx.compose.ui.unit.sp
  * home/settings tokens.
  */
 object MusicLayout {
-    /** Pivot headers ("recent  artists  albums …"): gap between words. */
+    /**
+     * Pivot headers. Two sizes:
+     *   the hub      home  artists  albums …        44sp, runs off the edge (panorama)
+     *   now playing  now playing  up next  lyrics   30sp
+     */
     val PivotGap = 22.dp
     val PivotRowHeight = 48.dp
+    val PivotLargeGap = 28.dp
+    val PivotLargeRowHeight = 64.dp
 
     /** Album art sizes. */
     val ArtTiny = 52.dp       // mini player, song rows
     val ArtSmall = 108.dp     // "recently added" strip
     val ArtGrid = 160.dp      // albums grid (2 columns)
     val ArtAlbum = 196.dp     // album screen
-    /** Now playing grows the art to fill the width, but never taller than this share of the space. */
-    const val NowPlayingArtMaxFraction = 0.62f
 
     /** Corner radius = art size × this (rounded squares, like the mockups). */
     const val ArtCornerFraction = 0.14f
@@ -62,10 +66,7 @@ object MusicLayout {
 
     /** Queue rows. */
     val QueueRowHeight = 58.dp
-    /** Swipe a queue row this far (fraction of its width) to remove it. */
-    const val SwipeRemoveFraction = 0.4f
-    /** The song at the top of up next, and the drag handle on each row. */
-    val QueueHeaderArt = 64.dp
+    /** The drag handle on each queue row. */
     val GripGlyph = 22.dp
     /** "clear" beside the up next label: a small word with a full-size touch area. */
     val SmallTapHeight = 44.dp
@@ -136,25 +137,30 @@ object MusicLayout {
     val PickerRowGap = 12.dp
 
     /**
-     * Now playing, top to bottom:
-     *   from <album>            ↕ NowPlayingAlbumGap
-     *   [ art ]                 ↕ NowPlayingArtGap
-     *   title / artist / status ↕ NowPlayingScrubberGap
-     *   ━━━━━●━━━━━             ↕ NowPlayingControlsGap
-     *   ⏮  ( ▶ )  ⏭             ← ControlsGap between buttons
-     *   shuffle off  repeat off ← SwitchRowGap
-     *   UP NEXT …               ↕ NowPlayingBottom
+     * Now playing (panorama), top to bottom:
+     *
+     *   ░░░░░░░░ art band ░░░░░░░░   ← edge to edge, fills what's left, pans slowly
+     *   now playing  up next  lyrics ← pivots (PivotRowHeight)
+     *   [ page ]                     ← NowPlayingPageHeight: the player, the queue, or lyrics
+     *
+     * The player page:
+     *   title / artist · album / status   ↕ NowPlayingScrubberGap
+     *   ━━━━━●━━━━━                       ↕ NowPlayingControlsGap
+     *   ⏮  ( ▶ )  ⏭                       ← ControlsGap between buttons
+     *   shuffle off  repeat off           ← SwitchRowGap
+     *                                     ↕ NowPlayingBottom
+     *
+     * The cover is drawn this much wider than the screen so it can pan without showing an edge.
      */
-    val NowPlayingAlbumGap = 12.dp
-    val NowPlayingArtGap = 18.dp
+    const val PanoramaArtOverscan = 1.18f
+    val NowPlayingPageHeight = 300.dp
+    /** Space between the art band and the pivot words. */
+    val PanoramaBandGap = 8.dp
     val NowPlayingScrubberGap = 10.dp
     val NowPlayingControlsGap = 6.dp
     val NowPlayingBottom = 8.dp
     val ControlsGap = 36.dp
     val SwitchRowGap = 24.dp
-    val PeekGap = 10.dp
-    val PeekHeight = 48.dp
-    val PeekGlyph = 18.dp
 }
 
 /**
@@ -186,6 +192,27 @@ object MusicMotion {
     const val MINI_PLAYER_MS = 260
     /** How far the drifting artist name travels. */
     val GhostDriftDistance = 320.dp
+
+    /**
+     * Panorama parallax: as you swipe between pivots, four layers move at four
+     * speeds, so the hub reads as one long strip seen from a moving camera.
+     *
+     *   music (title)        ←            24dp per section   (slowest: far away)
+     *   ghost word           ←←           64dp per section
+     *   pivot words          ←←←          one word per section
+     *   content              ←←←←         a whole screen per section (nearest)
+     *
+     * They follow your finger. Reduce motion: none of them move; sections cross-fade.
+     */
+    val PanoramaTitleStep = 24.dp
+    val PanoramaGhostStep = 64.dp
+    /** The cover pans slowly left and right behind now playing (ambient motion only). */
+    const val ART_PAN_MS = 24_000
+    /**
+     * Skipping: the old cover slides a whole screen width out and the new one
+     * slides in, while the title trails it by this much (parallax).
+     */
+    val TitleTrail = 160.dp
 }
 
 /*
@@ -193,8 +220,12 @@ object MusicMotion {
  * (the light theme's heavier weights, right-hand alignment) automatically.
  */
 
-/** Pivot headers: the 30sp section style. */
+/** Pivot headers: the 30sp section style (now playing). */
 val DueNorthTypography.pivot: TextStyle get() = section
+
+/** The hub's pivot headers: 44sp Light, big enough to run off the edge (panorama). */
+val DueNorthTypography.pivotLarge: TextStyle
+    get() = section.copy(fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-1.5).sp)
 
 /** Album title on the album screen: 40sp Light. */
 val DueNorthTypography.albumTitle: TextStyle

@@ -2,6 +2,11 @@ package app.duenorth.launcher.feature.nowplaying
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,40 +19,44 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -62,6 +71,7 @@ import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.ambientFrameRate
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.byline
@@ -70,6 +80,7 @@ import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.nowPlayingSong
+import app.duenorth.launcher.core.designsystem.pivot
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.Song
@@ -78,7 +89,9 @@ import app.duenorth.launcher.data.music.playback.PlayerState
 import app.duenorth.launcher.data.music.playback.RepeatMode
 import app.duenorth.launcher.data.status.NowPlaying
 import app.duenorth.launcher.feature.music.AlbumArt
+import app.duenorth.launcher.feature.music.PivotHeaders
 import app.duenorth.launcher.feature.music.PlayPauseButton
+import app.duenorth.launcher.feature.music.QueueList
 import app.duenorth.launcher.feature.music.SwitchWord
 import app.duenorth.launcher.feature.music.openMusicApp
 import app.duenorth.launcher.feature.music.pixelTickMs
@@ -91,27 +104,25 @@ import kotlinx.coroutines.launch
 /**
  * Now playing. Two modes:
  *
- *  • Due North's own player: the full screen below.
+ *  • Due North's own player: the panorama below.
  *  • Another music app is playing: a simple remote (title + controls), read
  *    through notification access, as before.
  *
- *   from the long road                ← tap for the album
- *   ┌──────────────────┐
- *   │       art        │              ← swipe sideways to skip
- *   └──────────────────┘
- *   northern lights                   ← 34sp
- *   harbor & pine                     ← tap for the artist
- *   playing · 2 of 12                 ← accent: data
- *   ━━━━━━━●──────────  1:32  -2:33
- *        ⏮     ( ⏸ )     ⏭
- *   shuffle off   repeat all
- *   UP NEXT  gravel and gold        ⌃  ← tap for the queue
- *
- * The artist's name drifts slowly behind it all as the shell's ghost word.
+ *   the low fjords  (drifting ghost word, from the shell)
+ *   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   ← the cover, edge to edge, panning slowly;
+ *   ░░░░░░░░░░░ art band ░░░░░░░░░░░     swipe it sideways to skip
+ *   now playing  up next  lyrics       ← pivots: swipe below, or tap a word
+ *   ┌───────────────────────────────┐
+ *   │ northern lights               │  page 1: the player
+ *   │ harbor & pine · from the road │
+ *   │ playing · 2 of 12             │  ← accent: data
+ *   │ ━━━━━━●─────────  1:32 -2:33  │
+ *   │      ⏮     ( ⏸ )     ⏭        │
+ *   │ shuffle off   repeat all      │
+ *   └───────────────────────────────┘  page 2: up next (the queue) · page 3: lyrics
  */
 @Composable
 fun NowPlayingScreen(
-    onOpenQueue: () -> Unit,
     onOpenAlbum: (albumId: String, title: String, artist: String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenLibrary: () -> Unit,
@@ -124,108 +135,157 @@ fun NowPlayingScreen(
     val other = shown?.takeIf { !container.nowPlaying.isOwn(it) }
     when {
         other != null && !(own.current != null && own.playWhenReady) -> RemotePlayer(other, modifier)
-        own.current != null -> FullPlayer(own, onOpenQueue, onOpenAlbum, onOpenArtist, modifier)
+        own.current != null -> FullPlayer(own, onOpenAlbum, onOpenArtist, modifier)
         else -> NothingPlaying(onOpenLibrary, modifier)
     }
 }
 
+/** Now playing's pivots, in order. */
+private enum class PlayerPivot(val label: String) { Player("now playing"), UpNext("up next"), Lyrics("lyrics") }
+
 @Composable
 private fun FullPlayer(
     state: PlayerState,
-    onOpenQueue: () -> Unit,
-    onOpenAlbum: (String, String, String) -> Unit,
+    onOpenAlbum: (albumId: String, title: String, artist: String) -> Unit,
     onOpenArtist: (String) -> Unit,
     modifier: Modifier,
 ) {
     val song = state.current ?: return
     val player = appContainer().musicPlayer
+    val entrance = rememberEntrance()
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val scope = rememberCoroutineScope()
+    val pivots = PlayerPivot.entries
+    // rememberPagerState is saved, so a trip to the album and back keeps the page.
+    val pager = rememberPagerState { pivots.size }
+    val pagePadding = Modifier.padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset)
+
+    Column(modifier.fillMaxSize().padding(bottom = MusicLayout.NowPlayingBottom)) {
+        // The art takes whatever height the pivots and the page leave: a wide band on a
+        // tall phone, a slimmer one in one-handed mode (the arrow strip takes some room).
+        PanoramaArt(
+            song = song,
+            queuePosition = state.queuePosition,
+            onNext = player::next,
+            onPrevious = player::previous,
+            modifier = Modifier.fillMaxWidth().weight(1f).entrance(entrance, 0),
+        )
+        Spacer(Modifier.height(MusicLayout.PanoramaBandGap))
+        PivotHeaders(
+            pager = pager,
+            labels = pivots.map { it.label },
+            style = DueNorthTheme.type.pivot,
+            gap = MusicLayout.PivotGap,
+            rowHeight = MusicLayout.PivotRowHeight,
+            modifier = Modifier.entrance(entrance, 1),
+        ) { page ->
+            scope.launch { if (fullMotion) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
+        }
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().height(MusicLayout.NowPlayingPageHeight).entrance(entrance, 2),
+            // The pages next door are ready ahead of time, so a swipe never waits.
+            beyondViewportPageCount = 1,
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            when (pivots[page]) {
+                // Scrolls only if it must (very large text); normally it all fits.
+                PlayerPivot.Player -> PlayerPage(state, song, onOpenAlbum, onOpenArtist, pagePadding.fillMaxSize().verticalScroll(rememberScrollState()))
+                PlayerPivot.UpNext -> QueueList(Modifier.fillMaxSize())
+                PlayerPivot.Lyrics -> LyricsPanel(song, state, onSeek = player::seekTo, modifier = pagePadding.fillMaxSize())
+            }
+        }
+    }
+}
+
+/**
+ * The player page: title, artist, status, position, buttons, switches.
+ *
+ * Skipping, the title moves the same way as the art but only part of the
+ * distance ([MusicMotion.TitleTrail]): the art is "nearer", so it travels
+ * further. That difference is the parallax.
+ */
+@Composable
+private fun PlayerPage(
+    state: PlayerState,
+    song: Song,
+    onOpenAlbum: (albumId: String, title: String, artist: String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val player = appContainer().musicPlayer
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
-    val entrance = rememberEntrance()
-    // Lyrics take the art's place while on. Saved, so it survives rotation.
-    var showLyrics by rememberSaveable { mutableStateOf(false) }
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val trailPx = with(LocalDensity.current) { MusicMotion.TitleTrail.roundToPx() }
 
-    Column(
-        modifier
-            .fillMaxSize()
-            .padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset)
-            .padding(top = DueNorthLayout.ContentPaddingTop, bottom = MusicLayout.NowPlayingBottom),
-        // One-handed: everything gathers at the bottom, within thumb reach.
-        verticalArrangement = if (DueNorthTheme.hand.oneHanded) Arrangement.Bottom else Arrangement.Top,
-    ) {
-        Text(
-            text = "from ${song.album.lowercase()}",
-            style = type.status,
-            color = colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .entrance(entrance, 0)
-                .clickable(onClickLabel = "open album", role = Role.Button) {
-                    onOpenAlbum(MusicLibrary.albumId(song.albumArtist, song.album), song.album, song.albumArtist)
-                },
-        )
-        Spacer(Modifier.height(MusicLayout.NowPlayingAlbumGap))
-        Box(
-            Modifier
-                .weight(1f, fill = false)
-                .aspectRatio(1f)
-                .entrance(entrance, 1),
-        ) {
-            AnimatedContent(
-                targetState = showLyrics,
-                transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) },
-                label = "artOrLyrics",
-            ) { lyrics ->
-                if (lyrics) {
-                    LyricsPanel(song, state, onSeek = player::seekTo, modifier = Modifier.fillMaxSize())
+    Column(modifier) {
+        AnimatedContent(
+            targetState = song to state.queuePosition,
+            contentKey = { it.first.id },
+            transitionSpec = {
+                if (!fullMotion) {
+                    fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
                 } else {
-                    SwipeableArt(
-                        song = song,
-                        queuePosition = state.queuePosition,
-                        onNext = player::next,
-                        onPrevious = player::previous,
-                        // sharedArt: grows out of the mini player's cover (SharedArt.kt).
-                        modifier = Modifier.sharedArt().fillMaxSize(),
+                    val dir = if (targetState.second >= initialState.second) 1 else -1
+                    (slideInHorizontally(tween(MusicMotion.ART_SWAP_MS, easing = DueNorthMotion.EaseOutExpo)) { trailPx * dir } + fadeIn(tween(MusicMotion.ART_SWAP_MS))) togetherWith
+                        (slideOutHorizontally(tween(MusicMotion.ART_SWAP_MS)) { -trailPx * dir } + fadeOut(tween(DueNorthMotion.FADE_OUT_MS)))
+                }
+            },
+            label = "songTitle",
+        ) { (s, _) ->
+            Column {
+                Text(
+                    text = s.title.lowercase(),
+                    style = type.nowPlayingSong,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // "artist · from album": tap the artist's name for the artist, the rest for the album.
+                Row {
+                    Text(
+                        text = s.artist.lowercase(),
+                        style = type.byline,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable(onClickLabel = "open artist", role = Role.Button) { onOpenArtist(s.artist) },
+                    )
+                    Text(
+                        text = " · ${s.album.lowercase()}",
+                        style = type.byline,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable(onClickLabel = "open album", role = Role.Button) {
+                                onOpenAlbum(MusicLibrary.albumId(s.albumArtist, s.album), s.album, s.albumArtist)
+                            },
                     )
                 }
             }
         }
-        Spacer(Modifier.height(MusicLayout.NowPlayingArtGap))
-        Column(Modifier.entrance(entrance, 2)) {
-            AnimatedContent(
-                targetState = song.title.lowercase(),
-                transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS)) },
-                label = "songTitle",
-            ) { title ->
-                Text(title, style = type.nowPlayingSong, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Text(
-                text = song.artist.lowercase(),
-                style = type.byline,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(onClickLabel = "open artist", role = Role.Button) { onOpenArtist(song.artist) },
-            )
-            Text(
-                text = state.problem ?: "${if (state.playWhenReady) "playing" else "paused"} · ${state.queuePosition} of ${state.queueSize}",
-                style = type.status.tabular(),
-                color = colors.accentText,
-            )
-        }
+        Text(
+            text = state.problem ?: "${if (state.playWhenReady) "playing" else "paused"} · ${state.queuePosition} of ${state.queueSize}",
+            style = type.status.tabular(),
+            color = colors.accentText,
+        )
         Spacer(Modifier.height(MusicLayout.NowPlayingScrubberGap))
-        Scrubber(state, onSeek = player::seekTo, modifier = Modifier.entrance(entrance, 3))
+        Scrubber(state, onSeek = player::seekTo)
         Spacer(Modifier.height(MusicLayout.NowPlayingControlsGap))
         Controls(
             playing = state.playWhenReady,
             onPrevious = player::previous,
             onPlayPause = player::togglePlayPause,
             onNext = player::next,
-            modifier = Modifier.fillMaxWidth().entrance(entrance, 4),
+            modifier = Modifier.fillMaxWidth(),
         )
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).entrance(entrance, 5),
+            Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(MusicLayout.SwitchRowGap),
         ) {
             SwitchWord("shuffle", if (state.shuffle) "on" else "off", on = state.shuffle, onClick = player::toggleShuffle)
@@ -239,25 +299,49 @@ private fun FullPlayer(
                 on = state.repeat != RepeatMode.Off,
                 onClick = player::cycleRepeat,
             )
-            SwitchWord("lyrics", if (showLyrics) "on" else "off", on = showLyrics, onClick = { showLyrics = !showLyrics })
         }
-        UpNextPeek(state.upNext.firstOrNull()?.song, onOpenQueue, Modifier.entrance(entrance, 6))
     }
 }
 
 /**
- * The album art. Drag it sideways to skip: past 1/4 of its width it lets go
- * and the next (or previous) song's art slides in from that side. The swap
+ * The cover as a panorama: a band across the whole width, cut from the
+ * cover drawn a little wider than the screen ([MusicLayout.PanoramaArtOverscan]),
+ * so it can pan slowly left and right without ever showing an edge.
+ *
+ *     ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐   the whole cover (square)
+ *     │ ┌───────────────────────┐ │
+ *       │   what you see (band) │      ← pans ↔ over ART_PAN_MS (ambient motion only)
+ *     │ └───────────────────────┘ │
+ *     └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+ *
+ * Drag it sideways to skip: past 1/4 of the width it lets go and the next
+ * (or previous) cover slides in a whole width, from that side. The swap
  * direction follows the queue, so tapping ⏭ slides the same way.
  */
 @Composable
-private fun SwipeableArt(song: Song, queuePosition: Int, onNext: () -> Unit, onPrevious: () -> Unit, modifier: Modifier) {
+private fun PanoramaArt(song: Song, queuePosition: Int, onNext: () -> Unit, onPrevious: () -> Unit, modifier: Modifier) {
     val fullMotion = DueNorthTheme.motion.fullMotion
     val haptics = LocalHapticFeedback.current
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    Box(
+    // −1 → 1 and back. Off with reduce motion or battery saver (ambient motion).
+    val pan = if (DueNorthTheme.motion.ambientMotion) {
+        rememberInfiniteTransition(label = "artPan").animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(MusicMotion.ART_PAN_MS, easing = FastOutSlowInEasing), AnimationRepeatMode.Reverse),
+            label = "artPanProgress",
+        )
+    } else {
+        null
+    }
+    BoxWithConstraints(
         modifier
+            .clipToBounds()
+            // The slow pan never stops: ~60 frames a second is plenty (FrameRate.kt).
+            .ambientFrameRate(pan != null)
+            // sharedArt: grows out of the mini player's cover (SharedArt.kt).
+            .sharedArt()
             .pointerInput(Unit) {
                 val threshold = size.width / 4f
                 detectHorizontalDragGestures(
@@ -274,13 +358,12 @@ private fun SwipeableArt(song: Song, queuePosition: Int, onNext: () -> Unit, onP
                     change.consume()
                     scope.launch { drag.snapTo(drag.value + dx) }
                 }
-            }
-            .graphicsLayer {
-                // The art follows the finger, fading a little as it goes.
-                translationX = drag.value
-                alpha = 1f - (abs(drag.value) / size.width).coerceIn(0f, 0.5f)
             },
     ) {
+        // Square, at least as tall as the band and a bit wider than it.
+        val side = maxOf(maxWidth * MusicLayout.PanoramaArtOverscan, maxHeight)
+        // How far it can pan each way before an edge would show.
+        val travelPx = with(LocalDensity.current) { ((side - maxWidth) / 2).toPx() }
         AnimatedContent(
             targetState = song to queuePosition,
             contentKey = { it.first.id },
@@ -288,15 +371,33 @@ private fun SwipeableArt(song: Song, queuePosition: Int, onNext: () -> Unit, onP
                 if (!fullMotion) {
                     fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
                 } else {
-                    val forward = targetState.second >= initialState.second
-                    val dir = if (forward) 1 else -1
-                    (slideInHorizontally(tween(MusicMotion.ART_SWAP_MS, easing = DueNorthMotion.EaseOutExpo)) { it * dir / 3 } + fadeIn(tween(MusicMotion.ART_SWAP_MS))) togetherWith
-                        (slideOutHorizontally(tween(MusicMotion.ART_SWAP_MS)) { -it * dir / 3 } + fadeOut(tween(DueNorthMotion.FADE_OUT_MS)))
+                    // A whole width: the old cover leaves the screen as the new one arrives.
+                    val dir = if (targetState.second >= initialState.second) 1 else -1
+                    slideInHorizontally(tween(MusicMotion.ART_SWAP_MS, easing = DueNorthMotion.EaseOutExpo)) { it * dir } togetherWith
+                        slideOutHorizontally(tween(MusicMotion.ART_SWAP_MS, easing = DueNorthMotion.EaseOutExpo)) { -it * dir }
                 }
             },
             label = "art",
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // The art follows the finger, fading a little as it goes.
+                    translationX = drag.value
+                    alpha = 1f - (abs(drag.value) / size.width).coerceIn(0f, 0.5f)
+                },
         ) { (s, _) ->
-            AlbumArt(s.artworkKey, s.album, Modifier.fillMaxSize(), large = true)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                AlbumArt(
+                    artworkKey = s.artworkKey,
+                    title = s.album,
+                    large = true,
+                    rounded = false,
+                    modifier = Modifier
+                        .wrapContentSize(unbounded = true)
+                        .requiredSize(side)
+                        .graphicsLayer { translationX = (pan?.value ?: 0f) * travelPx },
+                )
+            }
         }
     }
 }
@@ -389,31 +490,6 @@ private fun ControlButton(icon: ImageVector, label: String, onClick: () -> Unit)
         contentAlignment = Alignment.Center,
     ) {
         LineIcon(icon, contentDescription = label, size = MusicLayout.ControlGlyph)
-    }
-}
-
-/** "UP NEXT  gravel and gold · harbor & pine  ⌃". Tap for the whole queue. */
-@Composable
-private fun UpNextPeek(next: Song?, onOpenQueue: () -> Unit, modifier: Modifier) {
-    val colors = DueNorthTheme.colors
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = MusicLayout.PeekHeight)
-            .clickable(onClickLabel = "open the queue", role = Role.Button, onClick = onOpenQueue),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MusicLayout.PeekGap),
-    ) {
-        Text("UP NEXT", style = DueNorthTheme.type.label, color = colors.textSecondary)
-        Text(
-            text = next?.let { "${it.title} · ${it.artist}".lowercase() } ?: "nothing · end of the queue",
-            style = DueNorthTheme.type.status,
-            color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        LineIcon(DueNorthIcons.ArrowRight, contentDescription = null, size = MusicLayout.PeekGlyph, modifier = Modifier.rotate(-90f))
     }
 }
 

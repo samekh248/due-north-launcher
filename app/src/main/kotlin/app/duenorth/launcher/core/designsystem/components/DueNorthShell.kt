@@ -6,8 +6,8 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
@@ -44,9 +44,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,8 +118,18 @@ data class ShellChrome(
     val ghostDrift: Boolean = false,
     /** The 30sp secondary word under the title ("apps", "look"). null hides it. */
     val section: String? = null,
-    /** How many 60dp steps the title has slid left (panorama parallax). */
+    /** How many steps the title has slid left (panorama parallax). */
     val parallax: Int = 0,
+    /** How far the title and the ghost word slide per step. */
+    val titleStep: Dp = DueNorthMotion.ParallaxStep,
+    val ghostStep: Dp = DueNorthMotion.ParallaxStep / 2,
+    /**
+     * The music hub's live scroll position (2.4 = 40% of the way from albums to
+     * songs). While set, the title and ghost word follow your finger instead of
+     * waiting for the swipe to settle. Read only while drawing, so a swipe
+     * redraws them without recomposing anything.
+     */
+    val liveParallax: FloatState? = null,
     /** Arrow points right (→ all apps) or left (← back). */
     val arrowPointsBack: Boolean = false,
     val arrowLabel: String,
@@ -234,7 +246,7 @@ fun DueNorthShell(
                 Box(Modifier.fillMaxSize().then(flipLayer)) {
                     SportyType(enabled = chrome.sporty) {
                         Marquee(chrome.marquee, sporty = chrome.sporty)
-                        chrome.ghostWord?.let { GhostWord(it, chrome.parallax, chrome.ghostDrift, sporty = chrome.sporty) }
+                        chrome.ghostWord?.let { GhostWord(it, chrome, sporty = chrome.sporty) }
                     }
                 }
                 // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
@@ -441,18 +453,14 @@ private fun SettingsGear(visible: Boolean, hand: Hand, onClick: () -> Unit) {
 private fun tapSlack(): Dp = (DueNorthLayout.TapTarget - DueNorthLayout.ArrowCircle) / 2
 
 /**
- * The big lowercase title. Slides left 60dp per section (panorama parallax,
- * 550 ms) and cross-fades when its text changes ("apps" ↔ "settings").
+ * The big lowercase title. Slides a step per section (panorama parallax,
+ * 550 ms, or live under your finger in the music hub) and cross-fades when
+ * its text changes ("apps" ↔ "settings").
  */
 @Composable
 private fun ShellTitle(chrome: ShellChrome) {
     val type = DueNorthTheme.type
-    val fullMotion = DueNorthTheme.motion.fullMotion
-    val offsetX by animateDpAsState(
-        targetValue = -DueNorthMotion.ParallaxStep * chrome.parallax,
-        animationSpec = if (fullMotion) tween(DueNorthMotion.PARALLAX_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
-        label = "titleParallax",
-    )
+    val parallaxX = rememberParallaxX(chrome.parallax, chrome.titleStep, chrome.liveParallax, "titleParallax")
     AnimatedContent(
         targetState = chrome.title to chrome.compactTitle,
         transitionSpec = { fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS)) },
@@ -460,7 +468,7 @@ private fun ShellTitle(chrome: ShellChrome) {
         modifier = Modifier
             .padding(start = DueNorthLayout.TitleStart, top = DueNorthLayout.TitleTop)
             // graphicsLayer moves it at draw time: no re-layout on every animation frame.
-            .graphicsLayer { translationX = offsetX.toPx() },
+            .graphicsLayer { translationX = parallaxX() },
     ) { (title, compact) ->
         if (title == null) return@AnimatedContent
         val style = if (compact) type.titleSmall else type.title
@@ -504,7 +512,8 @@ private fun SectionWord(section: String?) {
 
 /** The faint giant word (day of week, or settings section) behind the title. */
 @Composable
-private fun GhostWord(word: String, parallax: Int, drift: Boolean, sporty: Boolean = false) {
+private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false) {
+    val drift = chrome.ghostDrift
     // Workout home: the mode's green instead of faint white (SportyWords).
     val colors = DueNorthTheme.colors
     val color = if (sporty) SportyWords.day(colors.accent) else colors.ghost
@@ -522,12 +531,8 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean, sporty: Boole
     } else {
         null
     }
-    // Moves at half the title's speed: the difference reads as depth.
-    val offsetX by animateDpAsState(
-        targetValue = -(DueNorthMotion.ParallaxStep / 2) * parallax,
-        animationSpec = if (fullMotion) tween(DueNorthMotion.PARALLAX_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
-        label = "ghostParallax",
-    )
+    // Moves at a different speed from the title: the difference reads as depth.
+    val parallaxX = rememberParallaxX(chrome.parallax, chrome.ghostStep, chrome.liveParallax, "ghostParallax")
     // The word hangs off the "start" edge: left, or right when mirrored for the right hand.
     // It slides in from that edge (negative x is left), so it arrives from the side it's nearest.
     val fromStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
@@ -550,7 +555,7 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean, sporty: Boole
             .padding(start = DueNorthLayout.GhostStart, top = DueNorthLayout.GhostTop)
             .ambientFrameRate(drifting) // a 38 s pan needs ~60 frames a second, not 120 (FrameRate.kt)
             .graphicsLayer {
-                translationX = offsetX.toPx() - (driftProgress?.value ?: 0f) * MusicMotion.GhostDriftDistance.toPx()
+                translationX = parallaxX() - (driftProgress?.value ?: 0f) * MusicMotion.GhostDriftDistance.toPx()
             },
     ) { text ->
         Text(
@@ -782,4 +787,30 @@ private fun ScaledText(content: @Composable () -> Unit) {
         LocalDensity provides Density(density.density, density.fontScale * scale),
         content = content,
     )
+}
+
+/**
+ * How far a parallax layer (title, ghost word) has slid, in px, as a function
+ * to call while drawing (inside graphicsLayer), so it never recomposes:
+ *
+ *   live position given (music hub)  → −step × position, straight from your finger
+ *   otherwise                        → −step × [steps], animated over 550 ms
+ *
+ * It slides toward the row's start edge: left, or right in right-handed mode
+ * (where the pivot words run the other way). Reduce motion: it doesn't move.
+ */
+@Composable
+private fun rememberParallaxX(steps: Int, step: Dp, live: FloatState?, label: String): () -> Float {
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+    val stepPx = with(LocalDensity.current) { step.toPx() }
+    // Animated in px (not steps), so leaving the hub glides from where the title is
+    // even though other screens use a different step size.
+    val animatedPx by animateFloatAsState(
+        targetValue = if (fullMotion) steps * stepPx else 0f,
+        animationSpec = if (fullMotion) tween(DueNorthMotion.PARALLAX_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
+        label = label,
+    )
+    val liveNow by rememberUpdatedState(live?.takeIf { fullMotion })
+    return { sign * (liveNow?.let { it.floatValue * stepPx } ?: animatedPx) }
 }

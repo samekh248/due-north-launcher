@@ -20,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +65,6 @@ import app.duenorth.launcher.feature.music.LocalSharedTransitionScope
 import app.duenorth.launcher.feature.music.MusicHubScreen
 import app.duenorth.launcher.feature.music.MusicPivot
 import app.duenorth.launcher.feature.music.PlaylistScreen
-import app.duenorth.launcher.feature.music.QueueScreen
 import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 import app.duenorth.launcher.feature.nowplaying.NowPlayingScreen
 import app.duenorth.launcher.feature.settings.SettingsCategory
@@ -83,7 +83,6 @@ import app.duenorth.launcher.navigation.MusicRoute
 import app.duenorth.launcher.navigation.Navigator
 import app.duenorth.launcher.navigation.NowPlayingRoute
 import app.duenorth.launcher.navigation.PlaylistRoute
-import app.duenorth.launcher.navigation.QueueRoute
 import app.duenorth.launcher.navigation.SettingsCategoryRoute
 import app.duenorth.launcher.navigation.SettingsRoute
 import app.duenorth.launcher.navigation.panTransition
@@ -143,6 +142,10 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     // Which music hub pivot is showing. Lives here (not in the hub) because
     // the shell's ghost word and title parallax follow it too.
     var musicPivot by rememberSaveable { mutableIntStateOf(0) }
+    // Where the hub is mid-swipe (2.4 = 40% of the way from albums to songs).
+    // The hub writes it every frame; the shell reads it only while drawing, so a
+    // swipe redraws the title and ghost word without recomposing the app.
+    val musicPanorama = remember { mutableFloatStateOf(0f) }
 
     val workoutTimer = appContainer().workoutTimer
     // Home button pressed while we're already in front → back to the root (home, or the
@@ -168,7 +171,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         dayWord = rememberDayWord(),
         showGhostWord = settings.showGhostWord,
         marqueeText = settings.activeMarqueeText,
-        music = MusicChrome(pivot = musicPivot, artist = artist),
+        music = MusicChrome(pivot = musicPivot, artist = artist, panorama = musicPanorama),
         musicOnly = settings.musicOnly,
         quickAccessOn = settings.arrowShortcutsOn,
         sportyHome = Modes.usesSportyType(settings.activeModeId),
@@ -331,6 +334,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                     MusicHubScreen(
                                         pivot = musicPivot,
                                         onPivotChange = { musicPivot = it },
+                                        panorama = musicPanorama,
                                         onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
                                         onOpenArtist = { navigator.open(ArtistRoute(it)) },
                                         onOpenPlaylist = { id, name -> navigator.open(PlaylistRoute(id, name)) },
@@ -375,14 +379,10 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                 }
                                 entry<NowPlayingRoute> {
                                     NowPlayingScreen(
-                                        onOpenQueue = { navigator.open(QueueRoute) },
                                         onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
                                         onOpenArtist = { navigator.open(ArtistRoute(it)) },
                                         onOpenLibrary = navigator::openMusic,
                                     )
-                                }
-                                entry<QueueRoute> {
-                                    QueueScreen(onOpenNowPlaying = navigator::back)
                                 }
                                 entry<SettingsRoute> {
                                     SwipeHome(swipeHome) { SettingsScreen(

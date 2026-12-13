@@ -1,10 +1,8 @@
 package app.duenorth.launcher.feature.music
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
-import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.components.LineIcon
@@ -47,61 +43,38 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.music.playback.QueueEntry
-import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /**
- * Up next: what plays after this song.
+ * Up next: what plays after this song. Now playing's middle pivot.
  *
- *   [art] northern lights                ← now, tap for now playing
- *         playing · 1:32 / 4:05
  *   UP NEXT · 10 SONGS            clear
  *   gravel and gold               ═      ← drag ═ to reorder
- *   the long road                 ═      ← swipe a row away to remove it
+ *   the long road                 ═      ← press and hold a row to remove it
  *
  * Every change is optimistic: the list updates the moment you let go.
  */
 @Composable
-fun QueueScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
+fun QueueList(modifier: Modifier = Modifier) {
     val player = appContainer().musicPlayer
     val state by player.state.collectAsStateWithLifecycle()
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
     val entrance = rememberEntrance()
-    val current = state.current
 
-    if (current == null) {
+    if (state.current == null) {
         MusicMessage("nothing queued. play an album or a song and it shows up here.", modifier)
         return
     }
 
-    val position by rememberLivePosition(state)
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding()) {
-        item(key = "now") {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClickLabel = "open now playing", role = Role.Button, onClick = onOpenNowPlaying)
-                    .padding(horizontal = DueNorthLayout.RowInset, vertical = MusicLayout.StripPaddingY)
-                    .entrance(entrance, 0),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MusicLayout.ArtTextGap),
-            ) {
-                AlbumArt(current.artworkKey, current.album, Modifier.size(MusicLayout.QueueHeaderArt))
-                Column {
-                    Text(current.title.lowercase(), style = type.itemNameSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(miniStatus(state, position), style = type.status.tabular(), color = colors.accentText)
-                }
-            }
-        }
         item(key = "label") {
             Row(
-                Modifier.fillMaxWidth().padding(start = DueNorthLayout.RowInset, top = MusicLayout.ActionRowPadding).entrance(entrance, 1),
+                Modifier.fillMaxWidth().padding(start = DueNorthLayout.RowInset).entrance(entrance, 0),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "UP NEXT · ${state.upNext.size} ${if (state.upNext.size == 1) "SONG" else "SONGS"}",
+                    text = "UP NEXT · ${state.upNext.size} ${if (state.upNext.size == 1) "SONG" else "SONGS"} · HOLD TO REMOVE",
                     style = type.label,
                     color = colors.textSecondary,
                     modifier = Modifier.weight(1f),
@@ -138,15 +111,16 @@ fun QueueScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
                 onPlay = { player.jumpTo(entry.index) },
                 onRemove = { player.removeFromQueue(entry.index) },
                 onMove = { to -> player.moveInQueue(entry.index, to) },
-                modifier = Modifier.animateItem().entrance(entrance, 2 + i),
+                modifier = Modifier.animateItem().entrance(entrance, 1 + i),
             )
         }
     }
 }
 
 /**
- * One queued song. Two gestures:
- *  • swipe the row sideways past 40% of its width → removed
+ * One queued song. Gestures:
+ *  • tap → plays it now
+ *  • press and hold → removed (the rows below close the gap)
  *  • drag the ═ handle up or down → moves that many rows
  * TalkBack users get "move up", "move down" and "remove" actions instead.
  */
@@ -164,8 +138,6 @@ private fun QueueRow(
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val swipe = remember { Animatable(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     val rowHeightPx = with(LocalDensity.current) { MusicLayout.QueueRowHeight.toPx() }
@@ -175,31 +147,21 @@ private fun QueueRow(
             .fillMaxWidth()
             .heightIn(min = MusicLayout.QueueRowHeight)
             .graphicsLayer {
-                translationX = swipe.value
                 translationY = dragY
-                alpha = 1f - (abs(swipe.value) / size.width).coerceIn(0f, 0.7f)
                 if (dragging) shadowElevation = 12f
             }
-            .pointerInput(entry.index) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        scope.launch {
-                            if (abs(swipe.value) > size.width * MusicLayout.SwipeRemoveFraction) {
-                                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                swipe.animateTo(if (swipe.value > 0) size.width.toFloat() else -size.width.toFloat(), tween(DueNorthMotion.FADE_OUT_MS))
-                                onRemove()
-                            } else {
-                                swipe.animateTo(0f, tween(DueNorthMotion.ROW_RISE_MS, easing = DueNorthMotion.EaseOutExpo))
-                            }
-                        }
-                    },
-                    onDragCancel = { scope.launch { swipe.animateTo(0f) } },
-                ) { change, dx ->
-                    change.consume()
-                    scope.launch { swipe.snapTo(swipe.value + dx) }
-                }
-            }
-            .clickable(onClickLabel = "play now", role = Role.Button, onClick = onPlay)
+            // Press and hold to remove. (Not a sideways swipe: up next sits between two
+            // pivots, so a sideways swipe moves to the next pivot instead.)
+            .combinedClickable(
+                onClickLabel = "play now",
+                role = Role.Button,
+                onLongClickLabel = "remove from the queue",
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onRemove()
+                },
+                onClick = onPlay,
+            )
             .semantics {
                 customActions = buildList {
                     add(CustomAccessibilityAction("remove") { onRemove(); true })

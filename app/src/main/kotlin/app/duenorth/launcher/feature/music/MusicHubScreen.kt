@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -34,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -50,8 +48,8 @@ import app.duenorth.launcher.core.designsystem.components.ToggleSwitch
 import app.duenorth.launcher.data.settings.Hand
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,10 +60,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +79,7 @@ import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.jumpLetter
-import app.duenorth.launcher.core.designsystem.pivot
+import app.duenorth.launcher.core.designsystem.pivotLarge
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.core.designsystem.tileName
 import app.duenorth.launcher.data.music.library.Album
@@ -117,6 +112,8 @@ enum class MusicPivot(val label: String) { Home("home"), Artists("artists"), Alb
 fun MusicHubScreen(
     pivot: Int,
     onPivotChange: (Int) -> Unit,
+    /** Where the hub is mid-swipe, for the shell's parallax (written here, read by the shell). */
+    panorama: MutableFloatState,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (id: String, name: String) -> Unit,
@@ -152,7 +149,7 @@ fun MusicHubScreen(
                     BottomStrip { OfflineStripSwitch() }
                 }
                 Column(modifier.fillMaxSize()) {
-                    Hub(state.library, player.current?.id, pivot, onPivotChange, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
+                    Hub(state.library, player.current?.id, pivot, onPivotChange, panorama, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
                     MiniPlayer(
                         state = player,
                         onOpen = onOpenNowPlaying,
@@ -239,6 +236,7 @@ private fun Hub(
     currentSongId: String?,
     pivot: Int,
     onPivotChange: (Int) -> Unit,
+    panorama: MutableFloatState,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (id: String, name: String) -> Unit,
@@ -273,6 +271,11 @@ private fun Hub(
         // Report the page as it is now (a late-arriving value from mid-glide could be stale).
         snapshotFlow { pager.currentPage }.drop(1).collect { if (!steering) reportPivot(pager.currentPage) }
     }
+    // Panorama parallax: hand the live scroll position to the shell, so the title
+    // and ghost word follow your finger (MusicMotion.PanoramaTitleStep).
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage + pager.currentPageOffsetFraction }.collect { panorama.floatValue = it }
+    }
     var arrived by remember { mutableStateOf(false) }
     LaunchedEffect(pivot) {
         if (pager.currentPage != pivot && !pager.isScrollInProgress) {
@@ -294,7 +297,13 @@ private fun Hub(
 
     Box(modifier) {
         Column(Modifier.fillMaxSize()) {
-            PivotHeaders(pager, pivots) { page ->
+            PivotHeaders(
+                pager = pager,
+                labels = pivots.map { it.label },
+                style = DueNorthTheme.type.pivotLarge,
+                gap = MusicLayout.PivotLargeGap,
+                rowHeight = MusicLayout.PivotLargeRowHeight,
+            ) { page ->
                 scope.launch { if (fullMotion) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
             }
             HorizontalPager(
@@ -332,85 +341,6 @@ private fun Hub(
             onDismiss = { jumpFor = null },
         )
         MusicMenuHost(menus)
-    }
-}
-
-/**
- * The pivot words. The row slides so the current word sits at the left
- * edge, and it follows the pager continuously while your finger drags.
- * (Only graphicsLayer reads the scroll position: dragging redraws, never
- * re-composes.)
- *
- * The words wrap round, like a panorama: after the last one the first ones
- * come again, so every section is always in sight and one tap away.
- *
- *   on home        home  artists  albums  songs  playlists
- *   on playlists   playlists  home  artists  albums …     ← the repeat
- */
-@Composable
-private fun PivotHeaders(pager: PagerState, pivots: List<MusicPivot>, onPick: (Int) -> Unit) {
-    val colors = DueNorthTheme.colors
-    // Right-handed mode mirrors the layout (right to left): the row starts at the right
-    // edge and the words run leftwards, so "slide to the current word" goes the other way.
-    //
-    //   left to right   |home  artists  albums …          slides left  (−x)
-    //   right to left    … albums  artists  home|         slides right (+x)
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // How far each word starts from the row's start edge (left, or right when mirrored).
-    val starts = remember { mutableStateListOf<Float>().apply { repeat(pivots.size) { add(0f) } } }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(MusicLayout.PivotRowHeight)
-            .padding(start = DueNorthLayout.ContentPadding),
-    ) {
-        Row(
-            // unbounded: every word is measured at its full width, even the ones past the
-            // screen edge, so each has a real position to slide to (and to tap).
-            Modifier
-                .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .graphicsLayer {
-                val page = pager.currentPage
-                val fraction = pager.currentPageOffsetFraction
-                val from = starts.getOrElse(page) { 0f }
-                val toPage = (page + if (fraction >= 0) 1 else -1).coerceIn(0, pivots.lastIndex)
-                val to = starts.getOrElse(toPage) { from }
-                val shift = from + (to - from) * kotlin.math.abs(fraction)
-                translationX = if (rtl) shift else -shift
-            },
-            horizontalArrangement = Arrangement.spacedBy(MusicLayout.PivotGap),
-        ) {
-            pivots.forEachIndexed { index, p ->
-                val selected = pager.currentPage == index
-                Text(
-                    text = p.label,
-                    style = DueNorthTheme.type.pivot,
-                    color = if (selected) colors.text else colors.textSecondary,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .onGloballyPositioned {
-                            val left = it.positionInParent().x
-                            val rowWidth = it.parentLayoutCoordinates?.size?.width ?: 0
-                            // Mirrored: measure from the row's right edge to the word's right edge.
-                            starts[index] = if (rtl) rowWidth - (left + it.size.width) else left
-                        }
-                        .clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
-                )
-            }
-            // The repeat: the same words again, after the last. Never the current one
-            // (that's always the first copy), so they're all in the dimmer colour.
-            pivots.forEachIndexed { index, p ->
-                Text(
-                    text = p.label,
-                    style = DueNorthTheme.type.pivot,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.clickable(onClickLabel = "show ${p.label}", role = Role.Tab) { onPick(index) },
-                )
-            }
-        }
     }
 }
 
