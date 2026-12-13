@@ -112,7 +112,10 @@ data class ShellChrome(
     val compactTitle: Boolean = false,
     /** The faint giant word behind the title. null hides it. */
     val ghostWord: String? = null,
-    /** Your own words gliding across the top, above the ghost word (home only). null hides it. */
+    /**
+     * Words gliding across the top, above the ghost word: your scrolling text on home,
+     * or "artist · song" on the music screens while a song is loaded. null hides it.
+     */
     val marquee: String? = null,
     /** The ghost word drifts slowly sideways and back (now playing). Ambient motion only. */
     val ghostDrift: Boolean = false,
@@ -146,7 +149,7 @@ data class ShellChrome(
  *
  *   ┌──────────────────────────────┐  ← raised screen (bevel on edges)
  *   │ ░ well: frosted, edge to edge│  ← real blur of the glows (or your photo) behind it
- *   │ ‹‹ your scrolling text ‹‹‹‹‹ │  ← home only, if you set some (Marquee)
+ *   │ ‹‹ your scrolling text ‹‹‹‹‹ │  ← home (your text) or music (artist · song)
  *   │ title          (ghost word)  │
  *   │ section                 (→)  │  ← circled arrow
  *   │ [ screen content ]           │  ← NavDisplay renders here, down to
