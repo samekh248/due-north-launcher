@@ -39,7 +39,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
  * The words wrap round, like a panorama: after the last one the first ones
  * come again, so every section is always in sight and one tap away.
  *
- *   on home        home  artists  albums  songs  playlists
+ *   on home        home  artists  albums  playlists
  *   on playlists   playlists  home  artists  albums …     ← the repeat
  */
 @Composable

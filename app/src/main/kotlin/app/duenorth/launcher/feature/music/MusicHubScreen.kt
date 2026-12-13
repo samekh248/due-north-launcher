@@ -93,7 +93,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** The hub's sections, in swipe order. Their labels are the pivot words and the ghost word. */
-enum class MusicPivot(val label: String) { Home("home"), Artists("artists"), Albums("albums"), Songs("songs"), Playlists("playlists") }
+enum class MusicPivot(val label: String) { Home("home"), Artists("artists"), Albums("albums"), Playlists("playlists") }
 
 /**
  * The music hub: big pivot words you swipe between, the library underneath,
@@ -149,7 +149,7 @@ fun MusicHubScreen(
                     BottomStrip { OfflineStripSwitch() }
                 }
                 Column(modifier.fillMaxSize()) {
-                    Hub(state.library, player.current?.id, pivot, onPivotChange, panorama, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
+                    Hub(state.library, pivot, onPivotChange, panorama, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenDownloads, Modifier.weight(1f))
                     MiniPlayer(
                         state = player,
                         onOpen = onOpenNowPlaying,
@@ -232,8 +232,6 @@ private fun OfflineStripSwitch() {
 @Composable
 private fun Hub(
     library: MusicLibrary,
-    /** Only the playing song's id, so the hub skips redrawing on play/pause and position changes. */
-    currentSongId: String?,
     pivot: Int,
     onPivotChange: (Int) -> Unit,
     panorama: MutableFloatState,
@@ -247,7 +245,8 @@ private fun Hub(
     // One menu state for the whole hub: press and hold any song or album.
     val menus = rememberMusicMenus()
     val pivots = MusicPivot.entries
-    val pager = rememberPagerState(initialPage = pivot) { pivots.size }
+    // coerceIn: a saved pivot from an older version (with more sections) still lands somewhere real.
+    val pager = rememberPagerState(initialPage = pivot.coerceIn(0, pivots.lastIndex)) { pivots.size }
     val scope = rememberCoroutineScope()
     val fullMotion = DueNorthTheme.motion.fullMotion
 
@@ -262,8 +261,8 @@ private fun Hub(
     // button), and a page that doesn't match [pivot] jumps there straight away.
     //
     // While the pager glides to [pivot] for the Home button, the pages it passes on
-    // the way aren't reported ([steering]). Reporting them (songs → home passes
-    // artists) changed [pivot] mid-glide, which restarted the effect below and
+    // the way aren't reported ([steering]). Reporting them (playlists → home passes
+    // albums and artists) changed [pivot] mid-glide, which restarted the effect below and
     // stopped the glide on artists.
     val reportPivot by rememberUpdatedState(onPivotChange)
     var steering by remember { mutableStateOf(false) }
@@ -293,7 +292,6 @@ private fun Hub(
     // The jump grid (A–Z) is open for this list, or null.
     var jumpFor by rememberSaveable { mutableStateOf<MusicPivot?>(null) }
     val artistList = rememberLazyListState()
-    val songList = rememberLazyListState()
 
     Box(modifier) {
         Column(Modifier.fillMaxSize()) {
@@ -316,27 +314,19 @@ private fun Hub(
                     MusicPivot.Home -> HomePage(library, menus, onOpenAlbum, onOpenArtist, onOpenPlaylist)
                     MusicPivot.Artists -> ArtistsPage(library, artistList, menus, onOpenArtist, onJump = { jumpFor = MusicPivot.Artists })
                     MusicPivot.Albums -> AlbumsPage(library.albums, menus, onOpenAlbum, onOpenArtist)
-                    MusicPivot.Songs -> SongsPage(library, currentSongId, songList, menus, onOpenAlbum, onOpenArtist, onJump = { jumpFor = MusicPivot.Songs }) { index ->
-                        musicPlayer.play(library.songs, index)
-                    }
                     MusicPivot.Playlists -> PlaylistsPage(library, onOpenPlaylist, onOpenDownloads)
                 }
             }
         }
 
-        val sections: List<LetterSection<*>> = when (jumpFor) {
-            MusicPivot.Artists -> library.artistSections
-            MusicPivot.Songs -> library.songSections
-            else -> emptyList()
-        }
+        val sections: List<LetterSection<*>> = if (jumpFor == MusicPivot.Artists) library.artistSections else emptyList()
         JumpGrid(
             visible = jumpFor != null,
             available = sections.map { it.letter }.toSet(),
             onPick = { letter ->
-                val list = if (jumpFor == MusicPivot.Artists) artistList else songList
                 val index = headerIndex(sections, letter)
                 jumpFor = null
-                scope.launch { list.scrollToItem(index) }
+                scope.launch { artistList.scrollToItem(index) }
             },
             onDismiss = { jumpFor = null },
         )
@@ -538,46 +528,6 @@ private fun AlbumsPage(albums: List<Album>, menus: MusicMenus, onOpenAlbum: (Alb
                 )
                 if (menus.openFor == album.id) AlbumMenu(album, menus, onOpenArtist)
             }
-        }
-    }
-}
-
-@Composable
-private fun SongsPage(
-    library: MusicLibrary,
-    currentSongId: String?,
-    state: LazyListState,
-    menus: MusicMenus,
-    onOpenAlbum: (Album) -> Unit,
-    onOpenArtist: (String) -> Unit,
-    onJump: () -> Unit,
-    onPlay: (Int) -> Unit,
-) {
-    val entrance = rememberEntrance()
-    LazyColumn(state = state, contentPadding = listPadding()) {
-        // Same shape as the artists page: a letter, then its songs. With a big
-        // library that's tens of thousands of rows, so they're described with
-        // items() (built only when they scroll into view), never one by one.
-        var headerRow = 0
-        library.songSections.forEach { section ->
-            val firstRow = headerRow + 1
-            item(key = "h-${section.letter}", contentType = "letter") {
-                LetterTile(section.letter, onJump, Modifier.entrance(entrance, firstRow - 1))
-            }
-            itemsIndexed(section.items, key = { _, song -> "s-${song.id}" }, contentType = { _, _ -> "song" }) { i, song ->
-                Box {
-                    SongRow(
-                        song = song,
-                        isCurrent = currentSongId == song.id,
-                        // Its place in library.songs, for "play from here".
-                        onClick = { onPlay(library.indexOf(song.id).coerceAtLeast(0)) },
-                        onLongClick = { menus.openFor = "s-${song.id}" },
-                        modifier = Modifier.entrance(entrance, firstRow + i),
-                    )
-                    if (menus.openFor == "s-${song.id}") SongMenu(song, menus, onOpenAlbum, onOpenArtist)
-                }
-            }
-            headerRow = firstRow + section.items.size
         }
     }
 }
