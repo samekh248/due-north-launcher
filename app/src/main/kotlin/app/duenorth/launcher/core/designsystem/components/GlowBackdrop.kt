@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.ambientFrameRate
 import app.duenorth.launcher.core.designsystem.rememberTilt
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -86,7 +87,8 @@ fun GlowBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier) {
         leaving = null
     }
 
-    Canvas(modifier) {
+    // Drift never stops: ask for ~60 frames a second instead of 120 (FrameRate.kt).
+    Canvas(modifier.ambientFrameRate(ambient)) {
         val t = drift.value // read inside the draw block → only redraws, never recomposes
         val shift = Offset(tilt.value.x, tilt.value.y) * DueNorthMotion.TiltShift.toPx()
 

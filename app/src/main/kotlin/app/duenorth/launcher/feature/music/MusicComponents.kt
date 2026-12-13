@@ -294,18 +294,44 @@ fun PlayPauseButton(playing: Boolean, onClick: () -> Unit, size: Dp, glyph: Dp, 
 /**
  * The playback position, ticking while music plays. It's worked out from the
  * last reading ([PlayerState.livePositionMs]) rather than asking the player,
- * so it's cheap. [smooth] ticks every frame (scrubber); otherwise twice a
- * second (mini player). Nothing ticks while paused.
+ * so it's cheap. It ticks every [tickMs] (twice a second by default, for the
+ * "1:32" labels); nothing ticks while paused.
+ *
+ * Each tick waits for the next frame before it changes the value, so the
+ * update lands exactly when the screen redraws (no half-frame stutter).
  */
 @Composable
-fun rememberLivePosition(state: PlayerState, smooth: Boolean): State<Long> =
-    produceState(state.livePositionMs(), state, smooth) {
+fun rememberLivePosition(state: PlayerState, tickMs: Long = POSITION_TICK_MS): State<Long> =
+    produceState(state.livePositionMs(), state, tickMs) {
         value = state.livePositionMs()
         while (state.isPlaying && isActive) {
-            if (smooth) androidx.compose.runtime.withFrameMillis { } else delay(500)
+            delay(tickMs)
+            androidx.compose.runtime.withFrameMillis { }
             value = state.livePositionMs()
         }
     }
+
+/** The "1:32" labels only change once a second: ticking twice keeps them on time. */
+const val POSITION_TICK_MS = 500L
+
+/**
+ * How often a progress bar [widthPx] wide needs a new position so it moves
+ * one pixel at a time: no faster, because a tick that moves nothing still
+ * costs a recomposition and a frame.
+ *
+ *   4-minute song, 1,000 px bar → a pixel every 240 ms → ~4 updates a second
+ *   (ticking every frame would be 120 a second, for the same picture)
+ *
+ * Clamped to one frame at the fast end (very short songs or very wide bars)
+ * and to [POSITION_TICK_MS] at the slow end.
+ */
+fun pixelTickMs(durationMs: Long, widthPx: Int): Long {
+    if (durationMs <= 0 || widthPx <= 0) return POSITION_TICK_MS
+    return (durationMs / widthPx).coerceIn(MIN_TICK_MS, POSITION_TICK_MS)
+}
+
+/** About one frame at 60 Hz. */
+private const val MIN_TICK_MS = 16L
 
 /** "playing · 1:32 / 4:05". */
 fun miniStatus(state: PlayerState, positionMs: Long): String =
@@ -338,7 +364,7 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, onToggle: () -> Unit, mod
     ) {
         if (song == null) return@AnimatedVisibility
         val colors = DueNorthTheme.colors
-        val position by rememberLivePosition(state, smooth = false)
+        val position by rememberLivePosition(state)
         Row(
             Modifier
                 .fillMaxWidth()

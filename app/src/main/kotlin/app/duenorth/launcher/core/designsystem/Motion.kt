@@ -2,6 +2,7 @@ package app.duenorth.launcher.core.designsystem
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.unit.dp
 
 /** Motion tokens from the spec ("Motion" section). One place to tune the feel. */
@@ -20,6 +21,13 @@ object DueNorthMotion {
     const val FADE_OUT_MS = 110
     const val THEME_CHANGE_MS = 400
     const val GLOW_DRIFT_MS = 20_000
+    /**
+     * Frame rate for endless ambient motion (glow drift, ghost word pan,
+     * scrolling text, waveform). "Normal" is about 60 Hz: half a 120 Hz
+     * screen's work, and these move too slowly for the difference to show.
+     * See FrameRate.kt.
+     */
+    val AmbientFrameRate = FrameRateCategory.Normal
 
     /**
      * Rows rise up into place when a screen opens. Quicker than the mockup's
