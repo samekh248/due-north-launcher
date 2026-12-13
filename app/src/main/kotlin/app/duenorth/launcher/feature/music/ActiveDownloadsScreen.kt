@@ -287,6 +287,7 @@ internal fun stateText(state: QueueState, wifiOnly: Boolean): String = when (sta
     QueueState.OFFLINE_MODE -> "paused while offline mode is on"
     QueueState.NO_NETWORK -> if (wifiOnly) "waiting for wi-fi" else "waiting for a connection"
     QueueState.STORAGE_FULL -> "paused · phone storage is nearly full"
+    QueueState.LIMIT_REACHED -> "paused · download space limit reached (settings › music)"
     QueueState.NO_SERVER -> "can't reach your server · trying again soon"
 }
 

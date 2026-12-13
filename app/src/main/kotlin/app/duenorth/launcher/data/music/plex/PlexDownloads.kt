@@ -79,6 +79,9 @@ enum class QueueState {
     /** Less than [PlexDownloads.MIN_FREE_BYTES] left on the phone. */
     STORAGE_FULL,
 
+    /** Downloads have used all the space settings › music › download space allows. */
+    LIMIT_REACHED,
+
     /** The server didn't answer. It tries again by itself. */
     NO_SERVER,
 }
@@ -112,6 +115,8 @@ class PlexDownloads(
     context: Context,
     private val scope: CoroutineScope,
     private val plex: PlexAccount,
+    /** settings › music › download space: the most downloads may use, in bytes (0 = no limit). */
+    private val limitBytes: () -> Long = { 0L },
 ) {
     private val dir = File(context.filesDir, "music/downloads")
     private val work = WorkManager.getInstance(context)
@@ -508,6 +513,7 @@ class PlexDownloads(
                 continue
             }
             if (!hasRoom()) return trouble(QueueState.STORAGE_FULL)
+            if (overLimit()) return trouble(QueueState.LIMIT_REACHED)
             val url = plex.streamUrl(song) ?: run {
                 _lastError.value = "no server address yet"
                 return trouble(QueueState.NO_SERVER)
@@ -564,6 +570,15 @@ class PlexDownloads(
         _pending.update { it - songId }
         _failed.update { it + songId }
         save()
+    }
+
+    /**
+     * Have downloads used up the space you allowed them? Measured before each
+     * song, so the last one may go a little over (songs aren't split).
+     */
+    private fun overLimit(): Boolean {
+        val limit = limitBytes()
+        return limit > 0 && dir.walk().filter { it.isFile }.sumOf { it.length() } >= limit
     }
 
     /** Is there room for another song, with [MIN_FREE_BYTES] to spare for the rest of the phone? */

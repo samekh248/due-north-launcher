@@ -58,7 +58,9 @@ class AppContainer(app: Application) {
     val lyrics = LyricsRepository(app) { settingsRepository.settings.value?.onlineLyrics == true } // synced lyrics (LRCLIB)
     // Plex: your server's music, streamed or downloaded (data/music/plex/).
     val plex = PlexAccount(app, appScope) { settingsRepository.settings.value?.plexOffline == true } // sign-in, server, its songs
-    val plexDownloads = PlexDownloads(app, appScope, plex)              // songs saved for offline
+    val plexDownloads = PlexDownloads(app, appScope, plex) {          // songs saved for offline
+        (settingsRepository.settings.value?.downloadLimitGb ?: 0) * GIGABYTE
+    }
     val plexArtwork = PlexArtwork(app, plex)                        // the server's covers, saved
     val artwork = ArtworkLoader(app, onlineArtwork, plexArtwork) { settingsRepository.settings.value?.onlineAlbumArt == true } // album art
     val musicLibrary = LibraryRepository(
@@ -87,6 +89,10 @@ class AppContainer(app: Application) {
         appScope.launch {
             settingsRepository.settings.map { it?.onlineAlbumArt }.distinctUntilChanged().collect { artwork.forgetMissing() }
         }
+        // Download space limit raised (or removed): carry on with the queue.
+        appScope.launch {
+            settingsRepository.settings.filterNotNull().map { it.downloadLimitGb }.distinctUntilChanged().collect { plexDownloads.tryNow() }
+        }
         // Plex offline mode switched off: catch up with the server. Only on a
         // real on → off switch, not when settings first load at app start
         // (PlexAccount already decides by itself whether a start-up sync is due).
@@ -109,5 +115,8 @@ class AppContainer(app: Application) {
  * (Settings.Global). Null if a device doesn't report it: then modes just stay
  * where you left them.
  */
+// Decimal, like the sizes Android shows (Formatter): "32 gb" here matches "32 gb" on screen.
+private const val GIGABYTE = 1_000_000_000L
+
 private fun bootCount(app: Application): Int? =
     android.provider.Settings.Global.getInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1).takeIf { it >= 0 }

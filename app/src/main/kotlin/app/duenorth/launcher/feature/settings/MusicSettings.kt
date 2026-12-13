@@ -195,6 +195,8 @@ private fun plexItems(
  *   signed in to plex   offline mode        ( ●)   only downloaded songs show and play
  *                       manage downloads     ▸     1.2 gb saved for offline
  *                       active downloads     ▸     downloading · 4,674 left
+ *                       download space             12 gb used of 32 gb
+ *                       no limit  8 gb  16 gb  32 gb  64 gb  128 gb  256 gb
  *   no plex             works offline       (●)    locked: songs on the phone never need internet
  */
 private fun offlineItems(
@@ -220,6 +222,20 @@ private fun offlineItems(
                 "plex_active_downloads", "active downloads",
                 music.activeDownloads ?: "nothing downloading",
                 music.onOpenActiveDownloads, extraSearch = "download queue pause cancel wifi progress",
+            ),
+            // How much of the phone downloads may fill. At the limit, the queue pauses.
+            SettingItem.Choice(
+                key = "plex_download_limit",
+                title = "download space",
+                sub = listOf(
+                    (music.downloads ?: "nothing") + " used" + if (s.downloadLimitGb > 0) " of ${s.downloadLimitGb} gb" else "",
+                    if (s.downloadLimitGb > 0) "downloads pause at the limit" else "downloads always leave 2 gb free",
+                ).joinToString(" · "),
+                options = DOWNLOAD_LIMITS_GB.map { gb ->
+                    SettingItem.Choice.Option(if (gb == 0) "no limit" else "$gb gb", s.downloadLimitGb == gb) {
+                        update { it.copy(downloadLimitGb = gb) }
+                    }
+                },
             ),
         )
     } else {
@@ -270,3 +286,6 @@ internal fun musicItems(s: LauncherSettings, music: MusicOptions, update: ((Laun
         },
     )
 }
+
+/** The choices for settings › music › download space, in gigabytes (0 = no limit). */
+private val DOWNLOAD_LIMITS_GB = listOf(0, 8, 16, 32, 64, 128, 256)
