@@ -75,4 +75,54 @@ class ArrowMenuGeometryTest {
         assertNull(ArrowMenuGeometry.pick(inGap, Offset.Zero, pair, reach = 48f, cancelZone = 36f))
         assertEquals(0, ArrowMenuGeometry.pick(inGap, Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
     }
+
+    // ----- two rings -----
+
+    @Test
+    fun `six or fewer stay on one ring`() {
+        (1..6).forEach { count ->
+            (0 until count).forEach { i -> assertEquals(ArrowMenuGeometry.Slot(0, i), ArrowMenuGeometry.slot(i, count)) }
+        }
+    }
+
+    @Test
+    fun `a seventh opens the outer ring, and settings keeps its inner spot`() {
+        val count = 7 // 6 apps + settings
+        (0..4).forEach { assertEquals(ArrowMenuGeometry.Slot(0, it), ArrowMenuGeometry.slot(it, count)) }
+        assertEquals(ArrowMenuGeometry.Slot(1, 0), ArrowMenuGeometry.slot(5, count)) // app 6 → outer, nearest the thumb
+        assertEquals(ArrowMenuGeometry.Slot(0, 5), ArrowMenuGeometry.slot(6, count)) // settings → inner ring's end
+    }
+
+    @Test
+    fun `adding a sixth app doesn't move the first five or settings`() {
+        listOf(ArcSide.TopRight, ArcSide.BottomRight, ArcSide.BottomLeft).forEach { side ->
+            val one = ArrowMenuGeometry.centers(6, center, side, 56f, 8f, 150f)
+            val two = ArrowMenuGeometry.centers(7, center, side, 56f, 8f, 150f)
+            (0..4).forEach { assertEquals(one[it], two[it]) }
+            assertEquals(one[5], two[6])
+        }
+    }
+
+    @Test
+    fun `the outer ring is a full bubble further out and nothing overlaps`() {
+        listOf(ArcSide.TopRight, ArcSide.BottomRight, ArcSide.BottomLeft).forEach { side ->
+            val count = ArrowMenuTokens.MAX_SHORTCUTS
+            val centers = ArrowMenuGeometry.centers(count, center, side, 56f, 8f, 112f)
+            assertEquals(count, centers.size)
+            for (a in centers.indices) for (b in a + 1 until centers.size) {
+                assertTrue("$side $a/$b", ArrowMenuGeometry.distance(centers[a], centers[b]) >= 64f - 0.01f)
+            }
+            val inner = ArrowMenuGeometry.distance(centers[0], center)
+            val outer = ArrowMenuGeometry.distance(centers[5], center)
+            assertTrue(outer >= inner + 56f + 16f - 0.01f)
+        }
+    }
+
+    @Test
+    fun `the inner ring blooms first, then the outer`() {
+        val count = ArrowMenuTokens.MAX_SHORTCUTS
+        val order = (0 until count).sortedBy { ArrowMenuGeometry.bloomOrder(it, count) }
+        assertEquals(listOf(0, 1, 2, 3, 4, count - 1), order.take(6))
+        assertEquals((5 until count - 1).toList(), order.drop(6))
+    }
 }

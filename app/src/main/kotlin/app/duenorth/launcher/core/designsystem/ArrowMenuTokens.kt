@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.dp
  *
  *   arc from straight down (slot 1)      a quarter circle from level with the
  *   round to up-left                     arrow (slot 1) up to straight above it
+ *
+ * More than six bubbles: a second ring opens one bubble further out, right
+ * after the first (apps 6 to 12; settings stays at the inner ring's end).
  */
 object ArrowMenuTokens {
     // ----- size and layout -----
@@ -55,14 +58,23 @@ object ArrowMenuTokens {
     val LabelEdge = 28.dp
     /** The faint light that pools around the arrow on the acrylic. */
     val LightPool = 260.dp
-    /** Most shortcuts the arc holds before bubbles would have to go too far out. */
-    const val MAX_SHORTCUTS = 6
+    /** Bubbles in one ring. Past this, a second ring opens behind it. */
+    const val RING_CAPACITY = 6
+    /** Bubbles the outer ring holds (it's longer, so it fits one more). */
+    const val OUTER_RING_CAPACITY = 7
+    /** Most shortcuts quick access holds: both rings full (12 apps, then settings). */
+    const val MAX_SHORTCUTS = RING_CAPACITY + OUTER_RING_CAPACITY
 
     // ----- the arcs, in degrees (0 = right, 90 = down, 180 = left, 270 = up) -----
 
     /** Two-handed: from straight down round to up-left (the arrow is near the right edge). */
     const val ARC_START = 90f
     const val ARC_END = 225f
+    /**
+     * Two-handed, outer ring: it stops short of up-left, because the arrow sits
+     * near the top and a wider ring would run off the top of the screen.
+     */
+    const val OUTER_ARC_END = 200f
     /** One-handed, right thumb: from level-left of the arrow up to straight above it. */
     const val CORNER_ARC_START = 180f
     const val CORNER_ARC_END = 270f
@@ -91,6 +103,8 @@ object ArrowMenuTokens {
 
     /** Bubbles grow out of the arrow this far apart, slot 1 first. */
     const val STAGGER_MS = 22L
+    /** A short breath between the inner ring's last bubble and the outer ring's first. */
+    const val RING_BREATH_MS = 40L
     /** A springy grow with a small overshoot (about 8%), like the mockup's 240 + 120 ms settle. */
     const val BLOOM_DAMPING = 0.62f
     const val BLOOM_STIFFNESS = 520f

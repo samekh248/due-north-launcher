@@ -23,7 +23,8 @@ import kotlin.math.sin
  *               90° (down)
  *
  * The bubbles are spread evenly along an arc. If they'd overlap, the arc
- * grows (a bigger radius) instead of the bubbles shrinking:
+ * grows (a bigger radius) instead of the bubbles shrinking. More than six
+ * and a second, wider ring opens behind the first (see [ArrowMenuGeometry.slot]):
  *
  *   chord between neighbours = 2 · r · sin(step / 2)   must be ≥ bubble + gap
  *   so  r = (bubble + gap) / (2 · sin(step / 2))
@@ -42,23 +43,94 @@ enum class ArcSide {
 object ArrowMenuGeometry {
 
     /**
-     * Centres of [count] bubbles around [center], slot 1 first (the one
-     * nearest your thumb). [minRadius] is the radius when they fit easily.
+     * Which ring a bubble sits on (0 = inner, 1 = outer) and its place along
+     * that ring (0 = the end nearest your thumb).
+     */
+    data class Slot(val ring: Int, val position: Int)
+
+    /**
+     * Where item [index] of [count] goes. Up to [ArrowMenuTokens.RING_CAPACITY]
+     * items make one ring, in order. Past that, a second ring opens:
+     *
+     *   items:  0 1 2 3 4 │ 5 6 … │ last
+     *           inner 0-4 │ outer │ inner 5   ← the last item (settings) keeps
+     *                                           its place at the inner ring's end
+     *
+     * so the first five and settings never move when you add a sixth app.
+     */
+    fun slot(index: Int, count: Int): Slot {
+        val inner = ArrowMenuTokens.RING_CAPACITY
+        if (count <= inner) return Slot(0, index)
+        return when {
+            index < inner - 1 -> Slot(0, index)
+            index == count - 1 -> Slot(0, inner - 1)
+            else -> Slot(1, index - (inner - 1))
+        }
+    }
+
+    /** True when [count] items need the second ring. */
+    fun hasOuterRing(count: Int): Boolean = count > ArrowMenuTokens.RING_CAPACITY
+
+    /**
+     * When bubble [index] starts to grow, in stagger steps: the inner ring
+     * first, round from your thumb, then the outer ring the same way. The
+     * caller adds [ArrowMenuTokens.RING_BREATH_MS] before the outer ring.
+     */
+    fun bloomOrder(index: Int, count: Int): Int {
+        val slot = slot(index, count)
+        return if (slot.ring == 0) slot.position else ArrowMenuTokens.RING_CAPACITY + slot.position
+    }
+
+    /**
+     * Centres of [count] bubbles around [center], in item order. [minRadius]
+     * is the inner ring's radius when its bubbles fit easily.
+     *
+     * The outer ring sits one bubble and two gaps further out, its spots
+     * spaced for a full ring and filled from your thumb's end. So with only
+     * a few apps out there, they gather where your thumb already is instead
+     * of spreading to the far end.
+     *
+     *            outer ◯  ◯  ◯
+     *          inner ◯  ◯  ◯  ◯
+     *                         (→)
      */
     fun centers(count: Int, center: Offset, side: ArcSide, bubble: Float, gap: Float, minRadius: Float): List<Offset> {
         if (count <= 0) return emptyList()
-        val (start, end) = when (side) {
-            ArcSide.TopRight -> ArrowMenuTokens.ARC_START to ArrowMenuTokens.ARC_END
-            ArcSide.BottomRight -> ArrowMenuTokens.CORNER_ARC_START to ArrowMenuTokens.CORNER_ARC_END
-            // Mirror left ↔ right: an angle a becomes 180° − a. 180° (left) → 0° (right), 270° stays up.
-            ArcSide.BottomLeft -> (180f - ArrowMenuTokens.CORNER_ARC_START) to (180f - ArrowMenuTokens.CORNER_ARC_END)
-        }
-        val step = if (count == 1) 0f else (end - start) / (count - 1)
+        val (start, end) = arc(side, ring = 0)
+        val innerCount = minOf(count, ArrowMenuTokens.RING_CAPACITY)
+        val step = if (innerCount == 1) 0f else (end - start) / (innerCount - 1)
         val radius = radiusFor(abs(step), bubble, gap, minRadius)
-        return List(count) { i ->
-            val radians = (start + step * i) * PI / 180.0
-            Offset(center.x + (radius * cos(radians)).toFloat(), center.y + (radius * sin(radians)).toFloat())
+
+        var outerStart = 0f
+        var outerStep = 0f
+        var outerRadius = 0f
+        if (hasOuterRing(count)) {
+            val (oStart, oEnd) = arc(side, ring = 1)
+            outerStart = oStart
+            outerStep = (oEnd - oStart) / (ArrowMenuTokens.OUTER_RING_CAPACITY - 1)
+            // Clear of the inner ring, and wide enough that its own bubbles don't touch.
+            outerRadius = radiusFor(abs(outerStep), bubble, gap, minRadius = radius + bubble + 2 * gap)
         }
+        return List(count) { i ->
+            val slot = slot(i, count)
+            val (r, degrees) = if (slot.ring == 0) {
+                radius to start + step * slot.position
+            } else {
+                outerRadius to outerStart + outerStep * slot.position
+            }
+            val radians = degrees * PI / 180.0
+            Offset(center.x + (r * cos(radians)).toFloat(), center.y + (r * sin(radians)).toFloat())
+        }
+    }
+
+    /** The arc for [ring] (0 = inner, 1 = outer) on [side], as start and end angles. */
+    private fun arc(side: ArcSide, ring: Int): Pair<Float, Float> {
+        val (start, end) = when (side) {
+            ArcSide.TopRight -> ArrowMenuTokens.ARC_START to if (ring == 0) ArrowMenuTokens.ARC_END else ArrowMenuTokens.OUTER_ARC_END
+            ArcSide.BottomRight, ArcSide.BottomLeft -> ArrowMenuTokens.CORNER_ARC_START to ArrowMenuTokens.CORNER_ARC_END
+        }
+        // Left thumb: mirror left ↔ right. An angle a becomes 180° − a, so 180° (left) → 0° (right), 270° stays up.
+        return if (side == ArcSide.BottomLeft) (180f - start) to (180f - end) else start to end
     }
 
     /** The smallest radius at least [minRadius] where bubbles [step] degrees apart don't touch. */
