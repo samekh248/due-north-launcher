@@ -33,6 +33,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -419,10 +420,9 @@ class PlexDownloads(
      * "try now". It never depends on Android choosing to run the job.
      */
     private fun startInApp() {
-        if (inApp?.isActive == true) {
-            wake.trySend(Unit)
-            return
-        }
+        // Already running (or waiting between tries): leave its pause alone.
+        // Only tryNow() cuts a pause short, so nothing can make it hammer the server.
+        if (inApp?.isActive == true) return
         inApp = scope.launch(Dispatchers.IO) {
             var waitMs = RETRY_FIRST_MS
             while (isActive) {
@@ -437,6 +437,7 @@ class PlexDownloads(
                 lock.withLock { if (!draining) enqueueJob(delaySec = RETRY_AFTER_SEC) }
                 while (wake.tryReceive().isSuccess) Unit // forget pokes from before this try
                 withTimeoutOrNull(waitMs) { wake.receive() }
+                delay(MIN_GAP_MS) // even when poked: never two tries within a few seconds
                 waitMs = (waitMs * 2).coerceAtMost(RETRY_MAX_MS)
             }
         }
@@ -451,7 +452,8 @@ class PlexDownloads(
             .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_AFTER_SEC, TimeUnit.SECONDS)
             .addTag(QUEUE_TAG)
             .build()
-        work.enqueueUniqueWork(QUEUE_WORK, ExistingWorkPolicy.REPLACE, request)
+        // KEEP: a job already waiting (with its own backoff) stays as it is.
+        work.enqueueUniqueWork(QUEUE_WORK, ExistingWorkPolicy.KEEP, request)
     }
 
     /** Is there a connection we may download on (respecting "wi-fi only")? */
@@ -518,9 +520,12 @@ class PlexDownloads(
             } catch (_: SongGone) {
                 couldNotDownload(id)
             } catch (e: ServerSaid) {
-                // The server answered, but with an error, for this song.
                 Log.w(TAG, "plex answered ${e.code} for $id")
-                _lastError.value = "server said ${e.code}"
+                _lastError.value = "server said ${e.code}" + if (e.code >= 500) " (busy or down)" else ""
+                // 5xx (503 "busy"…) is the server's trouble, not this song's:
+                // back off and try later, without counting it against the song.
+                if (e.code >= 500) return trouble(QueueState.NO_SERVER)
+                // 4xx for this one song: after a few tries, set it aside.
                 val count = (strikes[id] ?: 0) + 1
                 strikes[id] = count
                 if (count < MAX_STRIKES) return trouble(QueueState.NO_SERVER)
@@ -698,6 +703,7 @@ class PlexDownloads(
         private const val RETRY_FIRST_MS = 15_000L
         private const val RETRY_MAX_MS = 5 * 60_000L
         private const val MAX_STRIKES = 3
+        private const val MIN_GAP_MS = 5_000L
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000
         private const val RANGE_NOT_SATISFIABLE = 416
