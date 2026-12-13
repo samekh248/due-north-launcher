@@ -101,6 +101,7 @@ import kotlinx.coroutines.launch
  *              (lift now = a normal tap: all apps)            (≈400 ms)
  *   Open       home slides behind frosted acrylic; bubbles     280 ms frost,
  *              spring out of the arrow, 22 ms apart            springy bubbles
+ *              (a second ring follows 40 ms after the first)
  *              slide: the bubble under your thumb lifts,
  *              lights its edge, and its name appears
  *   Resting    let go anywhere else: it stays up. tap a bubble
@@ -255,7 +256,9 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
             bubbles.forEachIndexed { i, bubble ->
                 launch {
                     if (fullMotion) {
-                        delay(i * ArrowMenuTokens.STAGGER_MS)
+                        // One stagger through both rings: inner first, a breath, then outer.
+                        val breath = if (ArrowMenuGeometry.slot(i, count).ring == 1) ArrowMenuTokens.RING_BREATH_MS else 0L
+                        delay(ArrowMenuGeometry.bloomOrder(i, count) * ArrowMenuTokens.STAGGER_MS + breath)
                         bubble.animateTo(1f, spring(ArrowMenuTokens.BLOOM_DAMPING, ArrowMenuTokens.BLOOM_STIFFNESS))
                     } else {
                         // Reduce motion: they fade in where they are, all together.

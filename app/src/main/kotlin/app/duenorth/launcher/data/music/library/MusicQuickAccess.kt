@@ -149,8 +149,10 @@ class MusicQuickAccess(
             plexPlaylists: List<PlexPlaylist>,
         ): List<MusicShortcut> {
             if (saved.isEmpty()) {
-                val lately = PlayHistory.albumsPlayedLately(plays, library, limit = MAX)
-                return lately.ifEmpty { library.recentlyAdded.take(MAX) }.map { MusicShortcut.AlbumItem(it) }
+                // Automatic picks fill one ring; the second ring is for ones you add.
+                val auto = QuickAccessRepository.ONE_RING
+                val lately = PlayHistory.albumsPlayedLately(plays, library, limit = auto)
+                return lately.ifEmpty { library.recentlyAdded.take(auto) }.map { MusicShortcut.AlbumItem(it) }
             }
             return saved.mapNotNull { key ->
                 val ref = MusicShortcutRef.parse(key) ?: return@mapNotNull null
