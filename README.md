@@ -162,6 +162,14 @@ flowchart LR
 
 The Home button and Back then return to the hub instead (see `Navigator.setRoot`).
 
+**Now playing** is a small panorama of its own: the cover runs edge to edge
+across the top, and three pivots sit under it. Swipe between them or tap a word.
+
+```mermaid
+flowchart LR
+    art[cover band<br/>swipe to skip] --- p1[now playing<br/>controls] <--> p2[up next<br/>the queue] <--> p3[lyrics]
+```
+
 ## Libraries (verified 2026-12-05)
 
 All versions live in `gradle/libs.versions.toml`.

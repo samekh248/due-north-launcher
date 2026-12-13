@@ -1,11 +1,16 @@
 package app.duenorth.launcher.navigation
 
+import androidx.compose.runtime.FloatState
 import androidx.navigation3.runtime.NavKey
+import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.ShellChrome
 import app.duenorth.launcher.feature.music.MusicPivot
 
-/** The music state the shell needs: which hub pivot is showing, and who's playing. */
-data class MusicChrome(val pivot: Int = 0, val artist: String? = null)
+/**
+ * The music state the shell needs: which hub pivot is showing, how far the
+ * hub has scrolled right now ([panorama], for the parallax), and who's playing.
+ */
+data class MusicChrome(val pivot: Int = 0, val artist: String? = null, val panorama: FloatState? = null)
 
 /**
  * Describes the shell (title, ghost word, section, arrow) for each
@@ -37,11 +42,14 @@ fun shellChromeFor(
         is AllAppsRoute -> ShellChrome(
             title = "apps", arrowPointsBack = true, arrowLabel = backToRoot,
         )
-        // Music: the hub's ghost word is the pivot you're on, and the title
-        // slides a step left per pivot (panorama parallax).
+        // Music: the hub's ghost word is the pivot you're on. The title and the
+        // ghost word follow your swipe at their own speeds (panorama parallax).
         is MusicRoute -> ShellChrome(
             title = "music", compactTitle = true, ghostWord = ghost(MusicPivot.entries.getOrElse(music.pivot) { MusicPivot.Home }.label),
             parallax = music.pivot,
+            titleStep = MusicMotion.PanoramaTitleStep,
+            ghostStep = MusicMotion.PanoramaGhostStep,
+            liveParallax = music.panorama,
             arrowPointsBack = !musicOnly, arrowLabel = if (musicOnly) "all apps" else "back to home",
             settingsShortcut = musicOnly && !quickAccessOn,
             // The mode dots sit wherever you land when you press Home.
@@ -67,14 +75,11 @@ fun shellChromeFor(
             title = "music", compactTitle = true, ghostWord = ghost(route.name),
             arrowPointsBack = true, arrowLabel = "back",
         )
-        // Now playing: no title; the artist's name drifts across behind it all.
+        // Now playing: no title or section word (its own pivots say "now playing");
+        // the artist's name drifts across the top, above the art.
         is NowPlayingRoute -> ShellChrome(
-            title = null, section = "now playing", ghostWord = ghost(music.artist), ghostDrift = true,
+            title = null, ghostWord = ghost(music.artist), ghostDrift = true,
             arrowPointsBack = true, arrowLabel = "back",
-        )
-        is QueueRoute -> ShellChrome(
-            title = "up next", compactTitle = true, ghostWord = ghost("queue"),
-            arrowPointsBack = true, arrowLabel = "back to now playing",
         )
         is SettingsRoute -> ShellChrome(
             title = "settings", compactTitle = true, ghostWord = ghost("due north"),

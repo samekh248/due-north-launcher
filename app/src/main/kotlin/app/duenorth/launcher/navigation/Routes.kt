@@ -63,10 +63,6 @@ data object DownloadsRoute : NavKey
 @Serializable
 data object ActiveDownloadsRoute : NavKey
 
-/** Up next (the play queue). */
-@Serializable
-data object QueueRoute : NavKey
-
 @Serializable
 data object SettingsRoute : NavKey
 
