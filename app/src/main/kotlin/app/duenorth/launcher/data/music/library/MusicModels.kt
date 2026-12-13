@@ -48,6 +48,13 @@ data class Song(
 ) {
     val isPlex: Boolean get() = id.startsWith(PLEX_ID_PREFIX)
 
+    /**
+     * Title + artist + album, lowercased. Two songs with the same key are
+     * "the same song" from different places (the phone and Plex): the
+     * library keeps only one of them (see LibraryRepository.merge).
+     */
+    val sameSongKey: String get() = "${title.lowercase()}\u0000${artist.lowercase()}\u0000${album.lowercase()}"
+
     companion object {
         const val PLEX_ID_PREFIX = "plex:"
     }
@@ -110,6 +117,8 @@ data class MusicLibrary(
         songs.forEachIndexed { i, song -> map[song.id] = i }
     }
     private val artistsByName = artists.associateBy { it.name.lowercase() }
+    // Built on first use only: most libraries never need it (see [sameSongAs]).
+    private val songsBySameSongKey: Map<String, Song> by lazy { songs.associateBy { it.sameSongKey } }
 
     /** Songs whose title, artist or album contain every word of [query] (voice and car search). */
     fun search(query: String, limit: Int = 100): List<Song> {
@@ -124,6 +133,13 @@ data class MusicLibrary(
     fun album(id: String): Album? = albumsById[id]
     fun song(id: String): Song? = songIndexById[id]?.let(songs::get)
     fun artist(name: String): Artist? = artistsByName[name.lowercase()]
+
+    /**
+     * This library's copy of [song], when the library holds it under another
+     * id. A Plex playlist names Plex songs; when the phone has the same song,
+     * the library kept the phone's copy instead, and this finds it.
+     */
+    fun sameSongAs(song: Song): Song? = song(song.id) ?: songsBySameSongKey[song.sameSongKey]
 
     /** Where a song sits in [songs] (for "play from here"), or -1. */
     fun indexOf(songId: String): Int = songIndexById[songId] ?: -1

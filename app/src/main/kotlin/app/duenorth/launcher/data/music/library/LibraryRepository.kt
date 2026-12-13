@@ -94,9 +94,8 @@ class LibraryRepository(
     /** Phone songs plus the Plex songs that aren't already on the phone. */
     private fun merge(phone: List<Song>, server: List<Song>): List<Song> {
         if (server.isEmpty()) return phone
-        fun key(s: Song) = "${s.title.lowercase()}\u0000${s.artist.lowercase()}\u0000${s.album.lowercase()}"
-        val onPhone = phone.mapTo(HashSet(), ::key)
-        return phone + server.filterNot { key(it) in onPhone }
+        val onPhone = phone.mapTo(HashSet()) { it.sameSongKey }
+        return phone + server.filterNot { it.sameSongKey in onPhone }
     }
 
     fun hasAudioPermission(): Boolean =
