@@ -69,7 +69,7 @@ private fun LyricsList(lyrics: Lyrics, state: PlayerState, onSeek: (Long) -> Uni
     val type = DueNorthTheme.type
     val fullMotion = DueNorthTheme.motion.fullMotion
     val list = rememberLazyListState()
-    val position by rememberLivePosition(state, smooth = false)
+    val position by rememberLivePosition(state)
     // derivedStateOf: the position changes twice a second, but this screen
     // only recomposes when the *line* changes.
     val current by remember(lyrics) { derivedStateOf { lyrics.lineAt(position) } }

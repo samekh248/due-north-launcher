@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.ambientFrameRate
 import app.duenorth.launcher.core.designsystem.Waveform
 import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
@@ -104,6 +105,7 @@ private fun WaveformBars(isPlaying: Boolean, modifier: Modifier = Modifier) {
     )
     Box(
         modifier
+            .ambientFrameRate(animate) // endless bounce: ~60 frames a second is plenty (FrameRate.kt)
             .clearAndSetSemantics { } // decorative: the status line says what's playing
             .drawBehind {
                 val barWidth = Waveform.BarWidth.toPx()

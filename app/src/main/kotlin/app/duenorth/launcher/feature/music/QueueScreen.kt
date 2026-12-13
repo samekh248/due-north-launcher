@@ -76,7 +76,7 @@ fun QueueScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
         return
     }
 
-    val position by rememberLivePosition(state, smooth = false)
+    val position by rememberLivePosition(state)
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding()) {
         item(key = "now") {
             Row(

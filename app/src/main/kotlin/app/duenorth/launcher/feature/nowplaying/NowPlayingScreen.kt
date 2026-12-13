@@ -37,6 +37,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -79,6 +81,7 @@ import app.duenorth.launcher.feature.music.AlbumArt
 import app.duenorth.launcher.feature.music.PlayPauseButton
 import app.duenorth.launcher.feature.music.SwitchWord
 import app.duenorth.launcher.feature.music.openMusicApp
+import app.duenorth.launcher.feature.music.pixelTickMs
 import app.duenorth.launcher.feature.music.rememberLivePosition
 import app.duenorth.launcher.feature.music.sharedArt
 import app.duenorth.launcher.feature.music.tabular
@@ -305,7 +308,11 @@ private fun SwipeableArt(song: Song, queuePosition: Int, onNext: () -> Unit, onP
 @Composable
 private fun Scrubber(state: PlayerState, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
     val colors = DueNorthTheme.colors
-    val live by rememberLivePosition(state, smooth = true)
+    // The bar only needs a new position when the dot would move a whole
+    // pixel, so the tick follows the bar's width and the song's length
+    // (pixelTickMs) instead of redrawing every frame.
+    var barWidthPx by remember { mutableIntStateOf(0) }
+    val live by rememberLivePosition(state, tickMs = pixelTickMs(state.durationMs, barWidthPx))
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val duration = state.durationMs.coerceAtLeast(1)
     val fraction = (dragFraction ?: (live.toFloat() / duration)).coerceIn(0f, 1f)
@@ -316,6 +323,7 @@ private fun Scrubber(state: PlayerState, onSeek: (Long) -> Unit, modifier: Modif
             Modifier
                 .fillMaxWidth()
                 .height(MusicLayout.ScrubTouchHeight)
+                .onSizeChanged { barWidthPx = it.width }
                 .pointerInput(duration) {
                     detectTapGestures { pos -> onSeek((pos.x / size.width * duration).toLong()) }
                 }

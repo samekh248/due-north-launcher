@@ -419,10 +419,11 @@ class PlexDownloads(
     }
 
     /**
-     * The in-app downloader. After a failed try (server didn't answer, no
-     * connection) it waits and goes again by itself: 15 s, 30 s, 1 min… up to
-     * 5 min, or straight away when the connection comes back or you tap
-     * "try now". It never depends on Android choosing to run the job.
+     * The in-app downloader. After a failed try while online (server didn't
+     * answer) it waits and goes again by itself: 15 s, 30 s, 1 min… up to
+     * 5 min, or straight away when you tap "try now". With no usable
+     * connection it doesn't count down at all: it waits for the connection
+     * to come back. It never depends on Android choosing to run the job.
      */
     private fun startInApp() {
         // Already running (or waiting between tries): leave its pause alone.
@@ -441,7 +442,16 @@ class PlexDownloads(
                 // Backup in case Android closes the app meanwhile.
                 lock.withLock { if (!draining) enqueueJob(delaySec = RETRY_AFTER_SEC) }
                 while (wake.tryReceive().isSuccess) Unit // forget pokes from before this try
-                withTimeoutOrNull(waitMs) { wake.receive() }
+                if (hasNetwork()) {
+                    // Online but it failed (server asleep, a blip): wait, then try again.
+                    withTimeoutOrNull(waitMs) { wake.receive() }
+                } else {
+                    // No usable connection: a timed retry would only fail again, and
+                    // each one wakes the phone. Sleep until the connection comes back
+                    // (listenForNetwork pokes us) or you tap "try now". The
+                    // WorkManager job queued above is the backup if the app closes.
+                    wake.receive()
+                }
                 delay(MIN_GAP_MS) // even when poked: never two tries within a few seconds
                 waitMs = (waitMs * 2).coerceAtMost(RETRY_MAX_MS)
             }

@@ -84,6 +84,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthColors
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.ambientFrameRate
 import app.duenorth.launcher.core.designsystem.LocalReveal
 import app.duenorth.launcher.core.designsystem.SportyType
 import app.duenorth.launcher.core.designsystem.SportyWords
@@ -547,6 +548,7 @@ private fun GhostWord(word: String, parallax: Int, drift: Boolean, sporty: Boole
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(start = DueNorthLayout.GhostStart, top = DueNorthLayout.GhostTop)
+            .ambientFrameRate(drifting) // a 38 s pan needs ~60 frames a second, not 120 (FrameRate.kt)
             .graphicsLayer {
                 translationX = offsetX.toPx() - (driftProgress?.value ?: 0f) * MusicMotion.GhostDriftDistance.toPx()
             },
@@ -689,6 +691,7 @@ private fun MarqueeLine(text: String, sporty: Boolean) {
             .height(laneHeight)
             // TalkBack reads the words once, not each copy.
             .clearAndSetSemantics { contentDescription = text }
+            .ambientFrameRate(scrolling && textPx > 0) // endless glide: ~60 frames a second (FrameRate.kt)
             .drawBehind {
                 if (scrolling && textPx > 0) {
                     // Enough copies to cover the lane even when x has slid a whole
