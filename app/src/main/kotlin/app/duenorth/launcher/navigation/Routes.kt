@@ -29,6 +29,8 @@ data object HomeRoute : NavKey
 data class AllAppsRoute(
     /** Open with the keyboard up, ready to type (kept for a future search gesture). */
     val focusSearch: Boolean = false,
+    /** Opened from an empty quick access spot: tapping an app adds it there instead of opening it. */
+    val pickForQuickAccess: Boolean = false,
 ) : NavKey
 
 @Serializable

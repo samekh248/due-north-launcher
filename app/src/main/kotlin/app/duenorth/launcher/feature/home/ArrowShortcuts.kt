@@ -28,6 +28,7 @@ import app.duenorth.launcher.core.util.clipRevealOptions
 import app.duenorth.launcher.core.util.toAndroidRect
 import app.duenorth.launcher.data.apps.AppIcon
 import app.duenorth.launcher.data.apps.LaunchableApp
+import app.duenorth.launcher.data.apps.QuickAccessRepository
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.feature.appmenu.AppContextMenu
 import app.duenorth.launcher.data.music.library.MusicShortcut
@@ -35,11 +36,12 @@ import app.duenorth.launcher.feature.music.rememberMusicArrowShortcuts
 
 /*
  * What's in quick access: your apps, kept by QuickAccessRepository (your
- * picks from settings, or your default apps until you pick), then settings,
- * which is always the last bubble.
+ * picks from settings, or your default apps until you pick), then a "+" in
+ * each empty spot (tap: pick an app to add), then settings, which is always
+ * the last bubble.
  *
  *   QuickAccessRepository.shortcuts ─┐
- *                                    ├─▶ ArrowMenu (labels, icons, open, options)
+ *   "+" × empty spots (open picker) ─┼─▶ ArrowMenu (labels, icons, open, options)
  *   settings (fixed, no options) ────┘           │
  *                                                ▼
  *                              DueNorthShell draws it round the arrow
@@ -48,10 +50,14 @@ import app.duenorth.launcher.feature.music.rememberMusicArrowShortcuts
 /** The settings bubble's key. It can't clash with an app's (those are component names). */
 private const val SETTINGS_KEY = "due-north/settings"
 
+/** Empty spots' keys: one per spot, so each bubble keeps its own animation. */
+private const val ADD_KEY = "due-north/add/"
+
 /**
  * The arrow menu for home, or null when it's switched off. [enabled] is
  * false on every screen but home (or the music hub, in a music mode).
- * [onOpenSettings] runs for the settings bubble. In a music mode the
+ * [onOpenSettings] runs for the settings bubble, [onAddApp] for an empty
+ * "+" spot (it opens the app picker). In a music mode the
  * bubbles are your music instead of apps (feature/music/MusicShortcuts.kt),
  * and [onOpenMusic] opens an album, artist or playlist.
  */
@@ -60,6 +66,7 @@ fun rememberArrowShortcuts(
     settings: LauncherSettings,
     enabled: Boolean,
     onOpenSettings: () -> Unit,
+    onAddApp: () -> Unit = {},
     onOpenMusic: (MusicShortcut) -> Unit = {},
 ): ArrowMenu? {
     if (settings.musicOnly) {
@@ -74,6 +81,7 @@ fun rememberArrowShortcuts(
     val apps by container.quickAccess.shortcuts.collectAsStateWithLifecycle()
     // rememberUpdatedState: the menu below is remembered, but should always call the latest lambda.
     val openSettings by rememberUpdatedState(onOpenSettings)
+    val addApp by rememberUpdatedState(onAddApp)
     // Load the bubbles' icons ahead of time, so they're ready the moment you
     // hold the arrow instead of popping in while the bubbles spring out.
     val iconPx = with(LocalDensity.current) { ArrowMenuTokens.Icon.roundToPx() }
@@ -84,16 +92,23 @@ fun rememberArrowShortcuts(
         val settingsBubble = ArrowMenuItem(SETTINGS_KEY, "settings", hasOptions = false) {
             LineIcon(DueNorthIcons.Settings, contentDescription = null, size = ArrowMenuTokens.LineIcon, tint = DueNorthTheme.colors.homeIcon)
         }
+        // Every spot you haven't filled shows a quiet "+": tap it to pick an app.
+        val empty = (QuickAccessRepository.MAX - apps.size).coerceAtLeast(0)
+        val addBubbles = List(empty) { i ->
+            ArrowMenuItem(ADD_KEY + i, "add an app", hasOptions = false, actionLabel = "add an app") { AddIcon() }
+        }
         ArrowMenu(
-            items = apps.map { app -> ArrowMenuItem(app.key, app.label.lowercase()) { ShortcutIcon(app) } } + settingsBubble,
+            items = apps.map { app -> ArrowMenuItem(app.key, app.label.lowercase()) { ShortcutIcon(app) } } + addBubbles + settingsBubble,
             onOpen = { index, bounds ->
                 val app = apps.getOrNull(index)
-                if (app == null) {
-                    openSettings() // past the apps is the settings bubble
-                } else {
-                    val rect = bounds?.toAndroidRect()
-                    val opened = container.appsRepository.launch(app, rect, rect?.let { clipRevealOptions(view, it) })
-                    if (!opened) Toast.makeText(context, "${app.label.lowercase()} isn't installed any more", Toast.LENGTH_SHORT).show()
+                when {
+                    app == null && index < apps.size + empty -> addApp() // a "+" spot
+                    app == null -> openSettings() // the last bubble is settings
+                    else -> {
+                        val rect = bounds?.toAndroidRect()
+                        val opened = container.appsRepository.launch(app, rect, rect?.let { clipRevealOptions(view, it) })
+                        if (!opened) Toast.makeText(context, "${app.label.lowercase()} isn't installed any more", Toast.LENGTH_SHORT).show()
+                    }
                 }
             },
             // Rest on an app's bubble: the same app menu as everywhere, plus "move earlier".
@@ -112,6 +127,20 @@ fun rememberArrowShortcuts(
             },
         )
     }
+}
+
+/**
+ * An empty spot: a thin "+" at secondary strength, so your real apps still
+ * lead and the empty spots read as room to grow, not as more things to open.
+ */
+@Composable
+private fun AddIcon() {
+    LineIcon(
+        DueNorthIcons.Plus,
+        contentDescription = null,
+        size = ArrowMenuTokens.LineIcon,
+        tint = DueNorthTheme.colors.homeIcon.copy(alpha = ArrowMenuTokens.ADD_ICON_ALPHA),
+    )
 }
 
 /**

@@ -93,6 +93,8 @@ object ArrowMenuTokens {
     const val PICKED_EDGE_ALPHA = 0.75f        // lit 1dp edge
     const val NEIGHBOUR_EDGE_ALPHA = 0.42f
     const val RING_ALPHA = 0.6f
+    /** An empty spot's "+", as an opacity of the icon colour: present, but quieter than your apps. */
+    const val ADD_ICON_ALPHA = 0.55f
     /** High contrast: solid sheet instead of acrylic. */
     const val SOLID_SHEET_ALPHA = 0.94f
 

@@ -155,9 +155,10 @@ private fun Modifier.tapOrHoldToPick(
         .semantics {
             role = Role.Button
             onClick(label) { latestTap(); true }
-            customActions = menu.items.mapIndexed { i, item ->
-                CustomAccessibilityAction("open ${item.label}") { menu.onOpen(i, null); true }
-            }
+            customActions = menu.items
+                .mapIndexed { i, item -> i to (item.actionLabel ?: "open ${item.label}") }
+                .distinctBy { it.second } // several empty spots are one "add an app"
+                .map { (i, name) -> CustomAccessibilityAction(name) { menu.onOpen(i, null); true } }
         }
         .pointerInput(state) {
             val holdMillis = viewConfiguration.longPressTimeoutMillis

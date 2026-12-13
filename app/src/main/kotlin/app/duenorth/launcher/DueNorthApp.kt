@@ -211,6 +211,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         settings,
         enabled = atRoot,
         onOpenSettings = navigator::openSettings,
+        onAddApp = navigator::pickQuickAccessApp,
         onOpenMusic = { shortcut ->
             when (shortcut) {
                 is MusicShortcut.AlbumItem -> shortcut.album.let { navigator.open(AlbumRoute(it.id, it.title, it.artist)) }
@@ -317,7 +318,14 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                     }
                                 }
                                 entry<AllAppsRoute> { route ->
-                                    SwipeHome(swipeHome) { AllAppsScreen(focusSearch = route.focusSearch) }
+                                    SwipeHome(swipeHome) {
+                                        AllAppsScreen(
+                                            focusSearch = route.focusSearch,
+                                            pickForQuickAccess = route.pickForQuickAccess,
+                                            // Picked: straight back home, where the new bubble is waiting.
+                                            onPicked = navigator::goHome,
+                                        )
+                                    }
                                 }
                                 entry<MusicRoute> {
                                     MusicHubScreen(
