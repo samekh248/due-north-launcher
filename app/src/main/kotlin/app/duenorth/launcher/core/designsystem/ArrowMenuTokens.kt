@@ -17,8 +17,9 @@ import androidx.compose.ui.unit.dp
  *   arc from straight down (slot 1)      a quarter circle from level with the
  *   round to up-left                     arrow (slot 1) up to straight above it
  *
- * More than six bubbles: a second ring opens one bubble further out, right
- * after the first (apps 6 to 12; settings stays at the inner ring's end).
+ * The bubbles pack like a honeycomb: rows round the arrow, each nested in
+ * the gaps of the row inside it (see ArrowMenuGeometry). Settings keeps the
+ * first row's far end.
  */
 object ArrowMenuTokens {
     // ----- size and layout -----
@@ -32,12 +33,17 @@ object ArrowMenuTokens {
     val Icon = 34.dp
     /** One of our own line icons (settings) in a bubble: the same size they are on home. */
     val LineIcon = 28.dp
-    /** At least this much clear space between neighbouring bubbles. */
-    val Gap = 8.dp
-    /** Distance from the arrow's centre to each bubble's centre, at least (two-handed). */
-    val Radius = 112.dp
-    /** The same in a corner: a bit further out, so the quarter circle clears your thumb. */
-    val CornerRadius = 150.dp
+    /** Clear space between neighbouring bubbles: snug, so the honeycomb reads as one cluster. */
+    val Gap = 4.dp
+    /** Distance from the arrow's centre to the first row of bubbles (two-handed). */
+    val Radius = 100.dp
+    /** The same in a corner: a bit further out, so the first row clears your thumb. */
+    val CornerRadius = 118.dp
+    /**
+     * Two-handed, the arrow sits near the top: no bubble's centre goes more
+     * than this far above it, so the outer rows stay on screen.
+     */
+    val TopReach = 100.dp
     /** How far outside a bubble your thumb can be and still pick it. */
     val Reach = 20.dp
     /** Back over the arrow (within this distance of its centre) means "never mind". */
@@ -52,29 +58,20 @@ object ArrowMenuTokens {
     val RingDiameter = 68.dp
     val RingStroke = 2.dp
     /** The picked bubble's neighbours within this distance light their edges (reveal light). */
-    val NeighbourDistance = 140.dp
+    val NeighbourDistance = 100.dp
     /** The name under (or above) the arc. */
     val LabelGap = 20.dp
     val LabelEdge = 28.dp
     /** The faint light that pools around the arrow on the acrylic. */
     val LightPool = 260.dp
-    /** Bubbles in one ring. Past this, a second ring opens behind it. */
-    const val RING_CAPACITY = 6
-    /** Bubbles the outer ring holds (it's longer, so it fits one more). */
-    const val OUTER_RING_CAPACITY = 7
-    /** Most shortcuts quick access holds: both rings full (12 apps, then settings). */
-    const val MAX_SHORTCUTS = RING_CAPACITY + OUTER_RING_CAPACITY
+    /** Most shortcuts quick access holds: 12 apps, then settings. */
+    const val MAX_SHORTCUTS = 13
 
     // ----- the arcs, in degrees (0 = right, 90 = down, 180 = left, 270 = up) -----
 
     /** Two-handed: from straight down round to up-left (the arrow is near the right edge). */
     const val ARC_START = 90f
     const val ARC_END = 225f
-    /**
-     * Two-handed, outer ring: it stops short of up-left, because the arrow sits
-     * near the top and a wider ring would run off the top of the screen.
-     */
-    const val OUTER_ARC_END = 200f
     /** One-handed, right thumb: from level-left of the arrow up to straight above it. */
     const val CORNER_ARC_START = 180f
     const val CORNER_ARC_END = 270f
@@ -103,8 +100,6 @@ object ArrowMenuTokens {
 
     /** Bubbles grow out of the arrow this far apart, slot 1 first. */
     const val STAGGER_MS = 22L
-    /** A short breath between the inner ring's last bubble and the outer ring's first. */
-    const val RING_BREATH_MS = 40L
     /** A springy grow with a small overshoot (about 8%), like the mockup's 240 + 120 ms settle. */
     const val BLOOM_DAMPING = 0.62f
     const val BLOOM_STIFFNESS = 520f

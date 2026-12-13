@@ -78,8 +78,8 @@ class QuickAccessRepository(
         /** Apps that fit: the arc's last bubble is always settings (see ArrowShortcuts.kt). */
         const val MAX = ArrowMenuTokens.MAX_SHORTCUTS - 1
 
-        /** Apps that fit in the inner ring alone. Automatic picks stop here, so the second ring only opens when you fill it. */
-        const val ONE_RING = ArrowMenuTokens.RING_CAPACITY - 1
+        /** Automatic picks (your default apps, music played lately) stop here; the rest of the room is for ones you add. */
+        const val AUTO_PICKS = 5
 
         /** Your picks in order (uninstalled ones drop out), or the defaults if you've never picked. */
         fun resolve(saved: List<String>, installed: List<LaunchableApp>, defaultPackages: List<String>): List<LaunchableApp> {

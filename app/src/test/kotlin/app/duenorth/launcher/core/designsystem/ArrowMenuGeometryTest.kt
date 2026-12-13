@@ -31,7 +31,7 @@ class ArrowMenuGeometryTest {
     }
 
     @Test
-    fun `crowded arcs grow instead of overlapping`() {
+    fun `neighbours never touch`() {
         val centers = ArrowMenuGeometry.centers(6, center, ArcSide.BottomRight, 56f, 8f, 150f)
         centers.zipWithNext().forEach { (a, b) ->
             assertTrue(ArrowMenuGeometry.distance(a, b) >= 64f - 0.01f)
@@ -76,53 +76,73 @@ class ArrowMenuGeometryTest {
         assertEquals(0, ArrowMenuGeometry.pick(inGap, Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
     }
 
-    // ----- two rings -----
+    // ----- honeycomb -----
+
+    private val sides = listOf(ArcSide.TopRight, ArcSide.BottomRight, ArcSide.BottomLeft)
 
     @Test
-    fun `six or fewer stay on one ring`() {
-        (1..6).forEach { count ->
-            (0 until count).forEach { i -> assertEquals(ArrowMenuGeometry.Slot(0, i), ArrowMenuGeometry.slot(i, count)) }
-        }
-    }
-
-    @Test
-    fun `a seventh opens the outer ring, and settings keeps its inner spot`() {
-        val count = 7 // 6 apps + settings
-        (0..4).forEach { assertEquals(ArrowMenuGeometry.Slot(0, it), ArrowMenuGeometry.slot(it, count)) }
-        assertEquals(ArrowMenuGeometry.Slot(1, 0), ArrowMenuGeometry.slot(5, count)) // app 6 → outer, nearest the thumb
-        assertEquals(ArrowMenuGeometry.Slot(0, 5), ArrowMenuGeometry.slot(6, count)) // settings → inner ring's end
-    }
-
-    @Test
-    fun `adding a sixth app doesn't move the first five or settings`() {
-        listOf(ArcSide.TopRight, ArcSide.BottomRight, ArcSide.BottomLeft).forEach { side ->
-            val one = ArrowMenuGeometry.centers(6, center, side, 56f, 8f, 150f)
-            val two = ArrowMenuGeometry.centers(7, center, side, 56f, 8f, 150f)
-            (0..4).forEach { assertEquals(one[it], two[it]) }
-            assertEquals(one[5], two[6])
-        }
-    }
-
-    @Test
-    fun `the outer ring is a full bubble further out and nothing overlaps`() {
-        listOf(ArcSide.TopRight, ArcSide.BottomRight, ArcSide.BottomLeft).forEach { side ->
-            val count = ArrowMenuTokens.MAX_SHORTCUTS
-            val centers = ArrowMenuGeometry.centers(count, center, side, 56f, 8f, 112f)
-            assertEquals(count, centers.size)
-            for (a in centers.indices) for (b in a + 1 until centers.size) {
-                assertTrue("$side $a/$b", ArrowMenuGeometry.distance(centers[a], centers[b]) >= 64f - 0.01f)
+    fun `a full honeycomb never overlaps, on any side`() {
+        sides.forEach { side ->
+            (1..ArrowMenuTokens.MAX_SHORTCUTS).forEach { count ->
+                val centers = ArrowMenuGeometry.centers(count, center, side, 56f, 4f, 100f, maxRise = 100f)
+                assertEquals(count, centers.size)
+                for (a in centers.indices) for (b in a + 1 until centers.size) {
+                    assertTrue("$side $count: $a/$b", ArrowMenuGeometry.distance(centers[a], centers[b]) >= 60f - 0.02f)
+                }
             }
-            val inner = ArrowMenuGeometry.distance(centers[0], center)
-            val outer = ArrowMenuGeometry.distance(centers[5], center)
-            assertTrue(outer >= inner + 56f + 16f - 0.01f)
         }
     }
 
     @Test
-    fun `the inner ring blooms first, then the outer`() {
+    fun `each row is shifted so it doesn't line up with the row inside`() {
+        val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.BottomRight, 56f, 4f, 118f)
+        val angles0 = spots.filter { it.row == 0 }.map { kotlin.math.atan2(it.offset.y, it.offset.x) }
+        spots.filter { it.row == 1 }.forEach { s ->
+            val a = kotlin.math.atan2(s.offset.y, s.offset.x)
+            assertTrue(angles0.none { kotlin.math.abs(it - a) < 0.01f })
+        }
+    }
+
+    @Test
+    fun `two-handed, nothing rises more than the limit above the arrow`() {
+        val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.TopRight, 56f, 4f, 100f, maxRise = 100f)
+        spots.forEach { assertTrue(it.offset.y >= -100.01f) }
+        // And nothing crosses to the right of the arrow (it sits by the screen's right edge).
+        spots.forEach { assertTrue(it.offset.x <= 0.01f) }
+    }
+
+    @Test
+    fun `settings always keeps the first row's far end`() {
         val count = ArrowMenuTokens.MAX_SHORTCUTS
-        val order = (0 until count).sortedBy { ArrowMenuGeometry.bloomOrder(it, count) }
-        assertEquals(listOf(0, 1, 2, 3, 4, count - 1), order.take(6))
-        assertEquals((5 until count - 1).toList(), order.drop(6))
+        val spots = ArrowMenuGeometry.spots(count, ArcSide.BottomRight, 56f, 4f, 118f)
+        val firstRow = spots.filter { it.row == 0 }
+        assertEquals(0, spots.last().row)
+        assertEquals(firstRow.maxOf { it.along }, spots.last().along)
+        // Everything else fills row by row, from the thumb's end.
+        val apps = spots.dropLast(1)
+        assertEquals(apps.sortedWith(compareBy({ it.row }, { it.along })), apps)
+    }
+
+    @Test
+    fun `adding an app never moves the ones already there`() {
+        sides.forEach { side ->
+            for (count in 2 until ArrowMenuTokens.MAX_SHORTCUTS) {
+                val before = ArrowMenuGeometry.spots(count, side, 56f, 4f, 118f, maxRise = 100f)
+                val after = ArrowMenuGeometry.spots(count + 1, side, 56f, 4f, 118f, maxRise = 100f)
+                before.dropLast(1).forEachIndexed { i, s -> assertEquals("$side $count #$i", s, after[i]) }
+                assertEquals(before.last(), after.last())
+            }
+        }
+    }
+
+    @Test
+    fun `the honeycomb blooms row by row from the arrow`() {
+        val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.BottomRight, 56f, 4f, 118f)
+        val order = ArrowMenuGeometry.bloomOrder(spots)
+        assertEquals(spots.indices.toSet(), order.toSet())
+        // Every bubble in an inner row starts before any in the row outside it.
+        for (a in spots.indices) for (b in spots.indices) {
+            if (spots[a].row < spots[b].row) assertTrue(order[a] < order[b])
+        }
     }
 }
