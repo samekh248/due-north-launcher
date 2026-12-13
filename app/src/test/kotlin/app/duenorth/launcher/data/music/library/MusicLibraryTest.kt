@@ -107,4 +107,20 @@ class MusicLibraryTest {
         )
         assertEquals(listOf("new", "old"), library.newestSongs.map { it.title })
     }
+
+    @Test
+    fun `sameSongAs finds the library's copy of a song held under another id`() {
+        val onPhone = song("northern lights", "vela", "almost home")
+        val library = MusicLibrary.from(listOf(onPhone))
+        // The Plex copy of the same song: different id, same names (any case).
+        val fromPlex = onPhone.copy(id = "plex:42", title = "Northern Lights", artist = "Vela", album = "Almost Home")
+        assertEquals(onPhone, library.sameSongAs(fromPlex))
+    }
+
+    @Test
+    fun `sameSongAs finds nothing for a song the library doesn't hold`() {
+        // Offline mode: a Plex song that isn't downloaded isn't in the library, so a playlist skips it.
+        val library = MusicLibrary.from(listOf(song("a", "harbor", "road")))
+        assertEquals(null, library.sameSongAs(song("b", "harbor", "road").copy(id = "plex:7")))
+    }
 }

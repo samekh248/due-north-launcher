@@ -2,6 +2,9 @@ package app.duenorth.launcher.feature.music
 
 import app.duenorth.launcher.data.music.library.MusicQuickAccess
 import app.duenorth.launcher.data.music.library.MusicShortcutRef
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -65,6 +69,17 @@ import app.duenorth.launcher.data.music.plex.PlexState
  * "most played" and "recently played" build themselves from your play
  * history (PlayHistory). Yours are kept in PlaylistStore. "from plex" are
  * your server's playlists (made in Plexamp or Plex), read at each sync.
+ *
+ * Plex offline mode: the library then holds only downloaded Plex songs (and
+ * the phone's own), so every playlist shows only what plays offline, and a
+ * playlist with nothing playable steps out of the list:
+ *
+ *   online                         offline mode
+ *   road trip         14 songs     road trip          6 songs   ← 6 downloaded
+ *   gym               20 songs     (gone: nothing downloaded)
+ *   new one           empty        new one            empty     ← truly empty: stays
+ *
+ * Rows slide out and back in (animateItem) as you switch, never jump.
  */
 
 /** Ids of the two automatic playlists. Yours are UUIDs, so these never clash. */
@@ -110,6 +125,22 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
     val plays by container.playHistory.plays.collectAsStateWithLifecycle()
     val plexPlaylists by container.plex.playlists.collectAsStateWithLifecycle()
     val plexState by container.plex.state.collectAsStateWithLifecycle()
+    val offline = container.settingsRepository.settings.collectAsStateWithLifecycle().value?.plexOffline == true
+    // Each playlist with the songs that can play right now, worked out once per change.
+    // Offline, one of yours with songs but none on hand is hidden; one you just
+    // made (no songs yet) stays, so "new playlist" never seems to do nothing.
+    val yours = remember(playlists, library, offline) {
+        playlists.map { it to it.songs(library) }.filter { (p, songs) -> !offline || songs.isNotEmpty() || p.songIds.isEmpty() }
+    }
+    // A Plex playlist with nothing playable is hidden (online that never happens).
+    val fromPlex = remember(plexPlaylists, library) {
+        plexPlaylists.map { it to container.plex.playlistSongs(it, library) }.filter { (_, songs) -> songs.isNotEmpty() }
+    }
+    // How many played songs are still in the library (both automatic playlists hold the same songs).
+    val playedCount = remember(plays, library) { PlayHistory.recentlyPlayed(plays, library).size }
+    // Reduce motion: rows still fade in and out, but don't slide.
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val placement: FiniteAnimationSpec<IntOffset>? = if (fullMotion) spring(stiffness = Spring.StiffnessMediumLow) else null
     val downloadsStatus = downloadsSummary()
     val entrance = rememberEntrance()
     val menus = rememberMusicMenus()
@@ -138,32 +169,31 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                 )
             }
         }
-        if (plays.isNotEmpty()) {
+        if (playedCount > 0) {
             item(key = "most") {
                 ListRow(
                     name = "most played",
                     icon = MusicIcons.Playlist,
-                    status = songCount(minOf(plays.size, PlayHistory.AUTO_LIMIT)),
+                    status = songCount(playedCount),
                     onClick = { onOpenPlaylist(AUTO_MOST_PLAYED, "most played") },
-                    modifier = Modifier.entrance(entrance, 1),
+                    modifier = Modifier.animateItem(placementSpec = placement).entrance(entrance, 1),
                 )
             }
             item(key = "recent") {
                 ListRow(
                     name = "recently played",
                     icon = MusicIcons.Playlist,
-                    status = songCount(minOf(plays.size, PlayHistory.AUTO_LIMIT)),
+                    status = songCount(playedCount),
                     onClick = { onOpenPlaylist(AUTO_RECENTLY_PLAYED, "recently played") },
-                    modifier = Modifier.entrance(entrance, 2),
+                    modifier = Modifier.animateItem(placementSpec = placement).entrance(entrance, 2),
                 )
             }
         }
-        if (playlists.isNotEmpty()) {
-            item(key = "yours-label") { SectionLabel("your playlists", Modifier.entrance(entrance, 3)) }
+        if (yours.isNotEmpty()) {
+            item(key = "yours-label") { SectionLabel("your playlists", Modifier.animateItem(placementSpec = placement).entrance(entrance, 3)) }
         }
-        itemsIndexed(playlists, key = { _, it -> it.id }) { index, playlist ->
-            val songs = remember(playlist, library) { playlist.songs(library) }
-            Box(Modifier.animateItem()) {
+        itemsIndexed(yours, key = { _, it -> it.first.id }) { index, (playlist, songs) ->
+            Box(Modifier.animateItem(placementSpec = placement)) {
                 ListRow(
                     name = playlist.name.lowercase(),
                     status = playlistStatus(songs),
@@ -190,12 +220,11 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
             }
         }
 
-        if (plexPlaylists.isNotEmpty()) {
-            item(key = "plex-label") { SectionLabel("from plex", Modifier.entrance(entrance, 4 + playlists.size)) }
+        if (fromPlex.isNotEmpty()) {
+            item(key = "plex-label") { SectionLabel("from plex", Modifier.animateItem(placementSpec = placement).entrance(entrance, 4 + yours.size)) }
         }
-        itemsIndexed(plexPlaylists, key = { _, it -> it.id }) { index, playlist ->
-            val songs = remember(playlist, library) { container.plex.playlistSongs(playlist, library) }
-            Box(Modifier.animateItem()) {
+        itemsIndexed(fromPlex, key = { _, it -> it.first.id }) { index, (playlist, songs) ->
+            Box(Modifier.animateItem(placementSpec = placement)) {
                 ListRow(
                     name = playlist.name.lowercase(),
                     icon = MusicIcons.Server,
@@ -203,7 +232,7 @@ internal fun PlaylistsPage(library: MusicLibrary, onOpenPlaylist: (id: String, n
                     onClick = { onOpenPlaylist(playlist.id, playlist.name) },
                     onLongClick = { menus.openFor = playlist.id },
                     onLongClickLabel = "more options",
-                    modifier = Modifier.entrance(entrance, 5 + playlists.size + index),
+                    modifier = Modifier.entrance(entrance, 5 + yours.size + index),
                 )
                 if (menus.openFor == playlist.id) {
                     val quickAccess = musicQuickAccessItem(MusicShortcutRef.playlist(playlist.id)) // a music mode
@@ -309,7 +338,12 @@ fun PlaylistScreen(
             if (songs.isEmpty()) {
                 item(key = "empty") {
                     MusicMessage(
-                        if (shown.editable) "nothing here yet. hold any song or album and pick add to playlist." else "play some music and it shows up here.",
+                        when {
+                            // Offline mode, and none of this plex playlist's songs are downloaded.
+                            playlistId.startsWith(PlexPlaylist.ID_PREFIX) -> "none of these songs are downloaded. switch offline mode off to stream them."
+                            shown.editable -> "nothing here yet. hold any song or album and pick add to playlist."
+                            else -> "play some music and it shows up here."
+                        },
                     )
                 }
             }

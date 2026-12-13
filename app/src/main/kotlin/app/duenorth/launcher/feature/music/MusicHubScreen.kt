@@ -451,8 +451,9 @@ private fun HomePage(
     val usedPlaylists = remember(library, plays, playlists, plexPlaylists) {
         val all = playlists.map { Triple(it.id, it.name, it.songs(library)) } +
             plexPlaylists.map { Triple(it.id, it.name, container.plex.playlistSongs(it, library)) }
+        // Offline mode: a playlist with nothing downloaded has nothing to play, so it isn't offered.
         val ranked = PlayHistory.playlistsUsedMost(all.map { (id, _, songs) -> id to songs.map { it.id } }, plays, limit = HOME_PLAYLISTS)
-        ranked.mapNotNull { id -> all.firstOrNull { it.first == id } }
+        ranked.mapNotNull { id -> all.firstOrNull { it.first == id } }.filter { it.third.isNotEmpty() }
     }
     val plex by container.plex.state.collectAsStateWithLifecycle()
     // One-handed, offline mode is in the bottom strip instead (see OfflineStripSwitch).

@@ -536,9 +536,16 @@ class PlexAccount(
             }
         }
 
-    /** A Plex playlist's songs that we can play: the library's copy, or the Plex one if the phone's copy took its place. */
+    /**
+     * A Plex playlist's songs that are in [library], in playlist order: the
+     * Plex song itself, or the phone's copy where that took its place.
+     *
+     * Songs the library doesn't hold are left out. In offline mode the library
+     * only holds downloaded Plex songs (and the phone's own), so this is then
+     * exactly what plays without a connection.
+     */
     fun playlistSongs(playlist: PlexPlaylist, library: app.duenorth.launcher.data.music.library.MusicLibrary): List<Song> =
-        playlist.songIds.mapNotNull { library.song(it) ?: song(it) }
+        playlist.songIds.mapNotNull { id -> library.song(id) ?: song(id)?.let(library::sameSongAs) }
 
     fun playlist(id: String): PlexPlaylist? = _playlists.value.firstOrNull { it.id == id }
 

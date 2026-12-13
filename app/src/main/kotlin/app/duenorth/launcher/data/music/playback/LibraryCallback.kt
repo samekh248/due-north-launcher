@@ -385,20 +385,30 @@ internal class LibraryCallback(
     /**
      * Every playlist Auto offers, in the order the playlists tab shows them.
      * Each borrows its first song's cover, so the list isn't blank squares.
+     *
+     * Counts are the songs that can play now. In Plex offline mode the library
+     * holds only downloaded Plex songs, so a playlist with none of them on the
+     * phone is left out, as on the phone's playlists pivot.
      */
     private fun playlists(library: MusicLibrary): List<AutoPlaylist> = buildList {
         val plays = container.playHistory.plays.value
-        if (plays.isNotEmpty()) {
-            add(AutoPlaylist(PLAYLIST + AUTO_MOST, "most played", "made for you", artworkKey = PlayHistory.mostPlayed(plays, library).firstOrNull()?.artworkKey))
+        val offline = container.settingsRepository.settings.value?.plexOffline == true
+        val played = PlayHistory.mostPlayed(plays, library)
+        if (played.isNotEmpty()) {
+            add(AutoPlaylist(PLAYLIST + AUTO_MOST, "most played", "made for you", artworkKey = played.first().artworkKey))
             add(AutoPlaylist(PLAYLIST + AUTO_RECENT, "recently played", "made for you", artworkKey = PlayHistory.recentlyPlayed(plays, library).firstOrNull()?.artworkKey))
         }
         container.playlists.playlists.value.forEach {
-            add(AutoPlaylist(PLAYLIST + it.id, it.name, "yours", songCount(it.songIds.size), it.songIds.firstNotNullOfOrNull(library::song)?.artworkKey))
+            val songs = it.songs(library)
+            // Offline, keep one that was always empty (just made), drop one whose songs aren't here.
+            if (offline && songs.isEmpty() && it.songIds.isNotEmpty()) return@forEach
+            add(AutoPlaylist(PLAYLIST + it.id, it.name, "yours", songCount(songs.size), songs.firstOrNull()?.artworkKey))
         }
         // Your Plex server's playlists (made in Plexamp or Plex).
         container.plex.playlists.value.forEach {
-            val first = it.songIds.firstNotNullOfOrNull { id -> library.song(id) ?: container.plex.song(id) }
-            add(AutoPlaylist(PLAYLIST + it.id, it.name, "from plex", songCount(it.songIds.size), first?.artworkKey))
+            val songs = container.plex.playlistSongs(it, library)
+            if (songs.isEmpty()) return@forEach
+            add(AutoPlaylist(PLAYLIST + it.id, it.name, "from plex", songCount(songs.size), songs.first().artworkKey))
         }
     }
 
