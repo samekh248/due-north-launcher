@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,13 +83,20 @@ import kotlinx.coroutines.isActive
  * a picture already in its memory cache shows on the very first frame.
  */
 @Composable
-fun AlbumArt(artworkKey: String, title: String, modifier: Modifier = Modifier, large: Boolean = false) {
+fun AlbumArt(
+    artworkKey: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    /** false: square corners, for art that runs edge to edge (now playing's panorama). */
+    rounded: Boolean = true,
+) {
     val loader = appContainer().artwork
     val colors = DueNorthTheme.colors
     BoxWithConstraints(modifier) {
         val side = minOf(maxWidth, maxHeight)
         val px = with(LocalDensity.current) { (if (large) side.coerceAtLeast(MusicLayout.LargeArtMinDecode) else side).roundToPx() }
-        val shape = RoundedCornerShape(side * MusicLayout.ArtCornerFraction)
+        val shape = if (rounded) RoundedCornerShape(side * MusicLayout.ArtCornerFraction) else RectangleShape
         val picture by produceState<ImageBitmap?>(
             initialValue = loader.cached(artworkKey, px)?.asImageBitmap(),
             key1 = artworkKey,
