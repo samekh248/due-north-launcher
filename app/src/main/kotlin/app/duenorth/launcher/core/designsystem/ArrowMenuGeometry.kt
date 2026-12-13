@@ -2,7 +2,7 @@ package app.duenorth.launcher.core.designsystem
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
-import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -22,12 +22,18 @@ import kotlin.math.sin
  *                 │
  *               90° (down)
  *
- * The bubbles are spread evenly along an arc. If they'd overlap, the arc
- * grows (a bigger radius) instead of the bubbles shrinking. More than six
- * and a second, wider ring opens behind the first (see [ArrowMenuGeometry.slot]):
+ * The bubbles pack round the arrow like a honeycomb fanned into the arc:
+ * rows (rings) of bubbles, each row shifted half a bubble so it nests in
+ * the gaps of the row inside it, then pulled in until they almost touch.
+ *
+ *        ◯ ◯ ◯ ◯ ◯        row 3
+ *       ◯ ◯ ◯ ◯           row 2  (offset half a bubble)
+ *      ◯ ◯ ◯ ◯            row 1
+ *                (→)
+ *
+ * Along a row, neighbours are at least bubble + gap apart:
  *
  *   chord between neighbours = 2 · r · sin(step / 2)   must be ≥ bubble + gap
- *   so  r = (bubble + gap) / (2 · sin(step / 2))
  */
 
 /** Which arc to use: depends on where the arrow sits (settings › accessibility › one-handed). */
@@ -43,102 +49,105 @@ enum class ArcSide {
 object ArrowMenuGeometry {
 
     /**
-     * Which ring a bubble sits on (0 = inner, 1 = outer) and its place along
-     * that ring (0 = the end nearest your thumb).
+     * One bubble's spot: its [row] (0 = nearest the arrow), its place [along]
+     * that row (0 = your thumb's end), and where it is relative to the arrow's centre.
      */
-    data class Slot(val ring: Int, val position: Int)
+    data class Spot(val row: Int, val along: Int, val offset: Offset)
 
     /**
-     * Where item [index] of [count] goes. Up to [ArrowMenuTokens.RING_CAPACITY]
-     * items make one ring, in order. Past that, a second ring opens:
+     * Where each of [count] items goes, in item order, relative to the arrow.
+     * Any unit works (dp or px) as long as all the sizes share it.
      *
-     *   items:  0 1 2 3 4 │ 5 6 … │ last
-     *           inner 0-4 │ outer │ inner 5   ← the last item (settings) keeps
-     *                                           its place at the inner ring's end
+     * Spots fill row by row, from your thumb's end of the arc. Items go into
+     * them in order, except the last one (settings), which always sits at
+     * the first row's far end, so it never wanders off as you add apps.
      *
-     * so the first five and settings never move when you add a sixth app.
+     * [maxRise] (two-handed only): how far above the arrow a bubble's centre
+     * may go, so the outer rows don't run off the top of the screen.
      */
-    fun slot(index: Int, count: Int): Slot {
-        val inner = ArrowMenuTokens.RING_CAPACITY
-        if (count <= inner) return Slot(0, index)
-        return when {
-            index < inner - 1 -> Slot(0, index)
-            index == count - 1 -> Slot(0, inner - 1)
-            else -> Slot(1, index - (inner - 1))
-        }
-    }
-
-    /** True when [count] items need the second ring. */
-    fun hasOuterRing(count: Int): Boolean = count > ArrowMenuTokens.RING_CAPACITY
-
-    /**
-     * When bubble [index] starts to grow, in stagger steps: the inner ring
-     * first, round from your thumb, then the outer ring the same way. The
-     * caller adds [ArrowMenuTokens.RING_BREATH_MS] before the outer ring.
-     */
-    fun bloomOrder(index: Int, count: Int): Int {
-        val slot = slot(index, count)
-        return if (slot.ring == 0) slot.position else ArrowMenuTokens.RING_CAPACITY + slot.position
-    }
-
-    /**
-     * Centres of [count] bubbles around [center], in item order. [minRadius]
-     * is the inner ring's radius when its bubbles fit easily.
-     *
-     * The outer ring sits one bubble and two gaps further out, its spots
-     * spaced for a full ring and filled from your thumb's end. So with only
-     * a few apps out there, they gather where your thumb already is instead
-     * of spreading to the far end.
-     *
-     *            outer ◯  ◯  ◯
-     *          inner ◯  ◯  ◯  ◯
-     *                         (→)
-     */
-    fun centers(count: Int, center: Offset, side: ArcSide, bubble: Float, gap: Float, minRadius: Float): List<Offset> {
+    fun spots(count: Int, side: ArcSide, bubble: Float, gap: Float, minRadius: Float, maxRise: Float = Float.POSITIVE_INFINITY): List<Spot> {
         if (count <= 0) return emptyList()
-        val (start, end) = arc(side, ring = 0)
-        val innerCount = minOf(count, ArrowMenuTokens.RING_CAPACITY)
-        val step = if (innerCount == 1) 0f else (end - start) / (innerCount - 1)
-        val radius = radiusFor(abs(step), bubble, gap, minRadius)
-
-        var outerStart = 0f
-        var outerStep = 0f
-        var outerRadius = 0f
-        if (hasOuterRing(count)) {
-            val (oStart, oEnd) = arc(side, ring = 1)
-            outerStart = oStart
-            outerStep = (oEnd - oStart) / (ArrowMenuTokens.OUTER_RING_CAPACITY - 1)
-            // Clear of the inner ring, and wide enough that its own bubbles don't touch.
-            outerRadius = radiusFor(abs(outerStep), bubble, gap, minRadius = radius + bubble + 2 * gap)
-        }
-        return List(count) { i ->
-            val slot = slot(i, count)
-            val (r, degrees) = if (slot.ring == 0) {
-                radius to start + step * slot.position
-            } else {
-                outerRadius to outerStart + outerStep * slot.position
+        val pitch = bubble + gap
+        val rows = mutableListOf<List<Spot>>()
+        var placed = 0
+        var radius = minRadius
+        while (placed < count && rows.size < MAX_ROWS) {
+            val k = rows.size
+            if (k > 0) {
+                val inside = rows.last()
+                // Start where a perfect honeycomb row would sit (√3/2 of the pitch further
+                // out), then step out until nothing in this row touches the row inside it.
+                radius += pitch * HONEYCOMB_ROW
+                while (row(k, radius, side, pitch, maxRise).any { c -> inside.any { distance(c.offset, it.offset) < pitch - 0.01f } }) {
+                    radius += pitch * 0.01f
+                }
             }
-            val radians = degrees * PI / 180.0
-            Offset(center.x + (r * cos(radians)).toFloat(), center.y + (r * sin(radians)).toFloat())
+            val next = row(k, radius, side, pitch, maxRise)
+            rows += next
+            placed += next.size
         }
+        // The last item (settings) always takes the first row's far end; the others
+        // fill the remaining spots in order. So nothing already there moves when you add one.
+        val all = rows.flatten()
+        val lastAt = rows.first().size - 1
+        val rest = all.filterIndexed { i, _ -> i != lastAt }
+        return rest.take(count - 1) + all[lastAt]
     }
 
-    /** The arc for [ring] (0 = inner, 1 = outer) on [side], as start and end angles. */
-    private fun arc(side: ArcSide, ring: Int): Pair<Float, Float> {
-        val (start, end) = when (side) {
-            ArcSide.TopRight -> ArrowMenuTokens.ARC_START to if (ring == 0) ArrowMenuTokens.ARC_END else ArrowMenuTokens.OUTER_ARC_END
-            ArcSide.BottomRight, ArcSide.BottomLeft -> ArrowMenuTokens.CORNER_ARC_START to ArrowMenuTokens.CORNER_ARC_END
-        }
-        // Left thumb: mirror left ↔ right. An angle a becomes 180° − a, so 180° (left) → 0° (right), 270° stays up.
-        return if (side == ArcSide.BottomLeft) (180f - start) to (180f - end) else start to end
+    /** Centres of [count] bubbles round [center], in item order (see [spots]). Pixels. */
+    fun centers(
+        count: Int,
+        center: Offset,
+        side: ArcSide,
+        bubble: Float,
+        gap: Float,
+        minRadius: Float,
+        maxRise: Float = Float.POSITIVE_INFINITY,
+    ): List<Offset> = spots(count, side, bubble, gap, minRadius, maxRise).map { center + it.offset }
+
+    /**
+     * When each item starts to grow, as a rank in the stagger: row by row
+     * from the arrow, and along each row from your thumb's end.
+     */
+    fun bloomOrder(spots: List<Spot>): List<Int> {
+        val sorted = spots.indices.sortedWith(compareBy({ spots[it].row }, { spots[it].along }))
+        val rank = IntArray(spots.size)
+        sorted.forEachIndexed { r, i -> rank[i] = r }
+        return rank.toList()
     }
 
-    /** The smallest radius at least [minRadius] where bubbles [step] degrees apart don't touch. */
-    fun radiusFor(step: Float, bubble: Float, gap: Float, minRadius: Float): Float {
-        if (step <= 0f) return minRadius
-        val halfStep = step / 2 * PI / 180.0
-        return max(minRadius, ((bubble + gap) / (2 * sin(halfStep))).toFloat())
+    /**
+     * Row [k] at [radius]: as many bubbles as fit along the arc at [pitch]
+     * apart, spread evenly so a full row reaches both ends. Odd rows shift
+     * half a step so they sit in the gaps of the row inside.
+     */
+    private fun row(k: Int, radius: Float, side: ArcSide, pitch: Float, maxRise: Float): List<Spot> {
+        val start = if (side == ArcSide.TopRight) ArrowMenuTokens.ARC_START else ArrowMenuTokens.CORNER_ARC_START
+        var end = if (side == ArcSide.TopRight) ArrowMenuTokens.ARC_END else ArrowMenuTokens.CORNER_ARC_END
+        if (side == ArcSide.TopRight && maxRise < radius) {
+            // Past 180° the arc climbs above the arrow: stop where it would rise more than maxRise.
+            end = minOf(end, 180f + (asin(maxRise / radius) * 180.0 / PI).toFloat())
+        }
+        val span = end - start
+        val minStep = (2 * asin((pitch / 2 / radius).coerceAtMost(1f)) * 180.0 / PI).toFloat()
+        val step = span / max(1, (span / minStep).toInt())
+        val spots = mutableListOf<Spot>()
+        var degrees = start + if (k % 2 == 1) step / 2 else 0f
+        while (degrees <= end + 0.01f) {
+            // Left thumb: mirror left ↔ right. An angle a becomes 180° − a, so 180° (left) → 0° (right), 270° stays up.
+            val a = if (side == ArcSide.BottomLeft) 180f - degrees else degrees
+            val radians = a * PI / 180.0
+            spots += Spot(k, spots.size, Offset((radius * cos(radians)).toFloat(), (radius * sin(radians)).toFloat()))
+            degrees += step
+        }
+        return spots
     }
+
+    /** A perfect honeycomb's rows are √3/2 of the pitch apart. */
+    private const val HONEYCOMB_ROW = 0.866f
+
+    /** More rows than quick access can ever fill; a guard against an endless loop. */
+    private const val MAX_ROWS = 6
 
     /**
      * The bubble your thumb is on: the nearest one whose centre is within

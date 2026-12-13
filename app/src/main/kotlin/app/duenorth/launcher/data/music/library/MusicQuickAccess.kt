@@ -149,8 +149,8 @@ class MusicQuickAccess(
             plexPlaylists: List<PlexPlaylist>,
         ): List<MusicShortcut> {
             if (saved.isEmpty()) {
-                // Automatic picks fill one ring; the second ring is for ones you add.
-                val auto = QuickAccessRepository.ONE_RING
+                // Automatic picks stop at five; the rest of the honeycomb is for ones you add.
+                val auto = QuickAccessRepository.AUTO_PICKS
                 val lately = PlayHistory.albumsPlayedLately(plays, library, limit = auto)
                 return lately.ifEmpty { library.recentlyAdded.take(auto) }.map { MusicShortcut.AlbumItem(it) }
             }

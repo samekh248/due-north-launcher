@@ -101,7 +101,7 @@ import kotlinx.coroutines.launch
  *              (lift now = a normal tap: all apps)            (≈400 ms)
  *   Open       home slides behind frosted acrylic; bubbles     280 ms frost,
  *              spring out of the arrow, 22 ms apart            springy bubbles
- *              (a second ring follows 40 ms after the first)
+ *              row by row, like a honeycomb round the arrow
  *              slide: the bubble under your thumb lifts,
  *              lights its edge, and its name appears
  *   Resting    let go anywhere else: it stays up. tap a bubble
@@ -210,6 +210,9 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     internal var cancelPx = 0f
     internal var stickPx = 0f
 
+    /** Which way the bubbles fan out (set by the overlay from the hand setting). */
+    internal var side = ArcSide.TopRight
+
     /** The animation currently running. A new step cancels it and takes over from wherever things are. */
     private var job: Job? = null
 
@@ -249,6 +252,16 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         while (bubbles.size < count) bubbles += Animatable(0f)
         while (bubbles.size > count) bubbles.removeAt(bubbles.lastIndex)
+        // The bloom order only depends on the layout's shape, so work it out in dp (no screen needed).
+        val order = ArrowMenuGeometry.bloomOrder(
+            ArrowMenuGeometry.spots(
+                count, side,
+                bubble = ArrowMenuTokens.Bubble.value,
+                gap = ArrowMenuTokens.Gap.value,
+                minRadius = side.firstRowRadius().value,
+                maxRise = ArrowMenuTokens.TopReach.value,
+            ),
+        )
         animate {
             ring.snapTo(0f) // the bubbles take over from the ring
             swell.snapTo(0f)
@@ -256,9 +269,8 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
             bubbles.forEachIndexed { i, bubble ->
                 launch {
                     if (fullMotion) {
-                        // One stagger through both rings: inner first, a breath, then outer.
-                        val breath = if (ArrowMenuGeometry.slot(i, count).ring == 1) ArrowMenuTokens.RING_BREATH_MS else 0L
-                        delay(ArrowMenuGeometry.bloomOrder(i, count) * ArrowMenuTokens.STAGGER_MS + breath)
+                        // One stagger through the honeycomb: row by row out from the arrow.
+                        delay(order.getOrElse(i) { i } * ArrowMenuTokens.STAGGER_MS)
                         bubble.animateTo(1f, spring(ArrowMenuTokens.BLOOM_DAMPING, ArrowMenuTokens.BLOOM_STIFFNESS))
                     } else {
                         // Reduce motion: they fade in where they are, all together.
@@ -424,6 +436,9 @@ fun rememberArrowMenuState(): ArrowMenuState {
     return remember(scope) { ArrowMenuState(scope) }
 }
 
+/** How far out the honeycomb's first row sits: further in a corner, to clear your thumb. */
+internal fun ArcSide.firstRowRadius() = if (this == ArcSide.TopRight) ArrowMenuTokens.Radius else ArrowMenuTokens.CornerRadius
+
 /** Which arc fits where the arrow is. */
 internal fun Hand.arcSide(): ArcSide = when (this) {
     Hand.Both -> ArcSide.TopRight
@@ -502,6 +517,9 @@ internal fun Modifier.acrylicSheet(progress: () -> Float): Modifier {
  */
 @Composable
 internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Hand) {
+    // Before anything else (even while closed), so the state knows the shape when the menu opens.
+    val arcSide = hand.arcSide()
+    SideEffect { state.side = arcSide }
     if (menu == null || menu.items.isEmpty() || state.phase == ArrowMenuState.Phase.Closed) return
     val center = state.arrowCenter
     if (!center.isSpecified) return
@@ -521,7 +539,8 @@ internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Han
                 count, center, side,
                 bubble = bubblePx,
                 gap = ArrowMenuTokens.Gap.toPx(),
-                minRadius = (if (side == ArcSide.TopRight) ArrowMenuTokens.Radius else ArrowMenuTokens.CornerRadius).toPx(),
+                minRadius = side.firstRowRadius().toPx(),
+                maxRise = ArrowMenuTokens.TopReach.toPx(),
             )
         }
         // Hand the geometry to the state, so picking matches exactly what's drawn.
