@@ -28,6 +28,9 @@ fun rememberDayWord(): String {
     val today by produceState(initialValue = LocalDate.now(), resumed) {
         while (true) {
             value = LocalDate.now()
+            // Covered by another app: no need to wake at midnight. Coming
+            // back (resumed flips to true) re-runs this and re-checks the day.
+            if (!resumed) break
             val untilMidnight = Duration.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay())
             delay(untilMidnight.toMillis() + 1_000)
         }

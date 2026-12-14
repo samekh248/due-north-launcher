@@ -7,6 +7,10 @@ import android.os.Parcelable
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.duenorth.launcher.DueNorthApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * The system runs this "service" (a background component with no UI) and
@@ -23,12 +27,31 @@ class StatusListenerService : NotificationListenerService() {
     private val repository: NotificationStatusRepository
         get() = (application as DueNorthApplication).container.notificationStatus
 
+    /**
+     * Lives from connect to disconnect. A Service has no lifecycleScope of its
+     * own (that's an Activity thing), so we make one and cancel it ourselves.
+     */
+    private var scope: CoroutineScope? = null
+
+    /** A notification changed while nobody was looking: re-read when home comes back. */
+    private var missed = false
+
     override fun onListenerConnected() {
         repository.onConnected(snapshot())
+        scope?.cancel()
+        scope = MainScope().apply {
+            launch {
+                repository.watched.collect { watched ->
+                    if (watched && missed) refreshNow()
+                }
+            }
+        }
     }
 
     override fun onListenerDisconnected() {
         handler.removeCallbacks(refresh) // a pending read would only find access gone
+        scope?.cancel()
+        scope = null
         repository.onDisconnected()
     }
 
@@ -49,13 +72,36 @@ class StatusListenerService : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = Runnable { repository.publish(snapshot()) }
 
+    /**
+     * The system calls us for every notification change, even while another
+     * app covers home. Some apps update theirs every second (navigation,
+     * a download's progress bar, a stopwatch), and re-reading every
+     * notification each time adds up. So while home isn't looking we only
+     * note that something changed, and read once when it comes back:
+     *
+     *   home showing   posted ─▶ (150 ms) ─▶ snapshot() ─▶ home
+     *   home covered   posted ─▶ missed = true            (no work)
+     *   home returns   missed? ─▶ snapshot() straight away ─▶ home
+     */
     private fun refreshSoon() {
         handler.removeCallbacks(refresh)
+        if (!repository.isWatched) {
+            missed = true
+            return
+        }
         handler.postDelayed(refresh, COALESCE_MS)
+    }
+
+    private fun refreshNow() {
+        missed = false
+        handler.removeCallbacks(refresh)
+        refresh.run()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(refresh)
+        scope?.cancel()
+        scope = null
         super.onDestroy()
     }
 
