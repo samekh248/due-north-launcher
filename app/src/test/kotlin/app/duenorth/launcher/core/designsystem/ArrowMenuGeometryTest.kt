@@ -116,8 +116,12 @@ class ArrowMenuGeometryTest {
     fun `the second row falls in the first row's gaps`() {
         val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.BottomRight, 56f, 4f, 118f)
         val angle = { s: ArrowMenuGeometry.Spot -> kotlin.math.atan2(s.offset.y, s.offset.x) }
-        val first = spots.filter { it.row == 0 }.map(angle).sorted()
-        val middle = spots.filter { it.row == 1 }.map(angle).sorted().drop(1).dropLast(1) // the ends line up by design
+        val first = spots.filter { it.row == 0 }.map(angle)
+        // The ends line up by design; the three in between sit in the gaps. (By place along
+        // the row, not by angle: atan2 jumps from +180° to −180° right at the arc's start.)
+        val second = spots.filter { it.row == 1 }
+        val middle = second.filter { it.along in 1 until second.size - 1 }.map(angle)
+        assertEquals(3, middle.size)
         middle.forEach { a -> assertTrue(first.none { kotlin.math.abs(it - a) < 0.01f }) }
     }
 
