@@ -101,7 +101,7 @@ import kotlinx.coroutines.launch
  *              (lift now = a normal tap: all apps)            (≈400 ms)
  *   Open       home slides behind frosted acrylic; bubbles     280 ms frost,
  *              spring out of the arrow, 22 ms apart            springy bubbles
- *              row by row, like a honeycomb round the arrow
+ *              first row, then second
  *              slide: the bubble under your thumb lifts,
  *              lights its edge, and its name appears
  *   Resting    let go anywhere else: it stays up. tap a bubble
@@ -271,7 +271,7 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
             bubbles.forEachIndexed { i, bubble ->
                 launch {
                     if (fullMotion) {
-                        // One stagger through the honeycomb: row by row out from the arrow.
+                        // One stagger: the first row, then the second.
                         delay(order.getOrElse(i) { i } * ArrowMenuTokens.STAGGER_MS)
                         bubble.animateTo(1f, spring(ArrowMenuTokens.BLOOM_DAMPING, ArrowMenuTokens.BLOOM_STIFFNESS))
                     } else {
@@ -438,7 +438,7 @@ fun rememberArrowMenuState(): ArrowMenuState {
     return remember(scope) { ArrowMenuState(scope) }
 }
 
-/** How far out the honeycomb's first row sits: further in a corner, to clear your thumb. */
+/** How far out the first row sits: further in a corner, to clear your thumb. */
 internal fun ArcSide.firstRowRadius() = if (this == ArcSide.TopRight) ArrowMenuTokens.Radius else ArrowMenuTokens.CornerRadius
 
 /** Which arc fits where the arrow is. */

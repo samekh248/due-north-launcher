@@ -17,9 +17,9 @@ import androidx.compose.ui.unit.dp
  *   arc from straight down (slot 1)      a quarter circle from level with the
  *   round to up-left                     arrow (slot 1) up to straight above it
  *
- * The bubbles pack like a honeycomb: rows round the arrow, each nested in
- * the gaps of the row inside it (see ArrowMenuGeometry). Settings keeps the
- * first row's far end.
+ * The bubbles sit in two rows round the arrow (4, then 5), each spread
+ * across the whole arc, so the second row falls in the first row's gaps
+ * (see ArrowMenuGeometry). Settings keeps the first row's far end.
  */
 object ArrowMenuTokens {
     // ----- size and layout -----
@@ -33,7 +33,7 @@ object ArrowMenuTokens {
     val Icon = 34.dp
     /** One of our own line icons (settings) in a bubble: the same size they are on home. */
     val LineIcon = 28.dp
-    /** Clear space between neighbouring bubbles: snug, so the honeycomb reads as one cluster. */
+    /** Clear space between neighbouring bubbles: snug, so the two rows read as one cluster. */
     val Gap = 4.dp
     /** Distance from the arrow's centre to the first row of bubbles (two-handed). */
     val Radius = 100.dp
@@ -64,8 +64,10 @@ object ArrowMenuTokens {
     val LabelEdge = 28.dp
     /** The faint light that pools around the arrow on the acrylic. */
     val LightPool = 260.dp
-    /** Most shortcuts quick access holds: 12 apps, then settings. */
-    const val MAX_SHORTCUTS = 13
+    /** Bubbles in the first row; the second row holds one more. */
+    const val FIRST_ROW = 4
+    /** Most shortcuts quick access holds: two rows (8 apps, then settings). */
+    const val MAX_SHORTCUTS = FIRST_ROW + FIRST_ROW + 1
 
     // ----- the arcs, in degrees (0 = right, 90 = down, 180 = left, 270 = up) -----
 

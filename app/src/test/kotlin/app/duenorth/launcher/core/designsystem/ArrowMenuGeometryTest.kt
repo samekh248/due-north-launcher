@@ -76,15 +76,23 @@ class ArrowMenuGeometryTest {
         assertEquals(0, ArrowMenuGeometry.pick(inGap, Offset.Zero, pair, reach = 48f, cancelZone = 36f, current = 0, stick = 14f))
     }
 
-    // ----- honeycomb -----
+    // ----- two rows -----
 
     private val sides = listOf(ArcSide.TopRight, ArcSide.BottomRight, ArcSide.BottomLeft)
 
     @Test
-    fun `a full honeycomb never overlaps, on any side`() {
+    fun `quick access is two rows, four then five`() {
+        val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.BottomRight, 56f, 4f, 118f)
+        assertEquals(4, spots.count { it.row == 0 })
+        assertEquals(5, spots.count { it.row == 1 })
+    }
+
+    @Test
+    fun `nothing overlaps, for any count on any side`() {
         sides.forEach { side ->
             (1..ArrowMenuTokens.MAX_SHORTCUTS).forEach { count ->
-                val centers = ArrowMenuGeometry.centers(count, center, side, 56f, 4f, 100f, maxRise = 100f)
+                val firstRow = if (side == ArcSide.TopRight) 100f else 118f // the real tokens, in dp
+                val centers = ArrowMenuGeometry.centers(count, center, side, 56f, 4f, firstRow, maxRise = 100f)
                 assertEquals(count, centers.size)
                 for (a in centers.indices) for (b in a + 1 until centers.size) {
                     assertTrue("$side $count: $a/$b", ArrowMenuGeometry.distance(centers[a], centers[b]) >= 60f - 0.02f)
@@ -94,13 +102,27 @@ class ArrowMenuGeometryTest {
     }
 
     @Test
-    fun `each row is shifted so it doesn't line up with the row inside`() {
+    fun `each row runs the whole arc, end to end`() {
         val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.BottomRight, 56f, 4f, 118f)
-        val angles0 = spots.filter { it.row == 0 }.map { kotlin.math.atan2(it.offset.y, it.offset.x) }
-        spots.filter { it.row == 1 }.forEach { s ->
-            val a = kotlin.math.atan2(s.offset.y, s.offset.x)
-            assertTrue(angles0.none { kotlin.math.abs(it - a) < 0.01f })
+        listOf(0, 1).forEach { row ->
+            val inRow = spots.filter { it.row == row }.sortedBy { it.along }
+            // Right thumb: from level-left of the arrow (y = 0) to straight above it (x = 0).
+            assertEquals(0f, inRow.first().offset.y, 0.01f)
+            assertEquals(0f, inRow.last().offset.x, 0.01f)
         }
+    }
+
+    @Test
+    fun `the second row falls in the first row's gaps`() {
+        val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.BottomRight, 56f, 4f, 118f)
+        val angle = { s: ArrowMenuGeometry.Spot -> kotlin.math.atan2(s.offset.y, s.offset.x) }
+        val first = spots.filter { it.row == 0 }.map(angle)
+        // The ends line up by design; the three in between sit in the gaps. (By place along
+        // the row, not by angle: atan2 jumps from +180° to −180° right at the arc's start.)
+        val second = spots.filter { it.row == 1 }
+        val middle = second.filter { it.along in 1 until second.size - 1 }.map(angle)
+        assertEquals(3, middle.size)
+        middle.forEach { a -> assertTrue(first.none { kotlin.math.abs(it - a) < 0.01f }) }
     }
 
     @Test
@@ -113,34 +135,22 @@ class ArrowMenuGeometryTest {
 
     @Test
     fun `settings always keeps the first row's far end`() {
-        val count = ArrowMenuTokens.MAX_SHORTCUTS
-        val spots = ArrowMenuGeometry.spots(count, ArcSide.BottomRight, 56f, 4f, 118f)
-        val firstRow = spots.filter { it.row == 0 }
-        assertEquals(0, spots.last().row)
-        assertEquals(firstRow.maxOf { it.along }, spots.last().along)
-        // Everything else fills row by row, from the thumb's end.
-        val apps = spots.dropLast(1)
-        assertEquals(apps.sortedWith(compareBy({ it.row }, { it.along })), apps)
-    }
-
-    @Test
-    fun `adding an app never moves the ones already there`() {
-        sides.forEach { side ->
-            for (count in 2 until ArrowMenuTokens.MAX_SHORTCUTS) {
-                val before = ArrowMenuGeometry.spots(count, side, 56f, 4f, 118f, maxRise = 100f)
-                val after = ArrowMenuGeometry.spots(count + 1, side, 56f, 4f, 118f, maxRise = 100f)
-                before.dropLast(1).forEachIndexed { i, s -> assertEquals("$side $count #$i", s, after[i]) }
-                assertEquals(before.last(), after.last())
-            }
+        (1..ArrowMenuTokens.MAX_SHORTCUTS).forEach { count ->
+            val spots = ArrowMenuGeometry.spots(count, ArcSide.BottomRight, 56f, 4f, 118f)
+            val firstRow = spots.filter { it.row == 0 }
+            assertEquals(0, spots.last().row)
+            assertEquals(firstRow.maxOf { it.along }, spots.last().along)
+            // Everything else fills row by row, from the thumb's end.
+            val apps = spots.dropLast(1)
+            assertEquals(apps.sortedWith(compareBy({ it.row }, { it.along })), apps)
         }
     }
 
     @Test
-    fun `the honeycomb blooms row by row from the arrow`() {
+    fun `the first row blooms before the second`() {
         val spots = ArrowMenuGeometry.spots(ArrowMenuTokens.MAX_SHORTCUTS, ArcSide.BottomRight, 56f, 4f, 118f)
         val order = ArrowMenuGeometry.bloomOrder(spots)
         assertEquals(spots.indices.toSet(), order.toSet())
-        // Every bubble in an inner row starts before any in the row outside it.
         for (a in spots.indices) for (b in spots.indices) {
             if (spots[a].row < spots[b].row) assertTrue(order[a] < order[b])
         }
