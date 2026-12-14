@@ -9,6 +9,9 @@
   Home's icons use `colors.homeIcon` (neutral by default; the user can pick a colour in look › icons).
 - Everything user-visible is lowercase, except small-caps labels.
 - Respect `DueNorthTheme.motion` (reduce motion → cross-fades only; no ambient drift).
+- Battery: slow endless motion uses `rememberAmbientDrift` (steps a pixel at a time) instead of
+  `rememberInfiniteTransition`, and endless motion that must run every frame adds
+  `Modifier.ambientFrameRate(active)` (~60 Hz). See `core/designsystem/AmbientDrift.kt` and `FrameRate.kt`.
 - Text inputs use `DueNorthTextField`, never `BasicTextField` directly: it keeps typing left-to-right
   even when right-handed mode mirrors the layout.
 - No new permissions without asking. Must work fully offline.

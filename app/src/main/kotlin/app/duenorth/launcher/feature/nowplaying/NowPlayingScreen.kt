@@ -3,10 +3,6 @@ package app.duenorth.launcher.feature.nowplaying
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,20 +29,19 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -55,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -71,9 +67,9 @@ import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
-import app.duenorth.launcher.core.designsystem.ambientFrameRate
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.MusicMotion
+import app.duenorth.launcher.core.designsystem.ambientFrameRate
 import app.duenorth.launcher.core.designsystem.byline
 import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.components.ListRow
@@ -81,6 +77,7 @@ import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.nowPlayingSong
 import app.duenorth.launcher.core.designsystem.pivot
+import app.duenorth.launcher.core.designsystem.rememberAmbientDrift
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.Song
@@ -324,22 +321,13 @@ private fun PanoramaArt(song: Song, queuePosition: Int, onNext: () -> Unit, onPr
     val haptics = LocalHapticFeedback.current
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    // −1 → 1 and back. Off with reduce motion or battery saver (ambient motion).
-    val pan = if (DueNorthTheme.motion.ambientMotion) {
-        rememberInfiniteTransition(label = "artPan").animateFloat(
-            initialValue = -1f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(MusicMotion.ART_PAN_MS, easing = FastOutSlowInEasing), AnimationRepeatMode.Reverse),
-            label = "artPanProgress",
-        )
-    } else {
-        null
-    }
+    // The slow pan: off with reduce motion or battery saver (ambient motion).
+    val ambient = DueNorthTheme.motion.ambientMotion
     BoxWithConstraints(
         modifier
             .clipToBounds()
             // The slow pan never stops: ~60 frames a second is plenty (FrameRate.kt).
-            .ambientFrameRate(pan != null)
+            .ambientFrameRate(ambient)
             // sharedArt: grows out of the mini player's cover (SharedArt.kt).
             .sharedArt()
             .pointerInput(Unit) {
@@ -364,6 +352,9 @@ private fun PanoramaArt(song: Song, queuePosition: Int, onNext: () -> Unit, onPr
         val side = maxOf(maxWidth * MusicLayout.PanoramaArtOverscan, maxHeight)
         // How far it can pan each way before an edge would show.
         val travelPx = with(LocalDensity.current) { ((side - maxWidth) / 2).toPx() }
+        // 0 → 1 and back over ART_PAN_MS, stepped a pixel at a time (AmbientDrift.kt).
+        // The whole pan is edge to edge: 2 × travelPx.
+        val pan = rememberAmbientDrift(ambient, MusicMotion.ART_PAN_MS, 2 * travelPx, FastOutSlowInEasing)
         AnimatedContent(
             targetState = song to queuePosition,
             contentKey = { it.first.id },
@@ -395,7 +386,7 @@ private fun PanoramaArt(song: Song, queuePosition: Int, onNext: () -> Unit, onPr
                     modifier = Modifier
                         .wrapContentSize(unbounded = true)
                         .requiredSize(side)
-                        .graphicsLayer { translationX = (pan?.value ?: 0f) * travelPx },
+                        .graphicsLayer { translationX = (if (ambient) pan.value * 2f - 1f else 0f) * travelPx },
                 )
             }
         }
