@@ -6,9 +6,12 @@ import android.content.Intent
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Holds what [StatusListenerService] sees, for the rest of the app.
@@ -30,6 +33,21 @@ class NotificationStatusRepository(private val context: Context) {
 
     /** Current notifications, reduced to [NotificationFacts]. Empty without access. */
     val facts: StateFlow<List<NotificationFacts>> = _facts.asStateFlow()
+
+    /**
+     * Is anyone looking at [facts] right now? Only home reads them, and home
+     * stops listening a few seconds after another app covers it (its
+     * ViewModel uses `WhileSubscribed(5_000)`). `subscriptionCount` is a
+     * StateFlow's own count of who is collecting it, so this needs no
+     * extra bookkeeping.
+     *
+     * While nobody is looking, [StatusListenerService] skips re-reading
+     * notifications and catches up the moment home comes back.
+     */
+    val isWatched: Boolean get() = _facts.subscriptionCount.value > 0
+
+    /** [isWatched] as a Flow, so the listener can catch up when home comes back. */
+    val watched: Flow<Boolean> = _facts.subscriptionCount.map { it > 0 }.distinctUntilChanged()
 
     /** True while the system has our listener bound (access is on and it's running). */
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
