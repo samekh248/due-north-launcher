@@ -10,9 +10,11 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -76,6 +78,10 @@ class PlaybackService : MediaLibraryService() {
             )
             // Pause when headphones are unplugged or Bluetooth disconnects.
             .setHandleAudioBecomingNoisy(true)
+            .setLoadControl(radioFriendlyBuffer())
+            .build()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setAudioOffloadPreferences(audioOffload())
             .build()
         player.addListener(SkipUnplayable(player))
 
@@ -139,7 +145,45 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+    /**
+     * Audio offload: with the screen off, the phone's audio chip decodes the
+     * song by itself and the main processor goes to sleep, waking only to
+     * hand over the next chunk. Android's guidance for long listening with
+     * the screen off. Used only where the phone supports the file's format
+     * *and* can switch songs without a gap, so albums that run together
+     * still do. Anything else plays the normal way, automatically.
+     */
+    private fun audioOffload() = TrackSelectionParameters.AudioOffloadPreferences.Builder()
+        .setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
+        .setIsGaplessSupportRequired(true)
+        .build()
+
+    /**
+     * How much of a Plex stream to read ahead. The phone's radio (Wi-Fi or
+     * mobile) stays awake for a while after every download, so many small
+     * top-ups cost far more than a few big ones:
+     *
+     *   default    ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  tops up 50 s ahead, little and often
+     *   ours       ▮▮▮▮▮      ▮▮▮▮▮       fills to 5 min, sleeps until 2 min left
+     *
+     * Capped at [BUFFER_BYTES] so a lossless file can't use too much memory.
+     * Songs on the phone and downloads read from storage, so this changes
+     * little for them.
+     */
+    private fun radioFriendlyBuffer() = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            BUFFER_MIN_MS,
+            BUFFER_MAX_MS,
+            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS, // start playing as soon as before
+            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+        )
+        .setTargetBufferBytes(BUFFER_BYTES)
+        .build()
+
     companion object {
+        private const val BUFFER_MIN_MS = 2 * 60_000
+        private const val BUFFER_MAX_MS = 5 * 60_000
+        private const val BUFFER_BYTES = 32 * 1024 * 1024
         const val ACTION_OPEN_NOW_PLAYING = "app.duenorth.launcher.action.OPEN_NOW_PLAYING"
     }
 }

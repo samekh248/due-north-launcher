@@ -5,11 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -42,9 +38,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,13 +82,14 @@ import app.duenorth.launcher.core.designsystem.DueNorthColors
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
-import app.duenorth.launcher.core.designsystem.ambientFrameRate
 import app.duenorth.launcher.core.designsystem.LocalReveal
-import app.duenorth.launcher.core.designsystem.SportyType
-import app.duenorth.launcher.core.designsystem.SportyWords
-import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.RevealState
+import app.duenorth.launcher.core.designsystem.SportyType
+import app.duenorth.launcher.core.designsystem.SportyWords
+import app.duenorth.launcher.core.designsystem.ambientFrameRate
+import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
+import app.duenorth.launcher.core.designsystem.rememberAmbientDrift
 import app.duenorth.launcher.core.designsystem.revealSource
 import app.duenorth.launcher.data.settings.Hand
 import dev.chrisbanes.haze.hazeSource
@@ -524,16 +521,9 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
     // Now playing: the word glides left and back over ~40 s, like a slow
     // camera pan. Off with reduce motion or battery saver (ambient motion).
     val drifting = drift && DueNorthTheme.motion.ambientMotion
-    val driftProgress = if (drifting) {
-        rememberInfiniteTransition(label = "ghostDrift").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(MusicMotion.GHOST_DRIFT_MS, easing = LinearEasing), RepeatMode.Reverse),
-            label = "ghostDriftProgress",
-        )
-    } else {
-        null
-    }
+    // Stepped a pixel at a time instead of every frame (AmbientDrift.kt).
+    val driftTravelPx = with(LocalDensity.current) { MusicMotion.GhostDriftDistance.toPx() }
+    val driftProgress = rememberAmbientDrift(drifting, MusicMotion.GHOST_DRIFT_MS, driftTravelPx)
     // Moves at a different speed from the title: the difference reads as depth.
     val parallaxX = rememberParallaxX(chrome.parallax, chrome.ghostStep, chrome.liveParallax, "ghostParallax")
     // The word hangs off the "start" edge: left, or right when mirrored for the right hand.
@@ -558,7 +548,7 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
             .padding(start = DueNorthLayout.GhostStart, top = DueNorthLayout.GhostTop)
             .ambientFrameRate(drifting) // a 38 s pan needs ~60 frames a second, not 120 (FrameRate.kt)
             .graphicsLayer {
-                translationX = parallaxX() - (driftProgress?.value ?: 0f) * MusicMotion.GhostDriftDistance.toPx()
+                translationX = parallaxX() - driftProgress.value * MusicMotion.GhostDriftDistance.toPx()
             },
     ) { text ->
         Text(

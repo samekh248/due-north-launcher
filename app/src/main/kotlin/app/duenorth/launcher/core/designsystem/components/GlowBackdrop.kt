@@ -1,11 +1,6 @@
 package app.duenorth.launcher.core.designsystem.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -21,12 +16,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.ambientFrameRate
+import app.duenorth.launcher.core.designsystem.rememberAmbientDrift
 import app.duenorth.launcher.core.designsystem.rememberTilt
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -56,18 +54,13 @@ import kotlin.math.roundToInt
 fun GlowBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier) {
     val colors = DueNorthTheme.colors
     val ambient = DueNorthTheme.motion.ambientMotion
+    // Stepped a pixel at a time instead of every frame (AmbientDrift.kt). The
+    // accent glow travels the furthest: GLOW_DRIFT_X of the screen's width.
+    val screenWidthPx = LocalConfiguration.current.screenWidthDp * LocalDensity.current.density
     val drift: State<Float> = if (ambient) {
-        rememberInfiniteTransition(label = "glowDrift").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(DueNorthMotion.GLOW_DRIFT_MS, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse, // "alternate" in CSS terms
-            ),
-            label = "drift",
-        )
+        rememberAmbientDrift(true, DueNorthMotion.GLOW_DRIFT_MS, screenWidthPx * GLOW_DRIFT_X)
     } else {
-        remember { StaticHalf }
+        remember { StaticHalf } // still: the glows rest halfway along their drift
     }
 
     // Tilt parallax shares the ambient-motion switch with drift. Runs if there's anything to move.
@@ -106,7 +99,7 @@ fun GlowBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier) {
         // and a 300dp violet circle blurred 100 (bottom-left). Radius ≈ circle radius + blur.
         drawGlow(
             colors.glowAccent.copy(alpha = colors.glowAccent.alpha * glowStrength),
-            Offset(size.width * (0.83f - 0.09f * t), size.height * (0.32f + 0.03f * t)) + shift,
+            Offset(size.width * (0.83f - GLOW_DRIFT_X * t), size.height * (0.32f + 0.03f * t)) + shift,
             GlowAccentRadius.toPx(),
         )
         drawGlow(
@@ -167,3 +160,6 @@ private const val GLOW_OVER_PHOTO = 0.5f
 private object StaticHalf : State<Float> {
     override val value: Float = 0.5f
 }
+
+/** How far the accent glow drifts sideways, as a fraction of the width. */
+private const val GLOW_DRIFT_X = 0.09f

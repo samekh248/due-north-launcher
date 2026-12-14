@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import kotlin.math.abs
 
 /*
  * Tilt parallax: as you tilt the phone, the glows behind the glass shift a
@@ -33,7 +34,9 @@ import androidx.lifecycle.compose.currentStateAsState
  * rest at the middle.
  *
  * Cost: one sensor at ~50 Hz, only while the launcher is in front
- * and full motion is allowed. Off with reduce motion, battery saver, and
+ * and full motion is allowed. Redraws only when the tilt changes by a
+ * visible amount (TILT_STEP), so a phone lying still draws nothing new.
+ * Off with reduce motion, battery saver, and
  * settings › look › glow drift. Motion sensors need no permission.
  */
 
@@ -42,6 +45,12 @@ private const val FULL_TILT = 0.2f
 
 /** Seconds for the resting direction to catch up with how you hold the phone. Longer = the glows stay shifted longer. */
 private const val REST_SECONDS = 4f
+
+/**
+ * Smallest change in tilt worth a redraw, in the −1..1 units of the output:
+ * 0.4% of the full shift: about half a pixel at our 44 dp TiltShift.
+ */
+private const val TILT_STEP = 0.004f
 
 /** Seconds of smoothing on the output, so sensor jitter never shows but the glows still feel attached. */
 private const val SMOOTH_SECONDS = 0.06f
@@ -90,7 +99,13 @@ fun rememberTilt(enabled: Boolean): State<Offset> {
                 val smooth = follow(dt, SMOOTH_SECONDS)
                 outX += (targetX - outX) * smooth
                 outY += (targetY - outY) * smooth
-                tilt.value = Offset(outX, outY)
+                // Only pass it on when it moved enough to see. A phone lying
+                // still still sends tiny jitter 50 times a second; without
+                // this, every one of those would redraw (and re-blur) the glows.
+                val shown = tilt.value
+                if (abs(outX - shown.x) >= TILT_STEP || abs(outY - shown.y) >= TILT_STEP) {
+                    tilt.value = Offset(outX, outY)
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
