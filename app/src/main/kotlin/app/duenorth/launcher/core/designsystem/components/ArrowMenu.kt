@@ -875,10 +875,11 @@ private fun HoverHeader(item: ArrowMenuItem?, state: ArrowMenuState, topPx: Int)
 
 /**
  * Acrylic's grain: a small tile of random grey pixels, repeated across the
- * screen. Made once; drawing it is a single textured rectangle.
+ * screen. Made once; drawing it is a single textured rectangle. Text fields
+ * (DueNorthTextField) use the same grain for their frosted pane.
  */
 @Composable
-private fun rememberGrainBrush(): Brush = remember {
+internal fun rememberGrainBrush(): Brush = remember {
     ShaderBrush(ImageShader(grainTile(), TileMode.Repeated, TileMode.Repeated))
 }
 

@@ -19,7 +19,7 @@ import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 
 /**
- * A bare, lowercase search field: just words and an accent cursor, no box.
+ * A lowercase search field in a frosted pane (see DueNorthTextField), with an accent cursor.
  * Used by all apps and settings search.
  *
  * [state] is Compose's state-based text model: the field edits it directly

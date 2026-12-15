@@ -149,6 +149,9 @@ private fun animateColors(target: DueNorthColors): DueNorthColors {
         marquee = animate(target.marquee),
         hairline = animate(target.hairline),
         swatchEdge = animate(target.swatchEdge),
+        fieldFill = animate(target.fieldFill),
+        fieldEdge = animate(target.fieldEdge),
+        fieldEdgeFocused = animate(target.fieldEdgeFocused),
         bevelHighlight = animate(target.bevelHighlight),
         bevelShadow = animate(target.bevelShadow),
     )

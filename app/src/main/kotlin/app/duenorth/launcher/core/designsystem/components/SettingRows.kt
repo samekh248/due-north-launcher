@@ -196,7 +196,7 @@ fun ExpandableRow(title: String, detail: String, lines: List<String>, modifier: 
 }
 
 /**
- * A setting you type: a title and hint, then a bare field (no box, accent
+ * A setting you type: a title and hint, then a frosted field (accent
  * cursor), like the search fields.
  *
  *   scrolling text
