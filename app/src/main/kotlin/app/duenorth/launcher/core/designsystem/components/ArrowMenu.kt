@@ -103,12 +103,13 @@ import kotlinx.coroutines.launch
  *              spring out of the arrow, 22 ms apart            springy bubbles
  *              first row, then second
  *              slide: the bubble under your thumb lifts,
- *              lights its edge, and its name appears
+ *              lights its edge, and its name appears.
+ *              Staying on a bubble does nothing: only
+ *              letting go opens it (no options mid-slide)
  *   Resting    let go anywhere else: it stays up. tap a bubble
  *              to open it, hold one for its options, tap
  *              anywhere else (or the arrow, or back) to close
- *   Context    a bubble's options (rest on it while sliding,
- *              or hold it while resting)
+ *   Context    a bubble's options (hold it while resting)
  *   Leaving    a bubble swells into its app                    300 ms
  *              or everything shrinks back into the arrow       200 ms
  *
@@ -125,8 +126,8 @@ import kotlinx.coroutines.launch
 
 /**
  * One shortcut in the arc. [icon] draws inside the bubble. [hasOptions] is
- * false for a shortcut with no options menu (like settings), so resting on it
- * does nothing special.
+ * false for a shortcut with no options menu (like settings), so holding it
+ * while the menu rests does nothing special.
  */
 @Immutable
 data class ArrowMenuItem(
@@ -148,8 +149,9 @@ data class ArrowMenu(
     val items: List<ArrowMenuItem>,
     val onOpen: (index: Int, bounds: Rect?) -> Unit,
     /**
-     * The options for shortcut [index] (a ContextMenu), shown when you rest
-     * your thumb on its bubble. Call onDismiss when it closes. null = no options.
+     * The options for shortcut [index] (a ContextMenu), shown when you press
+     * and hold its bubble after letting go of the arrow (the Resting phase).
+     * Call onDismiss when it closes. null = no options.
      */
     val options: (@Composable (index: Int, onDismiss: () -> Unit) -> Unit)? = null,
 )
@@ -218,13 +220,9 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     /** The animation currently running. A new step cancels it and takes over from wherever things are. */
     private var job: Job? = null
 
-    /** Counts down while your thumb rests on one bubble; see [ArrowMenuTokens.DWELL_MS]. */
-    private var dwell: Job? = null
-    private var dwellEnabled: List<Boolean> = emptyList()
+    /** Which bubbles have an options menu (for a press-and-hold while resting). */
+    private var optionsEnabled: List<Boolean> = emptyList()
     private var haptics: HapticFeedback? = null
-
-    /** The options showing were opened from [Phase.Resting], so closing them goes back there. */
-    private var optionsFromResting = false
 
     /** Finger down on the arrow: start drawing the hold ring. */
     internal fun press(ringMillis: Long) {
@@ -249,8 +247,7 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
         picked = null
         launching = null
         this.haptics = haptics
-        dwellEnabled = hasOptions
-        optionsFromResting = false
+        optionsEnabled = hasOptions
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         while (bubbles.size < count) bubbles += Animatable(0f)
         while (bubbles.size > count) bubbles.removeAt(bubbles.lastIndex)
@@ -293,32 +290,19 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
             picked = now
             // A light tick each time the pick changes, like moving between choices in settings.
             if (now != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            // Start counting again: resting here long enough shows this bubble's options.
-            dwell?.cancel()
-            if (now != null && dwellEnabled.getOrElse(now) { false }) {
-                dwell = scope.launch {
-                    delay(ArrowMenuTokens.DWELL_MS)
-                    if (phase == Phase.Open && picked == now) showOptions()
-                }
-            }
+            // No timer here on purpose: however long your thumb stays on a
+            // bubble mid-slide, nothing happens until you let go, and letting
+            // go opens it. Options only come from a press-and-hold once the
+            // menu is resting (holdAt), so a slow slide never turns into a menu.
         }
-    }
-
-    /** Your thumb rested on the picked bubble: show its options. Letting go now opens nothing. */
-    private fun showOptions() {
-        optionsFromResting = false
-        phase = Phase.Context
-        haptics?.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
     /** Finger up. On a bubble: open it. Anywhere else: put everything away. */
     internal fun release(menu: ArrowMenu, haptics: HapticFeedback) {
-        dwell?.cancel()
         when (phase) {
             Phase.Holding -> cancelPress()
             // Let go on a bubble: open it. Anywhere else: the menu stays up for taps.
             Phase.Open -> picked?.let { openItem(it, menu, haptics) } ?: rest()
-            // Options are showing: they stay up until you pick one or tap away.
             else -> Unit
         }
     }
@@ -341,23 +325,17 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     internal fun holdAt(window: Offset) {
         if (phase != Phase.Resting) return
         val index = bubbleAt(window) ?: return
-        if (!dwellEnabled.getOrElse(index) { false }) return
+        if (!optionsEnabled.getOrElse(index) { false }) return
         picked = index
-        optionsFromResting = true
         phase = Phase.Context
         haptics?.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
-    /** The options closed. If they came from resting, go back to resting; otherwise close it all. */
+    /** The options closed: go back to resting, so you can tap another bubble. */
     internal fun closeOptions() {
         if (phase != Phase.Context) return
-        if (optionsFromResting) {
-            optionsFromResting = false
-            picked = null
-            phase = Phase.Resting
-        } else {
-            dismiss()
-        }
+        picked = null
+        phase = Phase.Resting
     }
 
     private fun bubbleAt(window: Offset): Int? =
@@ -365,7 +343,6 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
 
     /** Close without opening anything (finger lifted elsewhere, or the system took the touch). */
     internal fun dismiss() {
-        dwell?.cancel()
         if (phase == Phase.Closed) return
         phase = Phase.Leaving
         picked = null
@@ -395,7 +372,6 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     /** Back to closed, everything at rest. Also used if home goes away mid-gesture. */
     internal fun reset() {
         job?.cancel()
-        dwell?.cancel()
         phase = Phase.Closed
         picked = null
         launching = null
@@ -642,7 +618,7 @@ internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Han
                 )
             }
         }
-        // Resting on a bubble: its options pop up beside it (anchored to an invisible box over the bubble).
+        // Holding a bubble while resting: its options pop up beside it (anchored to an invisible box over the bubble).
         val options = menu.options
         if (state.phase == ArrowMenuState.Phase.Context && picked != null && options != null) {
             val at = centers.getOrNull(picked)?.minus(origin)
