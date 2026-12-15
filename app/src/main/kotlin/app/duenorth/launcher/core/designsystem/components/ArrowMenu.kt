@@ -801,8 +801,8 @@ private fun PickedLabel(label: Pair<String, String>?, centers: List<Offset>, bub
 /**
  * The shortcut under your thumb, named across the top of the screen in the
  * same place and style as home's own header (your scrolling text), and in
- * the icon colour (settings › look › icons) so it reads as part of the icon
- * you're on. Its newest notification, if any, sits under it:
+ * the icon colour (settings › look › icons), see-through like home's text, so
+ * it reads as part of the icon you're on. Its newest notification, if any, sits under it:
  *
  *   ┌──────────────────────────────┐
  *   │ otify    spotify    spotify  │ ← scrolls left, like home's text
@@ -854,7 +854,7 @@ private fun HoverHeader(item: ArrowMenuItem?, state: ArrowMenuState, topPx: Int)
         if (words == null) return@AnimatedContent
         val (name, peek) = words
         Column(Modifier.fillMaxWidth()) {
-            MarqueeLine(name, color = colors.homeIcon)
+            MarqueeLine(name, color = colors.homeIcon.copy(alpha = colors.homeIcon.alpha * ArrowMenuTokens.HEADER_NAME_ALPHA))
             if (peek != null) {
                 Text(
                     text = peek,
