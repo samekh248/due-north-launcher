@@ -131,6 +131,12 @@ object ArrowMenuTokens {
 
     // ----- hover header: the picked shortcut's name scrolling across the top -----
 
+    /**
+     * The scrolling name is see-through, like home's own scrolling text, so it
+     * reads as a backdrop and the notification under it stays the thing to read.
+     * Stronger than home's (0.11) because it sits on frosted acrylic.
+     */
+    const val HEADER_NAME_ALPHA = 0.3f
     /** Space between the scrolling name and the app's newest notification under it. */
     val PeekGap = 4.dp
     /** The newest notification wraps onto at most this many lines, then trails off with "…". */
