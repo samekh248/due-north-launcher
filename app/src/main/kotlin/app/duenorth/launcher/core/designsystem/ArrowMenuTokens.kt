@@ -33,8 +33,11 @@ object ArrowMenuTokens {
     val Icon = 34.dp
     /** One of our own line icons (settings) in a bubble: the same size they are on home. */
     val LineIcon = 28.dp
-    /** Clear space between neighbouring bubbles: snug, so the two rows read as one cluster. */
-    val Gap = 4.dp
+    /**
+     * Clear space between the two rows (rings) of bubbles: enough air that each
+     * ring reads on its own, still close enough that they feel like one cluster.
+     */
+    val Gap = 10.dp
     /** Distance from the arrow's centre to the first row of bubbles (two-handed). */
     val Radius = 100.dp
     /** The same in a corner: a bit further out, so the first row clears your thumb. */
