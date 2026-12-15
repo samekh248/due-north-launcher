@@ -111,7 +111,7 @@ fun rememberArrowShortcuts(
                     }
                 }
             },
-            // Rest on an app's bubble: the same app menu as everywhere, plus "move earlier".
+            // Hold an app's bubble once the menu rests (you let go off the bubbles): the same app menu as everywhere, plus "move earlier".
             // (Settings has none: its item says hasOptions = false, so this never runs for it.)
             options = { index, onDismiss ->
                 val app = apps[index]
