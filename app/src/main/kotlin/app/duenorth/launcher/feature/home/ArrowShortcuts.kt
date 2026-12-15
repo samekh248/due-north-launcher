@@ -30,9 +30,12 @@ import app.duenorth.launcher.data.apps.AppIcon
 import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.apps.QuickAccessRepository
 import app.duenorth.launcher.data.settings.LauncherSettings
+import app.duenorth.launcher.data.status.NotificationDigest
 import app.duenorth.launcher.feature.appmenu.AppContextMenu
 import app.duenorth.launcher.data.music.library.MusicShortcut
 import app.duenorth.launcher.feature.music.rememberMusicArrowShortcuts
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /*
  * What's in quick access: your apps, kept by QuickAccessRepository (your
@@ -41,6 +44,7 @@ import app.duenorth.launcher.feature.music.rememberMusicArrowShortcuts
  * the last bubble.
  *
  *   QuickAccessRepository.shortcuts ─┐
+ *   each app's newest notification ──┤  (the line under its name while you hover)
  *   "+" × empty spots (open picker) ─┼─▶ ArrowMenu (labels, icons, open, options)
  *   settings (fixed, no options) ────┘           │
  *                                                ▼
@@ -79,6 +83,12 @@ fun rememberArrowShortcuts(
     val context = LocalContext.current
     val view = LocalView.current
     val apps by container.quickAccess.shortcuts.collectAsStateWithLifecycle()
+    // Each app's waiting notifications (package name → count + newest words), for the
+    // line under its name while you hover it. Only watched while quick access can
+    // open (home), so the notification listener can rest on other screens.
+    val notifications by remember(enabled) {
+        if (enabled) container.notificationStatus.facts.map(NotificationDigest::byApp) else flowOf(emptyMap())
+    }.collectAsStateWithLifecycle(emptyMap())
     // rememberUpdatedState: the menu below is remembered, but should always call the latest lambda.
     val openSettings by rememberUpdatedState(onOpenSettings)
     val addApp by rememberUpdatedState(onAddApp)
@@ -88,7 +98,7 @@ fun rememberArrowShortcuts(
     LaunchedEffect(apps, iconPx) { apps.forEach { container.appIcons.loadMonochrome(it, iconPx) } }
     if (!enabled || !settings.arrowShortcutsOn) return null
 
-    return remember(apps) {
+    return remember(apps, notifications) {
         val settingsBubble = ArrowMenuItem(SETTINGS_KEY, "settings", hasOptions = false) {
             LineIcon(DueNorthIcons.Settings, contentDescription = null, size = ArrowMenuTokens.LineIcon, tint = DueNorthTheme.colors.homeIcon)
         }
@@ -98,7 +108,11 @@ fun rememberArrowShortcuts(
             ArrowMenuItem(ADD_KEY + i, "add an app", hasOptions = false, actionLabel = "add an app") { AddIcon() }
         }
         ArrowMenu(
-            items = apps.map { app -> ArrowMenuItem(app.key, app.label.lowercase()) { ShortcutIcon(app) } } + addBubbles + settingsBubble,
+            items = apps.map { app ->
+                // "2 new · ana: see you at 6", the same words as under a pinned app on home.
+                val peek = HomeStatusText.pinnedApp(notifications[app.componentName.packageName])
+                ArrowMenuItem(app.key, app.label.lowercase(), peek = peek) { ShortcutIcon(app) }
+            } + addBubbles + settingsBubble,
             onOpen = { index, bounds ->
                 val app = apps.getOrNull(index)
                 when {

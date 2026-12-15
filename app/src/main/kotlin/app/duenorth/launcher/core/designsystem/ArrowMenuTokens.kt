@@ -125,4 +125,11 @@ object ArrowMenuTokens {
     const val HOLD_ARROW_SCALE = 0.9f
     /** The name's little rise as it appears (in dp, read through density). */
     val LabelRise = 8.dp
+
+    // ----- hover header: the picked shortcut's name scrolling across the top -----
+
+    /** Space between the scrolling name and the app's newest notification under it. */
+    val PeekGap = 4.dp
+    /** The newest notification wraps onto at most this many lines, then trails off with "…". */
+    const val PEEK_MAX_LINES = 2
 }

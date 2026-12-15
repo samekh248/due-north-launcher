@@ -605,18 +605,22 @@ private fun Marquee(text: String?, sporty: Boolean = false) {
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(top = DueNorthLayout.MarqueeTop),
     ) { words ->
-        if (words != null) MarqueeLine(words, sporty)
+        // Workout home: lime, the timer digits' colour, instead of faint white (SportyWords).
+        val colors = DueNorthTheme.colors
+        if (words != null) MarqueeLine(words, color = if (sporty) SportyWords.marquee(colors.accent) else colors.marquee)
     }
 }
 
+/**
+ * One endlessly scrolling line in the marquee style, painted in [color].
+ * Home's scrolling text uses it, and so does quick access for the name of
+ * the app under your thumb (ArrowMenu.kt's HoverHeader).
+ */
 @Composable
-private fun MarqueeLine(text: String, sporty: Boolean) {
+internal fun MarqueeLine(text: String, color: Color) {
     val scrolling = DueNorthTheme.motion.fullMotion
     val density = LocalDensity.current
     val style = DueNorthTheme.type.marquee
-    // Workout home: lime, the timer digits' colour, instead of faint white (SportyWords).
-    val colors = DueNorthTheme.colors
-    val color = if (sporty) SportyWords.marquee(colors.accent) else colors.marquee
     val restPx = with(density) { DueNorthLayout.GhostStart.roundToPx() }
     val gapPx = with(density) { DueNorthLayout.MarqueeGap.roundToPx() }
 
