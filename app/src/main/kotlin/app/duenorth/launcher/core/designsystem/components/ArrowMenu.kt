@@ -5,6 +5,7 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -14,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -24,6 +26,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
@@ -69,8 +73,11 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import app.duenorth.launcher.core.designsystem.ArcSide
@@ -103,7 +110,9 @@ import kotlinx.coroutines.launch
  *              spring out of the arrow, 22 ms apart            springy bubbles
  *              first row, then second
  *              slide: the bubble under your thumb lifts,
- *              lights its edge, and its name appears.
+ *              lights its edge, and its name appears: small
+ *              by the arc, and big across the top, scrolling
+ *              like home's text, with its newest notification.
  *              Staying on a bubble does nothing: only
  *              letting go opens it (no options mid-slide)
  *   Resting    let go anywhere else: it stays up. tap a bubble
@@ -136,6 +145,11 @@ data class ArrowMenuItem(
     val hasOptions: Boolean = true,
     /** What TalkBack calls it; null = "open <label>". Items with the same action are offered once. */
     val actionLabel: String? = null,
+    /**
+     * One line of news about it (an app's newest notification), shown under its
+     * name at the top of the screen while your thumb is on it. null = nothing new.
+     */
+    val peek: String? = null,
     val icon: @Composable () -> Unit,
 )
 
@@ -631,6 +645,13 @@ internal fun ArrowMenuOverlay(state: ArrowMenuState, menu: ArrowMenu?, hand: Han
                 ) { options(picked) { state.closeOptions() } }
             }
         }
+        // The name, big across the top while you slide, in home's header spot.
+        HoverHeader(
+            item = picked?.takeIf { state.phase == ArrowMenuState.Phase.Open || state.phase == ArrowMenuState.Phase.Leaving }
+                ?.let { menu.items.getOrNull(it) },
+            state = state,
+            topPx = statusBarPx,
+        )
         val pickedName = picked?.let { menu.items.getOrNull(it)?.label }
         PickedLabel(
             label = when (state.phase) {
@@ -773,6 +794,81 @@ private fun PickedLabel(label: Pair<String, String>?, centers: List<Offset>, bub
         Column(horizontalAlignment = if (alignRight) AbsoluteAlignment.Right else AbsoluteAlignment.Left) {
             Text(name, style = type.itemName, color = colors.text, textAlign = if (alignRight) TextAlign.Right else TextAlign.Left)
             Text(caption.uppercase(), style = type.label, color = colors.textSecondary)
+        }
+    }
+}
+
+/**
+ * The shortcut under your thumb, named across the top of the screen in the
+ * same place and style as home's own header (your scrolling text), and in
+ * the icon colour (settings › look › icons) so it reads as part of the icon
+ * you're on. Its newest notification, if any, sits under it:
+ *
+ *   ┌──────────────────────────────┐
+ *   │ otify    spotify    spotify  │ ← scrolls left, like home's text
+ *   │ 2 new · ana: see you at 6    │ ← newest notification (wraps to 2 lines)
+ *   │                              │
+ *   │                 ◯ (◉) ◯      │ ← your thumb
+ *   │               ◯  ◯  ⚙   (→)  │
+ *   └──────────────────────────────┘
+ *
+ * The first name slides in from the edge like the day word does; moving to
+ * another bubble is a quick cross-fade, so the big words don't lurch about as
+ * you slide. It all fades with the acrylic, so it leaves as the app opens.
+ * Reduce motion: no slide, and the name rests instead of scrolling.
+ */
+@Composable
+private fun HoverHeader(item: ArrowMenuItem?, state: ArrowMenuState, topPx: Int) {
+    val colors = DueNorthTheme.colors
+    val fullMotion = DueNorthTheme.motion.fullMotion
+    val density = LocalDensity.current
+    // The words hang off the "start" edge like home's (the right, in right-handed mode).
+    val fromStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
+    val slidePx = with(density) { DueNorthMotion.GhostSlide.roundToPx() } * fromStart
+    // The overlay reaches up under the status bar, so step back down below it first.
+    val top = with(density) { topPx.toDp() } + DueNorthLayout.MarqueeTop
+    AnimatedContent(
+        // Keyed by the words, not the item: a new notification arriving while you
+        // hover swaps them in place.
+        targetState = item?.let { it.label to it.peek },
+        transitionSpec = {
+            val swap = when {
+                fullMotion && initialState == null ->
+                    (fadeIn(tween(DueNorthMotion.GHOST_ENTER_MS)) +
+                        slideInHorizontally(tween(DueNorthMotion.GHOST_ENTER_MS, easing = DueNorthMotion.EaseOutExpo)) { slidePx }) togetherWith
+                        fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+                targetState == null -> fadeIn(tween(0)) togetherWith fadeOut(tween(DueNorthMotion.FADE_OUT_MS))
+                else -> fadeIn(tween(ArrowMenuTokens.LABEL_SWAP_MS)) togetherWith fadeOut(tween(ArrowMenuTokens.LABEL_SWAP_MS))
+            }
+            // No clip and no size animation: the big letters' tails hang below
+            // their box (see DueNorthShell's descenderRoom), and nothing resizes.
+            swap using SizeTransform(clip = false)
+        },
+        label = "hoverHeader",
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = top)
+            // Read while drawing: fades in and out with the acrylic, frame by frame, without recomposing.
+            .graphicsLayer { alpha = state.frost.value },
+    ) { words ->
+        if (words == null) return@AnimatedContent
+        val (name, peek) = words
+        Column(Modifier.fillMaxWidth()) {
+            MarqueeLine(name, color = colors.homeIcon)
+            if (peek != null) {
+                Text(
+                    text = peek,
+                    style = DueNorthTheme.type.itemNameSmall,
+                    color = colors.homeIcon,
+                    maxLines = ArrowMenuTokens.PEEK_MAX_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(
+                        start = DueNorthLayout.GhostStart,
+                        end = DueNorthLayout.GhostStart,
+                        top = ArrowMenuTokens.PeekGap,
+                    ),
+                )
+            }
         }
     }
 }
