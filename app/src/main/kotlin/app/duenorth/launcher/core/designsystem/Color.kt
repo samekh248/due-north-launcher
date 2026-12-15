@@ -212,6 +212,14 @@ data class DueNorthColors(
     val hairline: Color,
     /** Edge of the custom colour picker's card and of swatches that would vanish into the background. */
     val swatchEdge: Color,
+    /**
+     * Text fields: a small pane of frosted glass on top of the well. [fieldFill] is
+     * its milky tint (lighter than the well, so it reads as a separate pane), and
+     * the edge brightens from [fieldEdge] to [fieldEdgeFocused] while you type.
+     */
+    val fieldFill: Color,
+    val fieldEdge: Color,
+    val fieldEdgeFocused: Color,
     /** Raised-screen bevel: light on the top-left edges, shadow on the bottom-right. */
     val bevelHighlight: Color,
     val bevelShadow: Color,
@@ -261,6 +269,9 @@ fun dueNorthColors(
             marquee = text.copy(alpha = 0.11f),
             hairline = text.copy(alpha = if (highContrast) 0.35f else 0.08f),
             swatchEdge = text.copy(alpha = if (highContrast) 0.6f else 0.18f),
+            fieldFill = if (highContrast) Color(0xFF15161B) else Color.White.copy(alpha = 0.07f),
+            fieldEdge = text.copy(alpha = if (highContrast) 0.6f else 0.14f),
+            fieldEdgeFocused = text.copy(alpha = if (highContrast) 1f else 0.32f),
             bevelHighlight = Color(0xFF40434D).copy(alpha = 0.55f),
             bevelShadow = Color.Black.copy(alpha = 0.65f),
         )
@@ -288,6 +299,9 @@ fun dueNorthColors(
             marquee = text.copy(alpha = 0.11f),
             hairline = text.copy(alpha = if (highContrast) 0.35f else 0.10f),
             swatchEdge = text.copy(alpha = if (highContrast) 0.6f else 0.20f),
+            fieldFill = if (highContrast) Color.White else Color.White.copy(alpha = 0.45f),
+            fieldEdge = text.copy(alpha = if (highContrast) 0.6f else 0.12f),
+            fieldEdgeFocused = text.copy(alpha = if (highContrast) 1f else 0.30f),
             bevelHighlight = Color.White.copy(alpha = 0.95f),
             bevelShadow = Color(0xFFA3A8B6).copy(alpha = 0.50f),
         )

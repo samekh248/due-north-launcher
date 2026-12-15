@@ -161,4 +161,18 @@ object DueNorthLayout {
     val RevealRadius = 140.dp
     val RevealCorner = 14.dp
     val RevealEdge = 1.dp
+
+    /**
+     * Text fields: a rounded pane of frosted glass round the words.
+     *
+     *   ╭──────────────────────────╮  ← FieldCorner, 1dp edge
+     *   │ search…                  │  ← FieldPaddingX / FieldPaddingY inside
+     *   ╰──────────────────────────╯
+     */
+    val FieldCorner = 14.dp
+    val FieldPaddingX = 14.dp
+    val FieldPaddingY = 8.dp
+    val FieldEdge = 1.dp
+    /** The same fine grain as the glass, faint, so the pane reads as frosted rather than flat grey. */
+    const val FIELD_GRAIN_ALPHA = 0.06f
 }
