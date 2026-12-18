@@ -80,6 +80,7 @@ object SettingsCodec {
             setProperty("marquee_text", s.marqueeText)
             setProperty("show_glow", s.showGlow.toString())
             setProperty("messaging_apps", SavedList.encode(s.messagingApps))
+            setProperty("hidden_apps", SavedList.encode(s.hiddenApps))
             setProperty("modes", ModesJson.encode(s.modes))
             setProperty("active_mode", s.activeModeId)
             setProperty("default_mode", s.defaultModeId)
@@ -134,6 +135,7 @@ object SettingsCodec {
             marqueeText = props.getProperty("marquee_text") ?: d.marqueeText,
             showGlow = bool("show_glow", d.showGlow),
             messagingApps = SavedList.decode(props.getProperty("messaging_apps")),
+            hiddenApps = SavedList.decode(props.getProperty("hidden_apps")),
             modes = modes.modes,
             activeModeId = Modes.find(modes.modes, modes.activeId).id,
             defaultModeId = Modes.find(modes.modes, modes.defaultId).id,
