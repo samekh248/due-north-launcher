@@ -250,13 +250,14 @@ sealed interface SettingItem {
     }
 
     /**
-     * One of your messengers or pinned apps: [position] is its place on home (1 = top).
+     * One of your messengers or pinned apps: [position] is its place on home (1 = top),
+     * or null for a list with no order (hidden apps).
      * [searchWords] says which list it's in, so searching "pinned" finds it.
      */
     data class PickedApp(
         override val key: String,
         val app: LaunchableApp,
-        val position: Int,
+        val position: Int?,
         val onMoveUp: (() -> Unit)?,
         val onRemove: () -> Unit,
         val searchWords: String,
@@ -318,6 +319,7 @@ fun SettingsCategory.summary(s: LauncherSettings, access: AccessState): String =
         s.pinnedApps.size.takeIf { it > 0 }?.let { "$it pinned" },
         "quick access off".takeUnless { s.arrowShortcutsOn },
         s.messagingApps.size.takeIf { it > 1 }?.let { "$it messengers" },
+        s.hiddenApps.size.takeIf { it > 0 }?.let { "$it hidden" },
         "status lines ${onOff(s.showStatusLines)}",
     ).joinToString(" · ")
     SettingsCategory.Modes -> listOfNotNull(
@@ -385,6 +387,7 @@ fun settingItems(
     shortcuts: ArrowShortcutOptions = ArrowShortcutOptions(),
     music: MusicOptions = MusicOptions(),
     modes: ModeOptions = ModeOptions(),
+    hidden: List<LaunchableApp> = emptyList(),
 ): List<SettingItem> {
     val update = actions::update
     fun toggle(key: String, title: String, sub: String, on: Boolean, flip: (LauncherSettings) -> LauncherSettings) =
@@ -394,7 +397,7 @@ fun settingItems(
         // What's on home, in the order it appears there: rows, then pins, then how messages opens.
         // (How home *looks*, like the ghost word and glow, lives in look.)
         // Rows, pins and quick access belong to a mode: the one at the top ("editing workout").
-        SettingsCategory.Home -> homeScreenItems(s, modes, access, actions, messaging, pinned, shortcuts)
+        SettingsCategory.Home -> homeScreenItems(s, modes, access, actions, messaging, pinned, shortcuts, hidden)
         SettingsCategory.Modes -> modeItems(s, modes, update)
         // Look, in four sections: THEME, COLOUR, BACKGROUND, TITLE.
         SettingsCategory.Look -> lookItems(s, actions, backgroundStatus)
@@ -532,6 +535,7 @@ private fun homeScreenItems(
     messaging: MessagingOptions,
     pinned: PinnedOptions,
     shortcuts: ArrowShortcutOptions,
+    hidden: List<LaunchableApp>,
 ): List<SettingItem> {
     val mode = s.modeOrActive(modes.editingId)
     val update: ((LauncherSettings) -> LauncherSettings) -> Unit = { change -> actions.update(change) }
@@ -541,7 +545,38 @@ private fun homeScreenItems(
         pinnedItems(pinned, access, actions, updateMode) +
         arrowShortcutItems(mode, shortcuts, updateMode) +
         everyModeItems(s, update) +
-        messagingItems(messaging, update)
+        messagingItems(messaging, update) +
+        hiddenAppItems(hidden, update)
+}
+
+/**
+ * settings › home › hidden apps: the apps you've hidden from all apps, A–Z,
+ * each with "unhide". Shared by every mode. You hide one from all apps itself
+ * (press and hold › hide from all apps), so there's no "add" here.
+ */
+private fun hiddenAppItems(
+    hidden: List<LaunchableApp>,
+    update: ((LauncherSettings) -> LauncherSettings) -> Unit,
+): List<SettingItem> = buildList {
+    val words = "hidden apps hide unhide all apps private"
+    add(SettingItem.Label("hidden_label", if (hidden.isEmpty()) "hidden apps" else "hidden apps · ${hidden.size}"))
+    if (hidden.isEmpty()) {
+        add(SettingItem.Info("hidden_none", "nothing hidden", "press and hold any app in all apps to hide it"))
+    }
+    hidden.forEach { app ->
+        val key = app.settingsKey
+        add(
+            SettingItem.PickedApp(
+                key = "hidden/$key",
+                app = app,
+                position = null,
+                onMoveUp = null,
+                onRemove = { update { it.copy(hiddenApps = SavedList.remove(it.hiddenApps, key)) } },
+                searchWords = words,
+                removeWord = "unhide",
+            ),
+        )
+    }
 }
 
 /**

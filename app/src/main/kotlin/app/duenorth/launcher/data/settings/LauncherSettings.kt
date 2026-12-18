@@ -53,6 +53,13 @@ data class LauncherSettings(
      * See MessagingApps and SavedList.
      */
     val messagingApps: List<String> = emptyList(),
+    /**
+     * Apps you've hidden from all apps (press and hold › hide from all apps),
+     * by settings key, like pinned apps. Shared by every mode: hiding is about
+     * the phone, not what you're doing. A hidden app still opens from home or
+     * quick access if it's pinned there. See settings › home › hidden apps.
+     */
+    val hiddenApps: List<String> = emptyList(),
     // music
     val musicOnHome: Boolean = true,
     /** Look up missing album covers online (MusicBrainz + Cover Art Archive). Only names are sent. */

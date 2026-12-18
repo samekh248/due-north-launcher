@@ -116,6 +116,7 @@ fun SettingsScreen(
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
     val modes by viewModel.modes.collectAsStateWithLifecycle()
+    val hidden by viewModel.hidden.collectAsStateWithLifecycle()
     val music = rememberMusicOptions(onOpenDownloads, onOpenActiveDownloads)
     val actions = rememberSettingsActions(viewModel)
     LifecycleResumeEffect(Unit) {
@@ -132,7 +133,7 @@ fun SettingsScreen(
     val hits = if (text.isBlank()) {
         emptyList()
     } else {
-        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music, modes) }
+        val all = SettingsCategory.entries.map { it to settingItems(it, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music, modes, hidden) }
         searchSettings(text, all)
     }
 
@@ -200,10 +201,11 @@ fun SettingsCategoryScreen(
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
     val shortcuts by viewModel.arrowShortcuts.collectAsStateWithLifecycle()
     val modes by viewModel.modes.collectAsStateWithLifecycle()
+    val hidden by viewModel.hidden.collectAsStateWithLifecycle()
     val music = rememberMusicOptions(onOpenDownloads, onOpenActiveDownloads)
     val actions = rememberSettingsActions(viewModel)
     val current = settings ?: return
-    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music, modes)
+    val items = settingItems(category, current, access, backupStatus, actions, backgroundStatus, messaging, pinned, shortcuts, music, modes, hidden)
     val entrance = rememberEntrance()
 
     LazyColumn(
@@ -349,8 +351,9 @@ private fun PickedAppRow(item: SettingItem.PickedApp, modifier: Modifier = Modif
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.PickerGap),
     ) {
+        // No number for an unordered list (hidden apps): the empty space keeps icons lined up.
         Text(
-            item.position.toString(),
+            item.position?.toString().orEmpty(),
             style = DueNorthTheme.type.status,
             color = colors.accentText,
             modifier = Modifier.width(DueNorthLayout.PickerNumber),

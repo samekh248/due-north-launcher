@@ -35,6 +35,15 @@ class SettingsItemsTest {
     private fun all() = SettingsCategory.entries.map { it to items(it) }
 
     @Test
+    fun `home lists hidden apps, and says how to hide one when there are none`() {
+        val home = items(SettingsCategory.Home)
+        assertTrue(home.any { it.key == "hidden_label" })
+        assertTrue(home.any { it.key == "hidden_none" })
+        actions.settings = actions.settings.copy(hiddenApps = listOf("com.bank.app/.Main", "e/.F"))
+        assertTrue(SettingsCategory.Home.summary(actions.settings, AccessState()).contains("2 hidden"))
+    }
+
+    @Test
     fun `tapping a toggle flips its setting`() {
         val reduceMotion = items(SettingsCategory.Accessibility).filterIsInstance<SettingItem.Toggle>().first { it.key == "reduce_motion" }
         reduceMotion.onFlip()

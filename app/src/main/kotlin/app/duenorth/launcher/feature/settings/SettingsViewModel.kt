@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.duenorth.launcher.data.apps.AppsRepository
 import app.duenorth.launcher.data.apps.DefaultLauncher
+import app.duenorth.launcher.data.apps.LaunchableApp
 import app.duenorth.launcher.data.background.BackgroundImageRepository
 import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.SavedList
@@ -134,6 +135,13 @@ class SettingsViewModel(
                 addable = if (adding) all - chosen.toSet() else emptyList(),
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ArrowShortcutOptions())
+
+    /** settings › home › hidden apps: the installed apps you've hidden from all apps, A–Z. */
+    val hidden: StateFlow<List<LaunchableApp>> =
+        combine(repository.settings, installedSorted) { settings, all ->
+            val keys = settings?.hiddenApps.orEmpty().toSet()
+            all.filter { it.settingsKey in keys }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Copies the picked photo in, then switches to it. Takes a moment for a large photo. */
     fun setBackground(uri: Uri) {

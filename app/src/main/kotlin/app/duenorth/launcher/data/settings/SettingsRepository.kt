@@ -139,6 +139,7 @@ class SettingsRepository(
         this[Keys.marqueeText] = s.marqueeText
         this[Keys.showGlow] = s.showGlow
         this[Keys.messagingApps] = SavedList.encode(s.messagingApps)
+        this[Keys.hiddenApps] = SavedList.encode(s.hiddenApps)
         // Rows, pins and quick access now live inside each mode. The old keys
         // (hidden_home_rows, pinned_apps…) are left as they were, unused, so
         // going back to the previous version still finds your home intact.
@@ -186,6 +187,7 @@ class SettingsRepository(
             marqueeText = this[Keys.marqueeText] ?: defaults.marqueeText,
             showGlow = this[Keys.showGlow] ?: defaults.showGlow,
             messagingApps = SavedList.decode(this[Keys.messagingApps]),
+            hiddenApps = SavedList.decode(this[Keys.hiddenApps]),
             modes = migrated.modes,
             activeModeId = Modes.find(migrated.modes, migrated.activeId).id,
             defaultModeId = Modes.find(migrated.modes, migrated.defaultId).id,
@@ -220,6 +222,7 @@ class SettingsRepository(
         val marqueeText = stringPreferencesKey("marquee_text")
         val showGlow = booleanPreferencesKey("show_glow")
         val messagingApps = stringPreferencesKey("messaging_apps")
+        val hiddenApps = stringPreferencesKey("hidden_apps")
         val hiddenHomeRows = stringPreferencesKey("hidden_home_rows")
         val pinnedApps = stringPreferencesKey("pinned_apps")
         val arrowShortcuts = stringPreferencesKey("arrow_shortcuts")
