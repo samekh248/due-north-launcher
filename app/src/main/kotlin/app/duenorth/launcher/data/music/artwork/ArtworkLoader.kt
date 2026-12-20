@@ -81,8 +81,12 @@ class ArtworkLoader(
         // a slow network must never hold up covers that are on the phone).
         val names = albumNames[key]
         if (names == null || !onlineEnabled() || online.knownMissing(names.artist, names.album)) {
-            // A Plex cover that didn't arrive (server not reached yet) isn't "missing": try again next time.
-            if (!key.startsWith(PlexAccount.ART_PREFIX)) missing.put(k, true)
+            // Not "missing" (so it's tried again next time) when:
+            //   a Plex cover didn't arrive     the server wasn't reached yet
+            //   we don't know the album yet    the library hasn't been read since the app
+            //                                  started (a restored queue, played from home),
+            //                                  so a cover saved online earlier couldn't be found
+            if (!key.startsWith(PlexAccount.ART_PREFIX) && names != null) missing.put(k, true)
             return null
         }
         val file = online.fetch(names.artist, names.album) ?: return null // offline: no "missing" mark, retry later

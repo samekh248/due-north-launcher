@@ -15,7 +15,10 @@ import app.duenorth.launcher.SettingsShortcut
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
@@ -33,6 +36,15 @@ class AppsRepository(context: Context, appScope: CoroutineScope) {
     private val packageManager = context.packageManager
     private val ownPackage = context.packageName
 
+    private val _changedPackages = MutableSharedFlow<String>(extraBufferCapacity = 64)
+
+    /**
+     * The package name of each app that was installed, updated or changed
+     * (an update can bring a new icon). AppContainer passes these on to
+     * AppIconLoader, so cached icons don't go stale.
+     */
+    val changedPackages: SharedFlow<String> = _changedPackages.asSharedFlow()
+
     /**
      * A live list of apps (null until the first load finishes). It updates
      * whenever an app is installed, removed or updated. No polling.
@@ -47,10 +59,19 @@ class AppsRepository(context: Context, appScope: CoroutineScope) {
      */
     val apps: StateFlow<List<LaunchableApp>?> = callbackFlow {
         val callback = object : LauncherApps.Callback() {
-            override fun onPackageAdded(packageName: String, user: UserHandle) { trySend(Unit) }
+            override fun onPackageAdded(packageName: String, user: UserHandle) { changed(packageName) }
             override fun onPackageRemoved(packageName: String, user: UserHandle) { trySend(Unit) }
-            override fun onPackageChanged(packageName: String, user: UserHandle) { trySend(Unit) }
-            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) { trySend(Unit) }
+            override fun onPackageChanged(packageName: String, user: UserHandle) { changed(packageName) }
+            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
+                packageNames.forEach { _changedPackages.tryEmit(it) }
+                trySend(Unit)
+            }
+
+            /** Reload the list, and tell the icon cache this app's icon may be new. */
+            private fun changed(packageName: String) {
+                _changedPackages.tryEmit(packageName)
+                trySend(Unit)
+            }
             override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) { trySend(Unit) }
         }
         trySend(Unit) // initial load

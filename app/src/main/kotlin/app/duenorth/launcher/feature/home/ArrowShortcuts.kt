@@ -169,8 +169,8 @@ private fun ShortcutIcon(app: LaunchableApp) {
     val sizePx = with(LocalDensity.current) { ArrowMenuTokens.Icon.roundToPx() }
     // key(): when this slot shows a different app, start over. Without it,
     // produceState would keep the old app's picture (its initial value is
-    // only used the very first time).
-    val icon by key(app.key, sizePx) {
+    // only used the very first time). loader.version: an app was updated.
+    val icon by key(app.key, sizePx, loader.version) {
         produceState<AppIcon?>(loader.cachedMonochrome(app, sizePx)) {
             if (value == null) value = loader.loadMonochrome(app, sizePx)
         }
