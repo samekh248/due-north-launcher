@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
@@ -22,6 +23,7 @@ import androidx.media3.session.MediaSession
 import app.duenorth.launcher.DueNorthApplication
 import app.duenorth.launcher.MainActivity
 import app.duenorth.launcher.data.music.artwork.ArtworkLoader
+import app.duenorth.launcher.data.music.artwork.ArtworkProvider
 import app.duenorth.launcher.data.music.library.Song
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -108,6 +110,26 @@ class PlaybackService : MediaLibraryService() {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
             override fun onRepeatModeChanged(repeatMode: Int) = refreshButtons()
         })
+        // Have the car's covers ready before Android Auto asks for them.
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = warmCarCovers(player)
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) = warmCarCovers(player)
+        })
+    }
+
+    /**
+     * Makes the cover files Android Auto will ask for next: the song playing
+     * and the one after it (see ArtworkProvider.warm). Covers already made
+     * are a quick "file exists" check, so calling this often is cheap.
+     */
+    private fun warmCarCovers(player: Player) {
+        val next = player.nextMediaItemIndex
+        listOfNotNull(
+            player.currentMediaItem,
+            if (next == C.INDEX_UNSET) null else player.getMediaItemAt(next),
+        ).forEach { item ->
+            item.mediaMetadata.artworkUri?.let(ArtworkLoader::fromUri)?.let { ArtworkProvider.warm(this, it) }
+        }
     }
 
     /**

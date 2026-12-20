@@ -12,6 +12,9 @@ import app.duenorth.launcher.DueNorthApplication
 import app.duenorth.launcher.data.music.online.OnlineHttp
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Hands album covers to Android Auto: both its browse lists and its
@@ -41,15 +44,7 @@ class ArtworkProvider : ContentProvider() {
         if (mode != "r") throw SecurityException("read only")
         val context = context ?: throw FileNotFoundException()
         val key = uri.lastPathSegment ?: throw FileNotFoundException()
-        val file = File(context.cacheDir, "$CACHE_DIR/${OnlineHttp.cacheName(key)}.png")
-        if (!file.isFile) {
-            val artwork = (context.applicationContext as DueNorthApplication).container.artwork
-            val bitmap = artwork.loadBlocking(key, SIZE_PX) ?: throw FileNotFoundException(key)
-            file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            tmp.renameTo(file)
-        }
+        val file = coverFile(context, key) ?: throw FileNotFoundException(key)
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
@@ -68,7 +63,80 @@ class ArtworkProvider : ContentProvider() {
          * covers cached at an older size are simply left behind.)
          */
         private const val SIZE_PX = 512
-        private const val CACHE_DIR = "auto-art-$SIZE_PX"
+
+        /**
+         * The "v2" retires covers saved before the [coverFile] fix: some of
+         * those may be half-written files that Auto can't draw. Older folders
+         * are deleted the first time a cover is made (see [dropOldCaches]).
+         */
+        private const val CACHE_DIR = "auto-art-v2-$SIZE_PX"
+        private const val CACHE_PREFIX = "auto-art"
+
+        /**
+         * One lock per cover. When a song starts, Android Auto asks for its
+         * cover from two places at once: the small now-playing card on the
+         * car's home screen and the full now-playing screen. Before this,
+         * both made the PNG at the same time and wrote into the *same* temp
+         * file, so one of them could hand Auto a half-written, broken picture:
+         *
+         *   small card ──▶ write x.png.tmp ─┐
+         *   full screen ─▶ write x.png.tmp ─┴─▶ interleaved bytes ─▶ blank card
+         *
+         * Now the second request waits for the first and then reads the
+         * finished file. (Locks for different covers never block each other.)
+         */
+        private val locks = ConcurrentHashMap<String, Any>()
+
+        private val oldCachesDropped = AtomicBoolean(false)
+
+        /** Makes covers ahead of time ([warm]) without holding up the player. */
+        private val warmer = Executors.newSingleThreadExecutor()
+
+        /**
+         * The cover for [key] as a finished PNG in the cache, made now if
+         * needed; null when the song has no cover (or it can't be read now).
+         * Blocking: call it from a background thread.
+         */
+        private fun coverFile(context: Context, key: String): File? {
+            dropOldCaches(context)
+            val file = File(context.cacheDir, "$CACHE_DIR/${OnlineHttp.cacheName(key)}.png")
+            if (file.isFile) return file
+            synchronized(locks.computeIfAbsent(key) { Any() }) {
+                if (file.isFile) return file // made by whoever held the lock before us
+                val artwork = (context.applicationContext as DueNorthApplication).container.artwork
+                val bitmap = artwork.loadBlocking(key, SIZE_PX) ?: return null
+                file.parentFile?.mkdirs()
+                // A temp file with a unique name, renamed into place only once
+                // it's complete, so a reader never sees a half-written PNG.
+                val tmp = File.createTempFile(file.name, ".tmp", file.parentFile)
+                val written = runCatching { tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }.getOrDefault(false)
+                if (!written || !tmp.renameTo(file)) {
+                    tmp.delete()
+                    return null
+                }
+                return file
+            }
+        }
+
+        /** Deletes cover folders from older versions (different size or before "v2"). Once per launch. */
+        private fun dropOldCaches(context: Context) {
+            if (!oldCachesDropped.compareAndSet(false, true)) return
+            context.cacheDir.listFiles { f -> f.isDirectory && f.name.startsWith(CACHE_PREFIX) && f.name != CACHE_DIR }
+                ?.forEach { it.deleteRecursively() }
+        }
+
+        /**
+         * Makes [artworkKey]'s cover file now, in the background, so it's
+         * ready before Auto asks. PlaybackService calls this for the song
+         * after the one playing: when it starts, the small card's cover is
+         * one quick file read instead of a decode (or a Plex download) that
+         * Auto might give up waiting for.
+         */
+        fun warm(context: Context, artworkKey: String) {
+            if (artworkKey.isEmpty()) return
+            val app = context.applicationContext
+            warmer.execute { runCatching { coverFile(app, artworkKey) } }
+        }
 
         /**
          * The apps that draw now playing in a car, which never browse us
