@@ -60,7 +60,9 @@ class PlayHistory(context: Context, private val scope: CoroutineScope) {
 
     fun clear() {
         _plays.value = emptyMap()
-        scope.launch { file.delete() }
+        // Through the same line as every save (not a separate delete), so a save
+        // that's still being written can't land afterwards and bring the old history back.
+        saves.trySend(emptyMap())
     }
 
     companion object {

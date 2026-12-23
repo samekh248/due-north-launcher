@@ -85,6 +85,12 @@ class AppContainer(app: Application) {
     val workoutTimer = WorkoutTimer(app, appScope)
 
     init {
+        // An app was updated (or installed again): its icon may be new, so
+        // drop the cached one. On the main thread: icon views read the
+        // loader's version as Compose state.
+        appScope.launch(Dispatchers.Main) {
+            appsRepository.changedPackages.collect { appIcons.forget(it) }
+        }
         // Album art switched on: albums that had no cover get another look.
         appScope.launch {
             settingsRepository.settings.map { it?.onlineAlbumArt }.distinctUntilChanged().collect { artwork.forgetMissing() }

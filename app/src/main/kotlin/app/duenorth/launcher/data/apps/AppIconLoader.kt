@@ -11,6 +11,9 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
@@ -48,7 +51,9 @@ data class AppIcon(val image: ImageBitmap, val monochrome: Boolean = false)
  *   ╰────────╯     cut our own instead of using it.
  *
  * Icons come from [LauncherApps] (no permission needed) and are kept in a
- * memory cache, so scrolling back never reloads them.
+ * memory cache, so scrolling back never reloads them. When an app is updated
+ * (it may ship a new icon), [forget] drops its pictures and bumps [version],
+ * so the icons on screen load again.
  */
 class AppIconLoader(context: Context) {
 
@@ -61,7 +66,32 @@ class AppIconLoader(context: Context) {
     /** At most 4 decodes at once, so a fast fling can't flood the main thread's frames. */
     private val decodes = Semaphore(4)
 
+    /**
+     * Goes up by one each time [forget] drops an app's icons. Icon views read it
+     * in their key(), so a changed icon is reloaded straight away instead of
+     * the old picture lingering until you scroll it away. Compose state (not a
+     * Flow) so reading it costs nothing; only written on the main thread.
+     */
+    var version by mutableIntStateOf(0)
+        private set
+
     fun cached(app: LaunchableApp, sizePx: Int): AppIcon? = cache.get(key(app, sizePx))
+
+    /**
+     * An app was installed, updated or changed: drop its icons (every size,
+     * colour and one-colour), so the next look-up reads the new ones.
+     *
+     *   cache keys look like  "com.example/.Main#0@96"  and  "…@96/mono"
+     *                          └── package ──┘
+     */
+    fun forget(packageName: String) {
+        val prefix = "$packageName/"
+        val gone = cache.snapshot().keys.filter { it.startsWith(prefix) } +
+            missing.snapshot().keys.filter { it.startsWith(prefix) }
+        if (gone.isEmpty()) return
+        gone.forEach { cache.remove(it); missing.remove(it) }
+        version++
+    }
 
     suspend fun load(app: LaunchableApp, sizePx: Int): AppIcon? {
         val k = key(app, sizePx)
@@ -79,12 +109,13 @@ class AppIconLoader(context: Context) {
     suspend fun loadMonochrome(app: LaunchableApp, sizePx: Int): AppIcon? {
         val k = key(app, sizePx) + "/mono"
         cache.get(k)?.let { return it }
-        val mono = withContext(Dispatchers.IO) { decodes.withPermit { loadMonochromeNow(app, sizePx) } }
-        if (mono != null) {
-            cache.put(k, mono)
-            return mono
-        }
-        return load(app, sizePx)
+        // No glyph: the colour icon stands in, and is remembered under this key
+        // too. Otherwise [cachedMonochrome] would never find it, and the bubble
+        // would pop in (after another look-up) every time quick access opened.
+        val icon = withContext(Dispatchers.IO) { decodes.withPermit { loadMonochromeNow(app, sizePx) } }
+            ?: load(app, sizePx)
+        if (icon != null) cache.put(k, icon)
+        return icon
     }
 
     fun cachedMonochrome(app: LaunchableApp, sizePx: Int): AppIcon? = cache.get(key(app, sizePx) + "/mono")

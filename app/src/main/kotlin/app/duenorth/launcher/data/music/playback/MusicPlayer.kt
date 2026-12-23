@@ -105,11 +105,16 @@ class MusicPlayer(
     /** The song we last counted as played, so pausing and resuming doesn't count twice. */
     private var countedId: String? = null
 
-    /** Saves are funnelled through here so a burst of changes writes once. */
-    private val saves = Channel<SavedQueue>(Channel.CONFLATED)
+    /**
+     * Saves are funnelled through here so a burst of changes writes once.
+     * null means "the queue is empty: delete the file". It goes through the
+     * same line as the saves, so a save still in flight can't land after the
+     * delete and bring an emptied queue back on the next start.
+     */
+    private val saves = Channel<SavedQueue?>(Channel.CONFLATED)
 
     init {
-        scope.launch { saves.receiveAsFlow().collect { store.save(it) } }
+        scope.launch { saves.receiveAsFlow().collect { if (it == null) store.clear() else store.save(it) } }
         // Something was playing last time: reconnect so it's ready to resume.
         if (store.exists()) scope.launch(Dispatchers.Main) { connect() }
     }
@@ -226,21 +231,49 @@ class MusicPlayer(
 
     // ── Connection ──────────────────────────────────────────────────────────
 
-    /** Binds to [PlaybackService] (starting it if needed). Safe to call repeatedly. */
+    /**
+     * Binds to [PlaybackService] (starting it if needed). Safe to call repeatedly.
+     *
+     *   buildAsync ─▶ connected ─▶ restore last queue ─▶ ready: run waiting commands
+     *                                 (file read)
+     *
+     * The controller only counts as ready once the saved queue is back, so a
+     * command sent in the meantime waits for it. Before, "play" pressed in
+     * that moment reached an empty player and did nothing.
+     */
     fun connect() {
         if (controller != null || connecting != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, token)
+            .setListener(object : MediaController.Listener {
+                // The service went away (Android stopped it, or it crashed). Forget this
+                // controller, or every later command would go to a dead connection and do
+                // nothing. The next command reconnects and restores the saved queue.
+                override fun onDisconnected(controller: MediaController) {
+                    if (this@MusicPlayer.controller !== controller) return
+                    this@MusicPlayer.controller = null
+                    upNextCache = null
+                    _state.value = _state.value.copy(playWhenReady = false, isPlaying = false)
+                }
+            })
+            .buildAsync()
         connecting = future
         future.addListener(
             {
-                connecting = null
-                val c = runCatching { future.get() }.getOrNull() ?: return@addListener
-                controller = c
-                c.addListener(listener)
-                if (c.mediaItemCount == 0) restore(c) else publish(c)
-                waiting.forEach { it(c) }
-                waiting.clear()
+                val c = runCatching { future.get() }.getOrNull()
+                if (c == null) {
+                    connecting = null
+                    return@addListener
+                }
+                scope.launch(Dispatchers.Main.immediate) {
+                    if (c.mediaItemCount == 0) restore(c)
+                    connecting = null
+                    controller = c
+                    c.addListener(listener)
+                    publish(c)
+                    waiting.forEach { it(c) }
+                    waiting.clear()
+                }
             },
             context.mainExecutor,
         )
@@ -262,17 +295,15 @@ class MusicPlayer(
         }
     }
 
-    private fun restore(c: MediaController) {
-        scope.launch(Dispatchers.Main) {
-            val saved = store.load()
-            if (saved != null && saved.songs.isNotEmpty() && c.mediaItemCount == 0) {
-                remember(saved.songs)
-                c.setMediaItems(saved.songs.map(::toMediaItem), saved.index.coerceIn(saved.songs.indices), saved.positionMs)
-                c.shuffleModeEnabled = saved.shuffle
-                c.repeatMode = saved.repeat.toPlayer()
-                // Not prepared on purpose: nothing loads until you press play.
-            }
-            publish(c)
+    /** Puts the last saved queue back into an empty player. Runs on the main thread. */
+    private suspend fun restore(c: MediaController) {
+        val saved = store.load()
+        if (saved != null && saved.songs.isNotEmpty() && c.mediaItemCount == 0) {
+            remember(saved.songs)
+            c.setMediaItems(saved.songs.map(::toMediaItem), saved.index.coerceIn(saved.songs.indices), saved.positionMs)
+            c.shuffleModeEnabled = saved.shuffle
+            c.repeatMode = saved.repeat.toPlayer()
+            // Not prepared on purpose: nothing loads until you press play.
         }
     }
 
@@ -368,7 +399,7 @@ class MusicPlayer(
     private fun save(c: MediaController) {
         val queue = (0 until c.mediaItemCount).map { songFor(c.getMediaItemAt(it)) }
         if (queue.isEmpty()) {
-            scope.launch { store.clear() }
+            saves.trySend(null) // delete the file, in line with any save before it
             return
         }
         saves.trySend(

@@ -29,7 +29,8 @@ fun AppIconView(
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
     // key(): when this spot shows a different app, start over (produceState's
     // initial value is only used the first time, so it would keep the old icon).
-    val icon by key(app.key, sizePx) {
+    // loader.version: an app was updated, so its icon may have changed too.
+    val icon by key(app.key, sizePx, loader.version) {
         produceState<AppIcon?>(initialValue = loader.cached(app, sizePx)) {
             if (value == null) value = loader.load(app, sizePx)
         }

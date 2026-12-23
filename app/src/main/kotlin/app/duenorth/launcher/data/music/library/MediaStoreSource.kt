@@ -33,21 +33,25 @@ class MediaStoreSource(private val resolver: ContentResolver) {
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun songs(): Flow<List<Song>> = changes()
-        .mapLatest {
-            delay(RESCAN_DEBOUNCE_MS) // mapLatest cancels this if another change arrives first
+        .mapLatest { change ->
+            // The first read is right away: opening music shouldn't wait for a debounce.
+            // Later ones wait a moment; mapLatest cancels the wait if another change arrives first.
+            if (change == Change.Later) delay(RESCAN_DEBOUNCE_MS)
             query()
         }
         .flowOn(Dispatchers.IO)
 
+    private enum class Change { First, Later }
+
     /** Emits once at start, then once per change notification. */
-    private fun changes(): Flow<Unit> = callbackFlow {
+    private fun changes(): Flow<Change> = callbackFlow {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                trySend(Unit)
+                trySend(Change.Later)
             }
         }
         resolver.registerContentObserver(COLLECTION, true, observer)
-        trySend(Unit)
+        trySend(Change.First)
         awaitClose { resolver.unregisterContentObserver(observer) }
     }.buffer(Channel.CONFLATED)
 

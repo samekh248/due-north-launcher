@@ -39,7 +39,9 @@ class CalendarRepository(private val context: Context) {
 
     /**
      * Live list of today's events. Re-queries when any calendar changes
-     * (ContentObserver), and every few minutes so finished events drop off.
+     * (ContentObserver), and again whenever an event starts or ends (so home
+     * flips to "now · standup" on the minute, not up to 5 minutes late), at
+     * midnight, and at least every few minutes.
      */
     fun todayEvents(): Flow<List<CalendarEvent>?> {
         if (!hasPermission()) return flowOf(null)
@@ -53,8 +55,9 @@ class CalendarRepository(private val context: Context) {
             context.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer)
             launch {
                 while (true) {
-                    send(query())
-                    delay(REFRESH_MS)
+                    val events = query()
+                    send(events)
+                    delay(nextRefreshMs(events, System.currentTimeMillis(), tomorrowStartMillis()))
                 }
             }
             awaitClose { context.contentResolver.unregisterContentObserver(observer) }
@@ -105,8 +108,37 @@ class CalendarRepository(private val context: Context) {
         }
     }
 
-    private companion object {
-        const val TAG = "CalendarRepository"
+    private fun tomorrowStartMillis(): Long {
+        val zone = ZoneId.systemDefault()
+        return LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+
+    internal companion object {
+        private const val TAG = "CalendarRepository"
         const val REFRESH_MS = 5 * 60 * 1000L
+
+        /** Read just after a boundary, so the event really has started (or ended) by then. */
+        const val BOUNDARY_SLACK_MS = 1_000L
+
+        /**
+         * How long to wait before reading again: until the next moment the
+         * status line would change (an event starting or ending, or midnight,
+         * when "today" moves on), but never longer than [REFRESH_MS].
+         *
+         *   now ──┬── 9:58 ─────────── 10:00 standup ───── 10:15 ends ──
+         *         └─ wait ~2 min, read: "now · standup"
+         *
+         * Pure, so it's unit-tested (CalendarRepositoryTest).
+         */
+        fun nextRefreshMs(events: List<CalendarEvent>?, nowMillis: Long, midnightMillis: Long): Long {
+            val next = events.orEmpty()
+                .filterNot { it.allDay }
+                .flatMap { listOf(it.begin, it.end) }
+                .plus(midnightMillis)
+                .filter { it > nowMillis }
+                .minOrNull()
+                ?: return REFRESH_MS
+            return (next - nowMillis + BOUNDARY_SLACK_MS).coerceAtMost(REFRESH_MS)
+        }
     }
 }
