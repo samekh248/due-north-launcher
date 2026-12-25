@@ -37,6 +37,9 @@ class Navigator(private val backStack: MutableList<NavKey>) {
      */
     fun setRoot(route: NavKey) {
         if (root == route) return
+        // [music, now playing] → [home, music, now playing]: the hub was the root, so
+        // the music screens above it would lose it. Keep it, one level up.
+        if (root == MusicRoute && backStack.getOrNull(1).isInsideMusic()) backStack.add(1, MusicRoute)
         backStack[0] = route
         // [home, music] → [music, music]: drop the copy above the new root.
         if (backStack.size > 1 && backStack[1] == route) backStack.removeAt(1)
@@ -71,7 +74,14 @@ class Navigator(private val backStack: MutableList<NavKey>) {
 
     fun openMusic() = replaceAboveRoot(MusicRoute)
 
-    /** Now playing, from inside the app. Doesn't stack a second copy. */
+    /**
+     * Now playing, from inside the app. Doesn't stack a second copy.
+     *
+     * Straight from home (the music row, while something plays) the music hub goes
+     * underneath, so Back walks up through music instead of skipping it:
+     *
+     *   home ─▶ now playing ─(back)─▶ music hub ─(back)─▶ home
+     */
     fun openNowPlaying() {
         if (current is NowPlayingRoute) return
         val existing = backStack.indexOf(NowPlayingRoute)
@@ -79,6 +89,7 @@ class Navigator(private val backStack: MutableList<NavKey>) {
             // Already open further down (e.g. now playing → artist → album): go back to it.
             while (backStack.lastIndex > existing) backStack.removeAt(backStack.lastIndex)
         } else {
+            if (atRoot) open(MusicRoute) // does nothing when the hub is the root
             open(NowPlayingRoute)
         }
     }
@@ -102,4 +113,10 @@ class Navigator(private val backStack: MutableList<NavKey>) {
         goHome()
         if (root != route) backStack.add(route)
     }
+}
+
+/** The screens you reach from the music hub, which should always have it somewhere below them. */
+private fun NavKey?.isInsideMusic(): Boolean = when (this) {
+    is NowPlayingRoute, is AlbumRoute, is ArtistRoute, is PlaylistRoute, is DownloadsRoute, is ActiveDownloadsRoute -> true
+    else -> false
 }

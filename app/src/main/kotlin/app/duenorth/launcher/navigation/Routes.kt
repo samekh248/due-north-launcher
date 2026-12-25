@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
  *   home ──(→)─────────────▶ all apps (A–Z, search at the top)
  *    │  ──(music row)─────▶ music hub ──▶ album / artist
  *    │                         └─(mini player)──▶ now playing ──▶ up next
+ *    │  ──(music row, while playing)──▶ now playing, with the hub under it for Back
  *    └──(settings row)────▶ settings (search at the top) ──▶ settings category
  *
  * A music mode (settings › modes) puts the music hub where home is:

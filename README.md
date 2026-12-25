@@ -148,6 +148,8 @@ flowchart LR
 
 Max depth is home → settings → category: every setting is 2 taps away.
 The Home button always returns to home; Back never leaves the launcher.
+Now playing opened from home's music row has the music hub under it, so Back goes
+now playing → music hub → home.
 
 **Music only mode** (settings › home screen › music only) swaps the root: the
 launcher opens to the music hub and home is never shown.
