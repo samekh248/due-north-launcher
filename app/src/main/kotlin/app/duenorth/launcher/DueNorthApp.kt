@@ -312,7 +312,11 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                                     musicPivot = MusicPivot.Home.ordinal
                                                     navigator.openMusic()
                                                 },
-                                                onOpenNowPlaying = navigator::openNowPlaying,
+                                                // The hub waits underneath now playing, so it starts there too.
+                                                onOpenNowPlaying = {
+                                                    musicPivot = MusicPivot.Home.ordinal
+                                                    navigator.openNowPlaying()
+                                                },
                                                 onOpenSettings = navigator::openSettings,
                                                 onSwipeToAllApps = {
                                                     panSideways = true

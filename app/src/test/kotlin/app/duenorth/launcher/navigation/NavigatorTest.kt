@@ -52,6 +52,25 @@ class NavigatorTest {
         assertEquals(listOf(HomeRoute, MusicRoute), stack)
     }
 
+    @Test
+    fun `now playing from home goes back to the music hub, then home`() {
+        navigator.openNowPlaying()
+        assertEquals(listOf(HomeRoute, MusicRoute, NowPlayingRoute), stack)
+        navigator.onArrow()
+        assertEquals(listOf(HomeRoute, MusicRoute), stack)
+        navigator.onArrow()
+        assertEquals(listOf<NavKey>(HomeRoute), stack)
+    }
+
+    @Test
+    fun `now playing from an album goes back to the album`() {
+        val album = AlbumRoute("1", "from the road", "harbor & pine")
+        navigator.openMusic()
+        navigator.open(album)
+        navigator.openNowPlaying()
+        assertEquals(listOf(HomeRoute, MusicRoute, album, NowPlayingRoute), stack)
+    }
+
     // ── Music only: the music hub takes home's place at the bottom ──
 
     private fun musicOnly() = Navigator(mutableListOf<NavKey>(MusicRoute))
@@ -106,6 +125,22 @@ class NavigatorTest {
         navigator.openNowPlaying()
         navigator.setRoot(MusicRoute)
         assertEquals(listOf(MusicRoute, NowPlayingRoute), stack)
+    }
+
+    @Test
+    fun `music only - now playing opens right on the hub`() {
+        val stack = mutableListOf<NavKey>(MusicRoute)
+        Navigator(stack).openNowPlaying()
+        assertEquals(listOf(MusicRoute, NowPlayingRoute), stack)
+    }
+
+    @Test
+    fun `switching music only off from inside music keeps the hub under it`() {
+        val stack = mutableListOf<NavKey>(MusicRoute)
+        val nav = Navigator(stack)
+        nav.openNowPlaying()
+        nav.setRoot(HomeRoute)
+        assertEquals(listOf(HomeRoute, MusicRoute, NowPlayingRoute), stack)
     }
 
     @Test
