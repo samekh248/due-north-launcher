@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -116,6 +117,8 @@ data class ShellChrome(
     val marquee: String? = null,
     /** The ghost word drifts slowly sideways and back (now playing). Ambient motion only. */
     val ghostDrift: Boolean = false,
+    /** How far below the status bar the ghost word sits. It glides when this changes. */
+    val ghostTop: Dp = DueNorthLayout.GhostTop,
     /** The 30sp secondary word under the title ("apps", "look"). null hides it. */
     val section: String? = null,
     /** How many steps the title has slid left (panorama parallax). */
@@ -260,15 +263,16 @@ fun DueNorthShell(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .padding(top = DueNorthLayout.ContentTop)
+                                // Screens start level with the arrow. All but now playing then step
+                                // down to ContentTop with Modifier.belowHeader(), which also fades their edges.
+                                .padding(top = DueNorthLayout.HeaderTop)
                                 // Bottom padding = the larger of (gesture bar + arrow strip) and
                                 // (keyboard + bottom strip), so nothing ever hides behind either.
                                 .windowInsetsPadding(
                                     WindowInsets.navigationBars
                                         .add(WindowInsets(bottom = arrowZone))
                                         .union(WindowInsets.ime.add(WindowInsets(bottom = stripZone))),
-                                )
-                                .fadingEdges(top = DueNorthLayout.EdgeFade, bottom = DueNorthLayout.EdgeFade),
+                                ),
                         ) {
                             CompositionLocalProvider(LocalBottomStrip provides bottomStrip) {
                                 ScaledText(content)
@@ -526,6 +530,12 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
     val driftProgress = rememberAmbientDrift(drifting, MusicMotion.GHOST_DRIFT_MS, driftTravelPx)
     // Moves at a different speed from the title: the difference reads as depth.
     val parallaxX = rememberParallaxX(chrome.parallax, chrome.ghostStep, chrome.liveParallax, "ghostParallax")
+    // Now playing lifts the word above its pivots. Reduce motion: it's simply there.
+    val liftedTop by animateDpAsState(
+        targetValue = chrome.ghostTop,
+        animationSpec = if (fullMotion) tween(DueNorthMotion.GHOST_ENTER_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
+        label = "ghostTop",
+    )
     // The word hangs off the "start" edge: left, or right when mirrored for the right hand.
     // It slides in from that edge (negative x is left), so it arrives from the side it's nearest.
     val fromStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
@@ -549,6 +559,7 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
             .ambientFrameRate(drifting) // a 38 s pan needs ~60 frames a second, not 120 (FrameRate.kt)
             .graphicsLayer {
                 translationX = parallaxX() - driftProgress.value * MusicMotion.GhostDriftDistance.toPx()
+                translationY = (liftedTop - DueNorthLayout.GhostTop).toPx()
             },
     ) { text ->
         Text(
@@ -746,7 +757,7 @@ private fun Modifier.descenderRoom(fontSize: TextUnit): Modifier = layout { meas
  * scroll under the title or off the glass instead of being sliced off.
  * Draws the content into its own layer, then multiplies it by a gradient mask.
  */
-private fun Modifier.fadingEdges(top: Dp, bottom: Dp): Modifier =
+fun Modifier.fadingEdges(top: Dp = DueNorthLayout.EdgeFade, bottom: Dp = DueNorthLayout.EdgeFade): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
@@ -764,6 +775,19 @@ private fun Modifier.fadingEdges(top: Dp, bottom: Dp): Modifier =
                 blendMode = BlendMode.DstIn,
             )
         }
+
+/**
+ * Where most screens' content goes: below the title and the arrow, dissolving
+ * at its top and bottom edges. Now playing skips this and uses the arrow's own
+ * line for its pivots.
+ *
+ *   HeaderTop  ─  now playing starts here      (level with the arrow)
+ *   ContentTop ─  everything else starts here
+ */
+fun Modifier.belowHeader(): Modifier =
+    fillMaxSize()
+        .padding(top = DueNorthLayout.ContentTop - DueNorthLayout.HeaderTop)
+        .fadingEdges()
 
 /** Raised-screen bevel (spec: inset 4/4/8 highlight + inset −4/−4/10 shadow). */
 private fun Modifier.screenBevel(colors: DueNorthColors): Modifier =

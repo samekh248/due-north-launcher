@@ -32,7 +32,7 @@ import app.duenorth.launcher.data.music.playback.PlayerState
 import app.duenorth.launcher.feature.music.rememberLivePosition
 
 /**
- * Lyrics, in place of the album art (now playing › lyrics on).
+ * Lyrics: now playing's third pivot, the full height of the page.
  *
  *   and the harbor lights went out        ← sung already: dim
  *   northern lights over the bay          ← being sung: bright
@@ -95,7 +95,7 @@ private fun LyricsList(lyrics: Lyrics, state: PlayerState, onSeek: (Long) -> Uni
             )
             Text(
                 text = line.text.lowercase().ifEmpty { "♪" },
-                style = type.itemName,
+                style = type.nowPlayingTitle,
                 color = color,
                 modifier = Modifier
                     .fillMaxWidth()
