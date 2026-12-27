@@ -44,6 +44,8 @@ object MusicLayout {
 
     /** Now playing scrubber. */
     val ScrubTrack = 3.dp
+    /** The part still to play: stronger than other faint lines, because a cover is behind half of it. */
+    const val ScrubTrackAlpha = 0.4f
     val ScrubThumb = 14.dp
     val ScrubTouchHeight = 32.dp
     val PlayButtonLarge = 72.dp
@@ -73,8 +75,11 @@ object MusicLayout {
     val SmallTapPaddingX = 8.dp
     val SmallTapPaddingY = 12.dp
 
-    /** Big art is decoded at least this large, so it stays sharp when it grows into now playing. */
-    val LargeArtMinDecode = 320.dp
+    /**
+     * Big art is decoded at least this large: a phone's full width, so one picture serves the
+     * album screen and now playing, and doesn't reload while it grows from one size to another.
+     */
+    val LargeArtMinDecode = 440.dp
 
     /**
      * Gaps between things in a row:
@@ -137,35 +142,39 @@ object MusicLayout {
     val PickerRowGap = 12.dp
 
     /**
-     * Now playing (the record shelf), top to bottom:
+     * Now playing (the whole cover), top to bottom:
      *
-     *   now playing  up next  lyrics (←) ← pivots, level with the arrow (ShelfPivotRowHeight)
-     *                                    ↕ ShelfGapTop
-     *   ┌───────────┐ ┌───                ← the shelf: this cover whole, the next one peeking in.
-     *   │   cover   │ │ next                 It takes the height that's left, up to
-     *   └───────────┘ └───                   ShelfCoverFraction of the width
-     *                                    ↕ ShelfGapBottom
+     *   ┌──────────────────────────┐     ← the very top of the screen, behind the status bar
+     *   │          cover           │       the whole square, edge to edge (coverSide())
+     *   ━━━━━━━●━━━━━━━━━━━━━━━━━━━━     ← its bottom edge is the seek bar
+     *   1:32                   -2:36     ↕ CoverToPivots (the times sit in this gap)
+     *   now playing  up next  lyrics (←) ← pivots, level with the arrow (PlayerPivotRowHeight)
+     *                                    ↕ PivotsToMeta
      *   title / artist · album / status  ← at least NowPlayingMetaHeight, so a two-line
-     *   ━━━━━●━━━━━                        title doesn't push the buttons down
+     *                                      title doesn't push the buttons down
      *                                    ↕ NowPlayingControlsGap
      *   ⏮  ( ▶ )  ⏭                      ← ControlsGap between buttons
+     *                                    ↕ NowPlayingSwitchesGap
      *   shuffle off  repeat off          ← SwitchRowGap (one-handed: beside the arrow instead)
      *                                    ↕ NowPlayingBottom
      */
-    val ShelfPivotRowHeight = 50.dp // the arrow's circle, so the words line up with it
+    /** The cover never takes more of the screen's height than this (it matters on wide screens). */
+    const val CoverMaxHeightShare = 0.5f
+    val CoverToPivots = 50.dp
+    val PlayerPivotRowHeight = 50.dp // the arrow's circle, so the words line up with it
     /** The pivot words dissolve over this width before they reach the arrow. */
-    val ShelfPivotFade = 48.dp
-    val ShelfGapTop = 20.dp
-    val ShelfGapBottom = 18.dp
-    const val ShelfCoverFraction = 0.767f
-    /** Between two covers on the shelf. */
-    val ShelfCoverGap = 16.dp
-    /** A cover waiting its turn: a little smaller and half faded, so the playing one leads. */
-    const val ShelfRestScale = 0.9f
-    const val ShelfRestAlpha = 0.5f
-    val NowPlayingMetaHeight = 126.dp
+    val PivotFade = 48.dp
+    val PivotsToMeta = 18.dp
+    /**
+     * The clock and battery sit on top of the cover. The theme's background colour fades
+     * down behind them, from this opacity to nothing, over this many status bar heights.
+     */
+    const val CoverScrimAlpha = 0.6f
+    const val CoverScrimReach = 1.6f
+    val NowPlayingMetaHeight = 140.dp
     val NowPlayingTitleGap = 4.dp
-    val NowPlayingControlsGap = 2.dp
+    val NowPlayingControlsGap = 28.dp
+    val NowPlayingSwitchesGap = 26.dp
     val NowPlayingBottom = 8.dp
     val ControlsGap = 36.dp
     val SwitchRowGap = 24.dp
@@ -215,17 +224,14 @@ object MusicMotion {
     val PanoramaTitleStep = 24.dp
     val PanoramaGhostStep = 64.dp
     /**
-     * The record shelf: let go past this share of a cover's width (or flick faster
-     * than this many dp per second) to change song. Less than that springs back.
+     * Swiping the cover: let go past this share of its width (or flick faster than
+     * this many dp per second) to change song. Less than that springs back.
      */
-    const val SHELF_SKIP_FRACTION = 0.25f
-    val ShelfFlick = 500.dp
-    /** With no cover on that side, the shelf only gives this much under your finger. */
-    const val SHELF_RESISTANCE = 0.3f
-    /**
-     * Skipping: the shelf moves along by one cover, while the title trails it by
-     * this much (parallax).
-     */
+    const val COVER_SKIP_FRACTION = 0.25f
+    val CoverFlick = 500.dp
+    /** With no song on that side, the cover only gives this much under your finger. */
+    const val COVER_RESISTANCE = 0.3f
+    /** Skipping: the cover moves a whole width, while the title trails it by this much (parallax). */
     val TitleTrail = 160.dp
 }
 
@@ -245,9 +251,9 @@ val DueNorthTypography.pivotLarge: TextStyle
 val DueNorthTypography.albumTitle: TextStyle
     get() = nowPlayingTitle.copy(fontSize = 40.sp, lineHeight = 43.sp, letterSpacing = (-1).sp)
 
-/** Song title on now playing: 36sp Light. */
+/** Song title on now playing: 42sp Light. */
 val DueNorthTypography.nowPlayingSong: TextStyle
-    get() = nowPlayingTitle.copy(fontSize = 36.sp, lineHeight = 39.sp, letterSpacing = (-0.9).sp)
+    get() = nowPlayingTitle.copy(fontSize = 42.sp, lineHeight = 46.sp, letterSpacing = (-1.05).sp)
 
 /** Secondary line under big titles (artist, album): 20sp Light. */
 val DueNorthTypography.byline: TextStyle get() = switchWord.copy(fontWeight = itemNameSmall.fontWeight)

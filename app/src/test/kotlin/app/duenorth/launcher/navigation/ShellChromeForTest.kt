@@ -1,6 +1,5 @@
 package app.duenorth.launcher.navigation
 
-import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,10 +59,16 @@ class ShellChromeForTest {
     }
 
     @Test
-    fun `now playing lifts the artist's name above its pivots, other screens don't`() {
-        val nowPlaying = shellChromeFor(NowPlayingRoute, "sunday", true, music = MusicChrome(artist = "Harbor & Pine"))
-        assertEquals("harbor & pine", nowPlaying.ghostWord)
-        assertEquals(DueNorthLayout.GhostTopRaised, nowPlaying.ghostTop)
-        assertEquals(DueNorthLayout.GhostTop, shellChromeFor(MusicRoute, "sunday", true).ghostTop)
+    fun `now playing puts the arrow under its cover, and only when there is one`() {
+        val harbor = MusicChrome(artist = "Harbor & Pine")
+        val cover = shellChromeFor(NowPlayingRoute, "sunday", true, music = harbor.copy(coverShown = true))
+        assertTrue(cover.arrowUnderCover)
+        assertNull(cover.ghostWord)
+        // Another app is playing: no cover, so the arrow stays and the artist's name shows.
+        val remote = shellChromeFor(NowPlayingRoute, "sunday", true, music = harbor)
+        assertFalse(remote.arrowUnderCover)
+        assertEquals("harbor & pine", remote.ghostWord)
+        // The cover belongs to now playing: other screens keep the arrow at the top.
+        assertFalse(shellChromeFor(MusicRoute, "sunday", true, music = harbor.copy(coverShown = true)).arrowUnderCover)
     }
 }

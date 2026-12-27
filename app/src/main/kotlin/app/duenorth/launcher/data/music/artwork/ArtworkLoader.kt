@@ -50,8 +50,8 @@ class ArtworkLoader(
     @Volatile
     var albumNames: Map<String, AlbumNames> = emptyMap()
 
-    /** Sized in kilobytes: ~32 MB of decoded pictures. */
-    private val cache = object : LruCache<String, Bitmap>(32 * 1024) {
+    /** Sized in kilobytes: ~48 MB of decoded pictures (a full-width cover is up to 7). */
+    private val cache = object : LruCache<String, Bitmap>(48 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount / 1024
     }
 

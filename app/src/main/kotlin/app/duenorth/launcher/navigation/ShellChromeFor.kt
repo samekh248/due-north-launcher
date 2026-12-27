@@ -2,7 +2,6 @@ package app.duenorth.launcher.navigation
 
 import androidx.compose.runtime.FloatState
 import androidx.navigation3.runtime.NavKey
-import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.ShellChrome
 import app.duenorth.launcher.feature.music.MusicPivot
@@ -17,6 +16,8 @@ data class MusicChrome(
     /** The playing song's title (Due North's own player), or null. */
     val song: String? = null,
     val panorama: FloatState? = null,
+    /** Now playing shows its full-width cover (a song in our own player), so the arrow goes under it. */
+    val coverShown: Boolean = false,
 )
 
 /**
@@ -89,11 +90,13 @@ fun shellChromeFor(
             title = musicTitle, compactTitle = true, marquee = playingLine, ghostWord = ghost(route.name),
             arrowPointsBack = true, arrowLabel = "back",
         )
-        // Now playing: no title or section word (its own pivots say "now playing");
-        // the artist's name drifts across the top, above the pivots.
+        // Now playing: no title or section word (its own pivots say "now playing").
+        // The cover fills the top of the screen, so there's no ghost word and the arrow
+        // moves down under it. With no cover (another app is playing, or nothing), the
+        // arrow stays put and the artist's name drifts behind.
         is NowPlayingRoute -> ShellChrome(
-            title = null, ghostWord = ghost(music.artist), ghostDrift = true,
-            ghostTop = DueNorthLayout.GhostTopRaised,
+            title = null, ghostWord = if (music.coverShown) null else ghost(music.artist), ghostDrift = true,
+            arrowUnderCover = music.coverShown,
             arrowPointsBack = true, arrowLabel = "back",
         )
         is SettingsRoute -> ShellChrome(

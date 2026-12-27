@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,17 +17,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +80,7 @@ import app.duenorth.launcher.core.designsystem.components.LineIcon
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.components.belowHeader
 import app.duenorth.launcher.core.designsystem.components.fadingEdges
+import app.duenorth.launcher.core.designsystem.coverSide
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.nowPlayingSong
@@ -99,27 +105,26 @@ import kotlinx.coroutines.launch
 /**
  * Now playing. Two modes:
  *
- *  • Due North's own player: the panorama below.
+ *  • Due North's own player: the cover and player below.
  *  • Another music app is playing: a simple remote (title + controls), read
  *    through notification access, as before.
  *
- *   the low fjords  (drifting ghost word, from the shell)
- *   now playing  up next  ly…    (←)   ← pivots, level with the arrow: swipe below, or tap a word
- *   ┌──────────────────────┐ ┌──────
- *   │                      │ │          page 1: the record shelf (RecordShelf.kt).
- *   │        cover         │ │ next       swipe it sideways to skip
- *   │                      │ │
- *   └──────────────────────┘ └──────
- *   northern lights                      then the player
+ *   ┌──────────────────────────┐   ← the very top of the screen
+ *   │                          │     the whole cover, edge to edge (WholeCover.kt).
+ *   │          cover           │     Swipe it to skip, whichever page is below
+ *   │                          │
+ *   ━━━━━━●━━━━━━━━━━━━━━━━━━━━━     its bottom edge is the seek bar
+ *   1:32                   -2:33
+ *   now playing  up next  ly… (←)  ← pivots: swipe below, or tap a word
+ *   northern lights                ← page 1: the player
  *   harbor & pine · from the road
- *   playing · 2 of 12                  ← accent: data
- *   ━━━━━━●─────────  1:32 -2:33
+ *   playing · 2 of 12              ← accent: data
  *        ⏮     ( ⏸ )     ⏭
  *   shuffle off   repeat all
  *
- *   page 2: up next (the queue) · page 3: lyrics, each the full height
+ *   page 2: up next (the queue) · page 3: lyrics, in the same place under the cover
  *
- * Behind the glass is the playing cover, so the page takes its colours (DueNorthApp).
+ * Behind the glass is the playing cover too, so the page takes its colours (DueNorthApp).
  */
 @Composable
 fun NowPlayingScreen(
@@ -134,11 +139,19 @@ fun NowPlayingScreen(
 
     val other = shown?.takeIf { !container.nowPlaying.isOwn(it) }
     when {
-        other != null && !(own.current != null && own.playWhenReady) -> RemotePlayer(other, modifier.belowHeader())
-        own.current != null -> FullPlayer(own, onOpenAlbum, onOpenArtist, modifier)
+        showsOwnPlayer(own, shown, container.nowPlaying::isOwn) -> FullPlayer(own, onOpenAlbum, onOpenArtist, modifier)
+        other != null -> RemotePlayer(other, modifier.belowHeader())
         else -> NothingPlaying(onOpenLibrary, modifier.belowHeader())
     }
 }
+
+/**
+ * Does now playing show our own player (with its cover), rather than another app's
+ * song or "nothing playing"? Ours wins while it plays; paused, it steps aside for
+ * another app. The shell asks too: the back arrow sits under the cover (DueNorthApp).
+ */
+internal fun showsOwnPlayer(own: PlayerState, shown: NowPlaying?, isOwn: (NowPlaying?) -> Boolean): Boolean =
+    own.current != null && (own.playWhenReady || shown == null || isOwn(shown))
 
 /** Now playing's pivots, in order. */
 private enum class PlayerPivot(val label: String) { Player("now playing"), UpNext("up next"), Lyrics("lyrics") }
@@ -162,19 +175,19 @@ private fun FullPlayer(
 
     val oneHanded = DueNorthTheme.hand.oneHanded
 
-    // One-handed: shuffle and repeat move down beside the arrow, in thumb's reach,
-    // which leaves the cover its full size.
+    // One-handed: shuffle and repeat move down beside the arrow, in thumb's reach.
     if (oneHanded) BottomStrip { Switches(state) }
 
     Column(modifier.fillMaxSize()) {
+        CoverAndSeekBar(state, song, Modifier.fillMaxWidth())
         PivotHeaders(
             pager = pager,
             labels = pivots.map { it.label },
             style = DueNorthTheme.type.pivot,
             gap = MusicLayout.PivotGap,
-            rowHeight = MusicLayout.ShelfPivotRowHeight,
+            rowHeight = MusicLayout.PlayerPivotRowHeight,
             // Two-handed: the arrow is at the end of this line, so the words dissolve before it.
-            modifier = (if (oneHanded) Modifier else Modifier.absolutePadding(right = ArrowSpace).fadingRightEdge(MusicLayout.ShelfPivotFade))
+            modifier = (if (oneHanded) Modifier else Modifier.absolutePadding(right = ArrowSpace).fadingRightEdge(MusicLayout.PivotFade))
                 .entrance(entrance, 0),
         ) { page ->
             scope.launch { if (fullMotion) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
@@ -210,8 +223,55 @@ private fun Modifier.fadingRightEdge(width: Dp): Modifier =
         }
 
 /**
- * The player page: the record shelf, then title, artist, status, position,
- * buttons and (two-handed) switches. The shelf takes the height the rest leaves.
+ * The cover, with the seek bar on its bottom edge and the times just under it:
+ *
+ *   │        cover         │
+ *   ━━━━━●━━━━━━━━━━━━━━━━━━  ← the bar is centred on the cover's edge, full width
+ *   1:32               -2:36
+ *                             ↕ CoverToPivots, from the cover to the pivots
+ */
+@Composable
+private fun CoverAndSeekBar(state: PlayerState, song: Song, modifier: Modifier) {
+    val player = appContainer().musicPlayer
+    val side = coverSide()
+    Box(modifier.height(side + MusicLayout.CoverToPivots)) {
+        WholeCover(
+            song = song,
+            previous = state.previous,
+            next = state.next,
+            queuePosition = state.queuePosition,
+            side = side,
+            onNext = player::next,
+            onPrevious = player::previousSong,
+            modifier = Modifier.align(Alignment.TopCenter), // narrower than the screen only on wide ones
+        )
+        StatusBarScrim()
+        // Time always runs left to right, even when the layout is mirrored.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Scrubber(state, onSeek = player::seekTo, modifier = Modifier.padding(top = side - MusicLayout.ScrubTouchHeight / 2))
+        }
+    }
+}
+
+/**
+ * Keeps the clock and battery readable on any cover: the theme's background colour,
+ * fading out just below them. The icons are light on dark and dark on light, so it always contrasts.
+ */
+@Composable
+private fun StatusBarScrim() {
+    val color = DueNorthTheme.colors.background.copy(alpha = MusicLayout.CoverScrimAlpha)
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(statusBar * MusicLayout.CoverScrimReach)
+            .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)))),
+    )
+}
+
+/**
+ * The player page, under the pivots: title, artist, status, buttons and
+ * (two-handed) switches.
  *
  * Skipping, the title moves the same way as the cover but only part of the
  * distance ([MusicMotion.TitleTrail]): the cover is "nearer", so it travels
@@ -226,41 +286,29 @@ private fun PlayerPage(
     modifier: Modifier,
 ) {
     val player = appContainer().musicPlayer
-    // Mirrored for the right hand, the shelf moves the other way, and the title goes with it.
+    // Mirrored for the right hand, the cover moves the other way, and the title goes with it.
     val mirror = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val trailPx = with(LocalDensity.current) { MusicMotion.TitleTrail.roundToPx() } * mirror
 
-    Column(modifier.padding(bottom = MusicLayout.NowPlayingBottom)) {
-        RecordShelf(
-            song = song,
-            previous = state.previous,
-            next = state.next,
-            queuePosition = state.queuePosition,
+    // Scrolls only if it must (very large text, a small phone); normally it all fits.
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset)
+            .padding(top = MusicLayout.PivotsToMeta, bottom = MusicLayout.NowPlayingBottom),
+    ) {
+        SongDetails(state, song, trailPx, onOpenAlbum, onOpenArtist)
+        Spacer(Modifier.height(MusicLayout.NowPlayingControlsGap))
+        Controls(
+            playing = state.playWhenReady,
+            onPrevious = player::previous,
+            onPlayPause = player::togglePlayPause,
             onNext = player::next,
-            onPrevious = player::previousSong,
-            modifier = Modifier.fillMaxWidth().weight(1f).padding(top = MusicLayout.ShelfGapTop, bottom = MusicLayout.ShelfGapBottom),
+            modifier = Modifier.fillMaxWidth(),
         )
-        // Scrolls only if it must (very large text); normally it all fits.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset),
-        ) {
-            SongDetails(state, song, trailPx, onOpenAlbum, onOpenArtist)
-            // Time always runs left to right, even when the layout is mirrored.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Scrubber(state, onSeek = player::seekTo)
-            }
-            Spacer(Modifier.height(MusicLayout.NowPlayingControlsGap))
-            Controls(
-                playing = state.playWhenReady,
-                onPrevious = player::previous,
-                onPlayPause = player::togglePlayPause,
-                onNext = player::next,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (!DueNorthTheme.hand.oneHanded) Switches(state)
+        if (!DueNorthTheme.hand.oneHanded) {
+            Spacer(Modifier.height(MusicLayout.NowPlayingSwitchesGap))
+            Switches(state)
         }
     }
 }
@@ -367,6 +415,9 @@ private fun Switches(state: PlayerState) {
 /**
  * The position bar. Tap or drag anywhere on it to seek; while dragging the
  * bar follows your finger and the seek happens when you let go.
+ *
+ * It runs edge to edge, where Android listens for its back swipe. systemGestureExclusion
+ * asks Android to leave this strip to us, so grabbing the dot at the start of a song seeks.
  */
 @Composable
 private fun Scrubber(state: PlayerState, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
@@ -386,6 +437,7 @@ private fun Scrubber(state: PlayerState, onSeek: (Long) -> Unit, modifier: Modif
             Modifier
                 .fillMaxWidth()
                 .height(MusicLayout.ScrubTouchHeight)
+                .systemGestureExclusion()
                 .onSizeChanged { barWidthPx = it.width }
                 .pointerInput(duration) {
                     detectTapGestures { pos -> onSeek((pos.x / size.width * duration).toLong()) }
@@ -413,12 +465,17 @@ private fun Scrubber(state: PlayerState, onSeek: (Long) -> Unit, modifier: Modif
                 .drawBehind {
                     val y = size.height / 2
                     val track = MusicLayout.ScrubTrack.toPx()
-                    drawLine(colors.text.copy(alpha = MusicLayout.FaintAlpha), Offset(0f, y), Offset(size.width, y), track)
+                    drawLine(colors.text.copy(alpha = MusicLayout.ScrubTrackAlpha), Offset(0f, y), Offset(size.width, y), track)
                     drawLine(colors.accent, Offset(0f, y), Offset(size.width * fraction, y), track)
-                    drawCircle(colors.text, radius = MusicLayout.ScrubThumb.toPx() / 2, center = Offset(size.width * fraction, y))
+                    // At either end the dot stops at the screen's edge instead of half leaving it.
+                    val radius = MusicLayout.ScrubThumb.toPx() / 2
+                    drawCircle(colors.text, radius, center = Offset((size.width * fraction).coerceIn(radius, size.width - radius), y))
                 },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text(formatTrackTime(shown), style = DueNorthTheme.type.status.tabular(), color = colors.textSecondary)
             Text("-" + formatTrackTime(duration - shown), style = DueNorthTheme.type.status.tabular(), color = colors.textSecondary)
         }

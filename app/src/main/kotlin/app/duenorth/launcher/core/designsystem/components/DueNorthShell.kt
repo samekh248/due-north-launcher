@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -84,11 +86,13 @@ import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.LocalReveal
+import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.RevealState
 import app.duenorth.launcher.core.designsystem.SportyType
 import app.duenorth.launcher.core.designsystem.SportyWords
 import app.duenorth.launcher.core.designsystem.ambientFrameRate
+import app.duenorth.launcher.core.designsystem.coverSide
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.rememberAmbientDrift
 import app.duenorth.launcher.core.designsystem.revealSource
@@ -117,8 +121,6 @@ data class ShellChrome(
     val marquee: String? = null,
     /** The ghost word drifts slowly sideways and back (now playing). Ambient motion only. */
     val ghostDrift: Boolean = false,
-    /** How far below the status bar the ghost word sits. It glides when this changes. */
-    val ghostTop: Dp = DueNorthLayout.GhostTop,
     /** The 30sp secondary word under the title ("apps", "look"). null hides it. */
     val section: String? = null,
     /** How many steps the title has slid left (panorama parallax). */
@@ -136,6 +138,8 @@ data class ShellChrome(
     /** Arrow points right (→ all apps) or left (← back). */
     val arrowPointsBack: Boolean = false,
     val arrowLabel: String,
+    /** Now playing's full-width cover is up: two-handed, the arrow glides down to sit under it. */
+    val arrowUnderCover: Boolean = false,
     /** A gear beside the arrow that opens settings (the music hub in a music mode, where home is hidden). */
     val settingsShortcut: Boolean = false,
     /** The mode dots at the top (home, or the music hub standing in for it). */
@@ -224,6 +228,15 @@ fun DueNorthShell(
     val stripZone = if (hand.oneHanded) DueNorthLayout.TapTarget + DueNorthLayout.ArrowGap else 0.dp
     val bottomStrip = remember { BottomStripState() }
 
+    // Two-handed, the arrow sits beside the section word; on now playing it glides down under the cover.
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val underCover = coverSide() + MusicLayout.CoverToPivots - statusBar // measured from below the status bar, like ArrowTop
+    val arrowTop = animateDpAsState(
+        targetValue = if (chrome.arrowUnderCover) underCover else DueNorthLayout.ArrowTop,
+        animationSpec = if (fullMotion) tween(DueNorthMotion.SCREEN_ENTER_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
+        label = "arrowTop",
+    )
+
     // The arrow shortcuts. If home goes away mid-gesture (a call comes in, say), close them.
     val menuState = rememberArrowMenuState()
     LaunchedEffect(arrowMenu == null) { if (arrowMenu == null) menuState.reset() }
@@ -249,23 +262,25 @@ fun DueNorthShell(
                 Box(Modifier.fillMaxSize().then(flipLayer)) {
                     SportyType(enabled = chrome.sporty) {
                         Marquee(chrome.marquee, sporty = chrome.sporty)
-                        chrome.ghostWord?.let { GhostWord(it, chrome, sporty = chrome.sporty) }
+                        GhostWord(chrome.ghostWord, chrome, sporty = chrome.sporty)
                     }
                 }
                 // revealSource: watches touches here so rows can light up near your finger (RevealLight.kt).
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).revealSource(reveal)) {
+                Box(Modifier.fillMaxSize().revealSource(reveal)) {
                     // Everything that mirrors fades and slides together during a hand switch.
                     Box(Modifier.fillMaxSize().then(flipLayer)) {
                         SportyType(enabled = chrome.sporty) {
-                            ShellTitle(chrome)
-                            SectionWord(chrome.section)
+                            Box(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
+                                ShellTitle(chrome)
+                                SectionWord(chrome.section)
+                            }
                         }
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                // Screens start level with the arrow. All but now playing then step
-                                // down to ContentTop with Modifier.belowHeader(), which also fades their edges.
-                                .padding(top = DueNorthLayout.HeaderTop)
+                                // Screens start at the very top, behind the status bar, so now playing's cover
+                                // can too. All others step down to ContentTop with Modifier.belowHeader(),
+                                // which also fades their edges.
                                 // Bottom padding = the larger of (gesture bar + arrow strip) and
                                 // (keyboard + bottom strip), so nothing ever hides behind either.
                                 .windowInsetsPadding(
@@ -284,7 +299,9 @@ fun DueNorthShell(
                             }
                         }
                         // Inside the mirrored layer: during a hand switch it fades and slides with the rows.
-                        SettingsGear(visible = chrome.settingsShortcut, hand = hand, onClick = onOpenSettings)
+                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                            SettingsGear(visible = chrome.settingsShortcut, hand = hand, onClick = onOpenSettings)
+                        }
                     }
                     // The empty space beside the arrow (only when nothing else uses the strip).
                     if (hand.oneHanded && onSwitchHand != null && bottomStrip.content == null) {
@@ -320,7 +337,7 @@ fun DueNorthShell(
                     menu = arrowMenu,
                     menuState = menuState,
                     modifier = Modifier
-                        .arrowPosition(hand, { flip.arrowSide.value }, WindowInsets.navigationBars)
+                        .arrowPosition(hand, { flip.arrowSide.value }, { arrowTop.value }, WindowInsets.navigationBars)
                         // Reduce motion: the arrow doesn't glide, it cross-fades with the rows.
                         .graphicsLayer { if (!fullMotion) alpha = flip.contentAlpha.value },
                 )
@@ -336,18 +353,20 @@ fun DueNorthShell(
  * Where the circled arrow sits. "Absolute" alignment and place() ignore the
  * mirrored layout direction, so "right" always means the screen's right.
  *
- *   off      → top right, beside the section word (mockup)
+ *   off      → on the right, [top] below the status bar: beside the section word
+ *              (mockup), or under now playing's cover
  *   one hand → along the bottom: [side] 0 = left corner (left thumb),
  *              1 = right corner (right thumb), in between while it glides
  */
-private fun Modifier.arrowPosition(hand: Hand, side: () -> Float, navigationBars: WindowInsets): Modifier {
+private fun Modifier.arrowPosition(hand: Hand, side: () -> Float, top: () -> Dp, navigationBars: WindowInsets): Modifier {
     // The 60dp tap target is centred on the 50dp circle.
     val inset = DueNorthLayout.ArrowEnd - tapSlack()
     if (hand == Hand.Both) {
         return this
             .fillMaxSize()
             .wrapContentSize(AbsoluteAlignment.TopRight)
-            .absoluteOffset(x = -inset, y = DueNorthLayout.ArrowTop - tapSlack())
+            // The lambda form reads top() while placing, so the glide recomposes nothing.
+            .absoluteOffset { IntOffset(x = -inset.roundToPx(), y = (top() - tapSlack()).roundToPx()) }
     }
     // A small custom layout: measure the arrow, then place it somewhere
     // between the two corners. side() is read while *placing*, so the glide
@@ -514,9 +533,9 @@ private fun SectionWord(section: String?) {
     }
 }
 
-/** The faint giant word (day of week, or settings section) behind the title. */
+/** The faint giant word (day of week, or settings section) behind the title. null: it leaves the way it came. */
 @Composable
-private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false) {
+private fun GhostWord(word: String?, chrome: ShellChrome, sporty: Boolean = false) {
     val drift = chrome.ghostDrift
     // Workout home: the mode's green instead of faint white (SportyWords).
     val colors = DueNorthTheme.colors
@@ -530,12 +549,6 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
     val driftProgress = rememberAmbientDrift(drifting, MusicMotion.GHOST_DRIFT_MS, driftTravelPx)
     // Moves at a different speed from the title: the difference reads as depth.
     val parallaxX = rememberParallaxX(chrome.parallax, chrome.ghostStep, chrome.liveParallax, "ghostParallax")
-    // Now playing lifts the word above its pivots. Reduce motion: it's simply there.
-    val liftedTop by animateDpAsState(
-        targetValue = chrome.ghostTop,
-        animationSpec = if (fullMotion) tween(DueNorthMotion.GHOST_ENTER_MS, easing = DueNorthMotion.EaseOutExpo) else snap(),
-        label = "ghostTop",
-    )
     // The word hangs off the "start" edge: left, or right when mirrored for the right hand.
     // It slides in from that edge (negative x is left), so it arrives from the side it's nearest.
     val fromStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
@@ -543,7 +556,8 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
     AnimatedContent(
         targetState = word,
         transitionSpec = {
-            if (fullMotion) {
+            // clip = false: leaving for "no word" shrinks this to nothing, which would slice the word off.
+            val change = if (fullMotion) {
                 (fadeIn(tween(DueNorthMotion.GHOST_ENTER_MS)) +
                     slideInHorizontally(tween(DueNorthMotion.GHOST_ENTER_MS, easing = DueNorthMotion.EaseOutExpo)) { slidePx }) togetherWith
                     (fadeOut(tween(DueNorthMotion.GHOST_EXIT_MS)) +
@@ -551,6 +565,7 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
             } else {
                 fadeIn(tween(DueNorthMotion.CROSSFADE_MS)) togetherWith fadeOut(tween(DueNorthMotion.CROSSFADE_MS))
             }
+            change using SizeTransform(clip = false)
         },
         label = "ghostWord",
         modifier = Modifier
@@ -559,9 +574,9 @@ private fun GhostWord(word: String, chrome: ShellChrome, sporty: Boolean = false
             .ambientFrameRate(drifting) // a 38 s pan needs ~60 frames a second, not 120 (FrameRate.kt)
             .graphicsLayer {
                 translationX = parallaxX() - driftProgress.value * MusicMotion.GhostDriftDistance.toPx()
-                translationY = (liftedTop - DueNorthLayout.GhostTop).toPx()
             },
     ) { text ->
+        if (text == null) return@AnimatedContent
         Text(
             text = text,
             style = DueNorthTheme.type.ghost,
@@ -778,15 +793,14 @@ fun Modifier.fadingEdges(top: Dp = DueNorthLayout.EdgeFade, bottom: Dp = DueNort
 
 /**
  * Where most screens' content goes: below the title and the arrow, dissolving
- * at its top and bottom edges. Now playing skips this and uses the arrow's own
- * line for its pivots.
- *
- *   HeaderTop  ─  now playing starts here      (level with the arrow)
- *   ContentTop ─  everything else starts here
+ * at its top and bottom edges. Now playing skips this while its cover is up:
+ * the cover starts at the very top of the screen, behind the status bar.
  */
+@Composable
 fun Modifier.belowHeader(): Modifier =
     fillMaxSize()
-        .padding(top = DueNorthLayout.ContentTop - DueNorthLayout.HeaderTop)
+        .windowInsetsPadding(WindowInsets.statusBars)
+        .padding(top = DueNorthLayout.ContentTop)
         .fadingEdges()
 
 /** Raised-screen bevel (spec: inset 4/4/8 highlight + inset −4/−4/10 shadow). */
