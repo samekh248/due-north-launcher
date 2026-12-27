@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -47,10 +48,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
@@ -256,16 +259,19 @@ fun ActionWord(label: String, icon: ImageVector, onClick: () -> Unit, modifier: 
 @Composable
 fun SwitchWord(name: String, value: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = DueNorthTheme.colors
-    Row(
-        modifier
-            .heightIn(min = MusicLayout.ActionHeight)
-            .clickable(onClickLabel = "change $name", role = Role.Switch, onClick = onClick)
-            .padding(horizontal = MusicLayout.ActionPaddingBare),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MusicLayout.SwitchWordGap),
-    ) {
-        Text(name, style = DueNorthTheme.type.switchWordSmall, color = colors.text)
-        Text(value, style = DueNorthTheme.type.switchWordSmall, color = if (on) colors.accentText else colors.textSecondary)
+    // "shuffle off", never "off shuffle", when right-handed mode mirrors the layout.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier
+                .heightIn(min = MusicLayout.ActionHeight)
+                .clickable(onClickLabel = "change $name", role = Role.Switch, onClick = onClick)
+                .padding(horizontal = MusicLayout.ActionPaddingBare),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MusicLayout.SwitchWordGap),
+        ) {
+            Text(name, style = DueNorthTheme.type.switchWordSmall, color = colors.text)
+            Text(value, style = DueNorthTheme.type.switchWordSmall, color = if (on) colors.accentText else colors.textSecondary)
+        }
     }
 }
 

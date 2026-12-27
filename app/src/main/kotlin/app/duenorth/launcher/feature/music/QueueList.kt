@@ -49,8 +49,8 @@ import kotlin.math.roundToInt
  * Up next: what plays after this song. Now playing's middle pivot.
  *
  *   UP NEXT · 10 SONGS            clear
- *   gravel and gold               ═      ← drag ═ to reorder
- *   the long road                 ═      ← press and hold a row to remove it
+ *   [▪] gravel and gold           ═      ← drag ═ to reorder
+ *   [▪] the long road             ═      ← press and hold a row to remove it
  *
  * Every change is optimistic: the list updates the moment you let go.
  */
@@ -171,7 +171,9 @@ private fun QueueRow(
             }
             .padding(start = DueNorthLayout.RowInset),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MusicLayout.ArtTextGap),
     ) {
+        AlbumArt(entry.song.artworkKey, entry.song.album, Modifier.size(MusicLayout.ArtTiny), rounded = false)
         Column(Modifier.weight(1f)) {
             Text(entry.song.title.lowercase(), style = type.itemNameSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(entry.song.artist.lowercase(), style = type.status, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)

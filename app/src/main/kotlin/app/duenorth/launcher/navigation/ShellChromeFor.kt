@@ -2,6 +2,7 @@ package app.duenorth.launcher.navigation
 
 import androidx.compose.runtime.FloatState
 import androidx.navigation3.runtime.NavKey
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.MusicMotion
 import app.duenorth.launcher.core.designsystem.components.ShellChrome
 import app.duenorth.launcher.feature.music.MusicPivot
@@ -89,9 +90,10 @@ fun shellChromeFor(
             arrowPointsBack = true, arrowLabel = "back",
         )
         // Now playing: no title or section word (its own pivots say "now playing");
-        // the artist's name drifts across the top, above the art.
+        // the artist's name drifts across the top, above the pivots.
         is NowPlayingRoute -> ShellChrome(
             title = null, ghostWord = ghost(music.artist), ghostDrift = true,
+            ghostTop = DueNorthLayout.GhostTopRaised,
             arrowPointsBack = true, arrowLabel = "back",
         )
         is SettingsRoute -> ShellChrome(

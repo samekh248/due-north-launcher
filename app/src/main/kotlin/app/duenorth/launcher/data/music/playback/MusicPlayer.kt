@@ -53,6 +53,13 @@ data class PlayerState(
     val sampledAtMs: Long = 0,
     val durationMs: Long = 0,
     val upNext: List<QueueEntry> = emptyList(),
+    /**
+     * The songs either side of this one, for now playing's record shelf. In play
+     * order, and with repeat on they wrap round (after the last comes the first).
+     * null = nothing on that side.
+     */
+    val previous: Song? = null,
+    val next: Song? = null,
     val queueSize: Int = 0,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.Off,
@@ -164,6 +171,9 @@ class MusicPlayer(
 
     /** Restarts the song if you're more than 3 s in, otherwise goes to the previous one. */
     fun previous() = withController { it.seekToPrevious() }
+
+    /** Always goes to the previous song: on the record shelf you've already pulled its cover into view. */
+    fun previousSong() = withController { it.seekToPreviousMediaItem() }
 
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
 
@@ -354,6 +364,8 @@ class MusicPlayer(
             sampledAtMs = SystemClock.elapsedRealtime(),
             durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: current?.durationMs ?: 0,
             upNext = upNext(c, timeline),
+            previous = neighbour(c, c.previousMediaItemIndex),
+            next = neighbour(c, c.nextMediaItemIndex),
             queueSize = c.mediaItemCount,
             shuffle = c.shuffleModeEnabled,
             repeat = when (c.repeatMode) {
@@ -364,6 +376,10 @@ class MusicPlayer(
             problem = c.playerError?.let { "can't play this one right now" },
         )
     }
+
+    /** The song at [index], or null if there's none there (or it's the current one, on repeat). */
+    private fun neighbour(c: MediaController, index: Int): Song? =
+        if (index == C.INDEX_UNSET || index == c.currentMediaItemIndex) null else songFor(c.getMediaItemAt(index))
 
     /**
      * The songs after the current one, in PLAY order (which differs from

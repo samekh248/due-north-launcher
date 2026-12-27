@@ -64,8 +64,8 @@ object MusicLayout {
     val LyricGap = 14.dp
     val LyricFocusOffset = 96.dp
 
-    /** Queue rows. */
-    val QueueRowHeight = 58.dp
+    /** Queue rows: a small cover ([ArtTiny]), title and artist. */
+    val QueueRowHeight = 68.dp
     /** The drag handle on each queue row. */
     val GripGlyph = 22.dp
     /** "clear" beside the up next label: a small word with a full-size touch area. */
@@ -137,27 +137,35 @@ object MusicLayout {
     val PickerRowGap = 12.dp
 
     /**
-     * Now playing (panorama), top to bottom:
+     * Now playing (the record shelf), top to bottom:
      *
-     *   ░░░░░░░░ art band ░░░░░░░░   ← edge to edge, fills what's left, pans slowly
-     *   now playing  up next  lyrics ← pivots (PivotRowHeight)
-     *   [ page ]                     ← NowPlayingPageHeight: the player, the queue, or lyrics
-     *
-     * The player page:
-     *   title / artist · album / status   ↕ NowPlayingScrubberGap
-     *   ━━━━━●━━━━━                       ↕ NowPlayingControlsGap
-     *   ⏮  ( ▶ )  ⏭                       ← ControlsGap between buttons
-     *   shuffle off  repeat off           ← SwitchRowGap
-     *                                     ↕ NowPlayingBottom
-     *
-     * The cover is drawn this much wider than the screen so it can pan without showing an edge.
+     *   now playing  up next  lyrics (←) ← pivots, level with the arrow (ShelfPivotRowHeight)
+     *                                    ↕ ShelfGapTop
+     *   ┌───────────┐ ┌───                ← the shelf: this cover whole, the next one peeking in.
+     *   │   cover   │ │ next                 It takes the height that's left, up to
+     *   └───────────┘ └───                   ShelfCoverFraction of the width
+     *                                    ↕ ShelfGapBottom
+     *   title / artist · album / status  ← at least NowPlayingMetaHeight, so a two-line
+     *   ━━━━━●━━━━━                        title doesn't push the buttons down
+     *                                    ↕ NowPlayingControlsGap
+     *   ⏮  ( ▶ )  ⏭                      ← ControlsGap between buttons
+     *   shuffle off  repeat off          ← SwitchRowGap (one-handed: beside the arrow instead)
+     *                                    ↕ NowPlayingBottom
      */
-    const val PanoramaArtOverscan = 1.18f
-    val NowPlayingPageHeight = 300.dp
-    /** Space between the art band and the pivot words. */
-    val PanoramaBandGap = 8.dp
-    val NowPlayingScrubberGap = 10.dp
-    val NowPlayingControlsGap = 6.dp
+    val ShelfPivotRowHeight = 50.dp // the arrow's circle, so the words line up with it
+    /** The pivot words dissolve over this width before they reach the arrow. */
+    val ShelfPivotFade = 48.dp
+    val ShelfGapTop = 20.dp
+    val ShelfGapBottom = 18.dp
+    const val ShelfCoverFraction = 0.767f
+    /** Between two covers on the shelf. */
+    val ShelfCoverGap = 16.dp
+    /** A cover waiting its turn: a little smaller and half faded, so the playing one leads. */
+    const val ShelfRestScale = 0.9f
+    const val ShelfRestAlpha = 0.5f
+    val NowPlayingMetaHeight = 126.dp
+    val NowPlayingTitleGap = 4.dp
+    val NowPlayingControlsGap = 2.dp
     val NowPlayingBottom = 8.dp
     val ControlsGap = 36.dp
     val SwitchRowGap = 24.dp
@@ -206,11 +214,17 @@ object MusicMotion {
      */
     val PanoramaTitleStep = 24.dp
     val PanoramaGhostStep = 64.dp
-    /** The cover pans slowly left and right behind now playing (ambient motion only). */
-    const val ART_PAN_MS = 24_000
     /**
-     * Skipping: the old cover slides a whole screen width out and the new one
-     * slides in, while the title trails it by this much (parallax).
+     * The record shelf: let go past this share of a cover's width (or flick faster
+     * than this many dp per second) to change song. Less than that springs back.
+     */
+    const val SHELF_SKIP_FRACTION = 0.25f
+    val ShelfFlick = 500.dp
+    /** With no cover on that side, the shelf only gives this much under your finger. */
+    const val SHELF_RESISTANCE = 0.3f
+    /**
+     * Skipping: the shelf moves along by one cover, while the title trails it by
+     * this much (parallax).
      */
     val TitleTrail = 160.dp
 }
@@ -231,9 +245,9 @@ val DueNorthTypography.pivotLarge: TextStyle
 val DueNorthTypography.albumTitle: TextStyle
     get() = nowPlayingTitle.copy(fontSize = 40.sp, lineHeight = 43.sp, letterSpacing = (-1).sp)
 
-/** Song title on now playing: 34sp Light. */
+/** Song title on now playing: 36sp Light. */
 val DueNorthTypography.nowPlayingSong: TextStyle
-    get() = nowPlayingTitle.copy(fontSize = 34.sp, lineHeight = 37.sp, letterSpacing = (-0.8).sp)
+    get() = nowPlayingTitle.copy(fontSize = 36.sp, lineHeight = 39.sp, letterSpacing = (-0.9).sp)
 
 /** Secondary line under big titles (artist, album): 20sp Light. */
 val DueNorthTypography.byline: TextStyle get() = switchWord.copy(fontWeight = itemNameSmall.fontWeight)

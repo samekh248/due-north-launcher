@@ -34,6 +34,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -47,6 +49,7 @@ import app.duenorth.launcher.core.designsystem.TimerMotion
 import app.duenorth.launcher.core.designsystem.components.DueNorthShell
 import app.duenorth.launcher.core.designsystem.components.ModeSwitcher
 import app.duenorth.launcher.core.designsystem.components.acrylicFrost
+import app.duenorth.launcher.core.designsystem.components.belowHeader
 import app.duenorth.launcher.core.designsystem.swipeToNavigate
 import app.duenorth.launcher.core.util.rememberDayWord
 import app.duenorth.launcher.data.background.rememberBackgroundImage
@@ -182,12 +185,15 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     // Your own photo behind the glass, if you picked one (settings › look).
     val photo = rememberBackgroundImage(container.backgroundImage, settings.backgroundImage)
 
-    // settings › look › album art behind the glass: while music plays, its cover
-    // takes the photo's place (it's blurred by the glass, so a modest size is plenty).
+    // The playing song's cover takes the photo's place behind the glass (it's blurred,
+    // so a modest size is plenty):
+    //   on now playing  always, paused too, so the page takes its colours from the music
+    //   elsewhere       while music plays, if settings › look › album art is on
     // The same trick: only "what's playing right now, if the setting is on".
     val nowPlayingState = container.nowPlaying.nowPlaying.collectAsStateWithLifecycle()
-    val playingSong by remember(settings.albumArtBackground) {
-        derivedStateOf { nowPlayingState.value?.takeIf { settings.albumArtBackground && it.isPlaying } }
+    val onNowPlaying = backStack.last() == NowPlayingRoute
+    val playingSong by remember(settings.albumArtBackground, onNowPlaying) {
+        derivedStateOf { nowPlayingState.value?.takeIf { onNowPlaying || (settings.albumArtBackground && it.isPlaying) } }
     }
     val albumArt = rememberNowPlayingArt(playingSong, ALBUM_ART_BACKGROUND_PX)
     val backgroundImage = albumArt ?: photo
@@ -294,7 +300,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                 if (panSideways) panTransition(fullMotion, forward = false) else screenTransition(fullMotion)
                             },
                             entryProvider = entryProvider {
-                                entry<HomeRoute> {
+                                screen<HomeRoute> {
                                     // Switching modes swaps home's rows (ModeMotion): the old ones slip
                                     // left and fade, then the new mode's glide in and rise into place.
                                     // Each side draws its own mode, so the leaving rows stay as they were.
@@ -326,7 +332,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         }
                                     }
                                 }
-                                entry<AllAppsRoute> { route ->
+                                screen<AllAppsRoute> { route ->
                                     SwipeHome(swipeHome) {
                                         AllAppsScreen(
                                             focusSearch = route.focusSearch,
@@ -336,7 +342,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         )
                                     }
                                 }
-                                entry<MusicRoute> {
+                                screen<MusicRoute> {
                                     MusicHubScreen(
                                         pivot = musicPivot,
                                         onPivotChange = { musicPivot = it },
@@ -348,17 +354,17 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         onOpenNowPlaying = navigator::openNowPlaying,
                                     )
                                 }
-                                entry<DownloadsRoute> {
+                                screen<DownloadsRoute> {
                                     DownloadsScreen(
                                         onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
                                         onOpenNowPlaying = navigator::openNowPlaying,
                                         onOpenActive = { navigator.open(ActiveDownloadsRoute) },
                                     )
                                 }
-                                entry<ActiveDownloadsRoute> {
+                                screen<ActiveDownloadsRoute> {
                                     ActiveDownloadsScreen(onOpenNowPlaying = navigator::openNowPlaying)
                                 }
-                                entry<PlaylistRoute> { route ->
+                                screen<PlaylistRoute> { route ->
                                     PlaylistScreen(
                                         playlistId = route.id,
                                         onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
@@ -368,7 +374,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         onOpenActiveDownloads = { navigator.open(ActiveDownloadsRoute) },
                                     )
                                 }
-                                entry<AlbumRoute> { route ->
+                                screen<AlbumRoute> { route ->
                                     AlbumScreen(
                                         albumId = route.albumId,
                                         onOpenArtist = { navigator.open(ArtistRoute(it)) },
@@ -376,13 +382,14 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         onOpenActiveDownloads = { navigator.open(ActiveDownloadsRoute) },
                                     )
                                 }
-                                entry<ArtistRoute> { route ->
+                                screen<ArtistRoute> { route ->
                                     ArtistScreen(
                                         name = route.name,
                                         onOpenAlbum = { navigator.open(AlbumRoute(it.id, it.title, it.artist)) },
                                         onOpenNowPlaying = navigator::openNowPlaying,
                                     )
                                 }
+                                // entry, not screen: it starts level with the arrow (its pivots share that line).
                                 entry<NowPlayingRoute> {
                                     NowPlayingScreen(
                                         onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },
@@ -390,14 +397,14 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         onOpenLibrary = navigator::openMusic,
                                     )
                                 }
-                                entry<SettingsRoute> {
+                                screen<SettingsRoute> {
                                     SwipeHome(swipeHome) { SettingsScreen(
                                         onOpenCategory = { navigator.open(SettingsCategoryRoute(it)) },
                                         onOpenDownloads = { navigator.open(DownloadsRoute) },
                                         onOpenActiveDownloads = { navigator.open(ActiveDownloadsRoute) },
                                     ) }
                                 }
-                                entry<SettingsCategoryRoute> { route ->
+                                screen<SettingsCategoryRoute> { route ->
                                     SwipeHome(swipeHome) { SettingsCategoryScreen(
                                         category = route.category,
                                         onOpenDownloads = { navigator.open(DownloadsRoute) },
@@ -412,6 +419,11 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
         }
         WorkoutTimerOverlay(frost = { timerFrost })
     }
+}
+
+/** A destination whose content starts below the title and the arrow: every screen but now playing. */
+private inline fun <reified K : NavKey> EntryProviderScope<NavKey>.screen(noinline content: @Composable (K) -> Unit) {
+    entry<K> { route -> Box(Modifier.belowHeader()) { content(route) } }
 }
 
 /**

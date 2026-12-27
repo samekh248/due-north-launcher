@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
  *   │  12 ─ title (not on home)        │
  *   │  12 ─ scrolling text (home only) │
  *   │  88 ─ ghost word (behind)        │
- *   │ 114 ─            (→) arrow       │
+ *   │ 114 ─            (→) arrow       │ ← now playing's content starts here
  *   │ 120 ─ section label              │
  *   │ 176 ─ content (rows)             │
  *   │ ...                              │
@@ -66,6 +66,10 @@ object DueNorthLayout {
     /** One-handed: clear space between the last row and the top of the arrow. */
     val ArrowGap = 32.dp
     val ContentTop = 176.dp
+    /** Now playing has no title, so it starts level with the arrow: its pivots share that line. */
+    val HeaderTop = ArrowTop
+    /** ...and its ghost word sits higher, above the pivots. */
+    val GhostTopRaised = 6.dp
 
     // The circled arrow.
     val ArrowCircle = 50.dp

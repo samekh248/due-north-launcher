@@ -1,5 +1,6 @@
 package app.duenorth.launcher.navigation
 
+import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,5 +57,13 @@ class ShellChromeForTest {
         assertTrue(shellChromeFor(HomeRoute, "sunday", true, sportyHome = true).sporty)
         assertFalse(shellChromeFor(HomeRoute, "sunday", true).sporty)
         assertFalse(shellChromeFor(SettingsRoute, "sunday", true, sportyHome = true).sporty)
+    }
+
+    @Test
+    fun `now playing lifts the artist's name above its pivots, other screens don't`() {
+        val nowPlaying = shellChromeFor(NowPlayingRoute, "sunday", true, music = MusicChrome(artist = "Harbor & Pine"))
+        assertEquals("harbor & pine", nowPlaying.ghostWord)
+        assertEquals(DueNorthLayout.GhostTopRaised, nowPlaying.ghostTop)
+        assertEquals(DueNorthLayout.GhostTop, shellChromeFor(MusicRoute, "sunday", true).ghostTop)
     }
 }
