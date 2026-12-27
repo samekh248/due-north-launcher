@@ -44,6 +44,8 @@ object MusicLayout {
 
     /** Now playing scrubber. */
     val ScrubTrack = 3.dp
+    /** The part still to play: stronger than other faint lines, because a cover is behind half of it. */
+    const val ScrubTrackAlpha = 0.4f
     val ScrubThumb = 14.dp
     val ScrubTouchHeight = 32.dp
     val PlayButtonLarge = 72.dp
@@ -167,7 +169,7 @@ object MusicLayout {
      * The clock and battery sit on top of the cover. The theme's background colour fades
      * down behind them, from this opacity to nothing, over this many status bar heights.
      */
-    const val CoverScrimAlpha = 0.5f
+    const val CoverScrimAlpha = 0.6f
     const val CoverScrimReach = 1.6f
     val NowPlayingMetaHeight = 140.dp
     val NowPlayingTitleGap = 4.dp

@@ -67,21 +67,18 @@ at() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sleep 3; at 1140 2700 1; adb shell settings put system screen_off_timeout 1800000
 steps() { adb shell "input motionevent DOWN $1 $3; input motionevent MOVE $(( ($1*3+$2)/4 )) $3; input motionevent MOVE $(( ($1+$2)/2 )) $3; input motionevent MOVE $2 $3; input motionevent UP $2 $3"; sleep 2; }
 half() { adb shell "input motionevent DOWN $1 $3; input motionevent MOVE $(( ($1*3+$2)/4 )) $3; input motionevent MOVE $2 $3"; sleep 1; shot $4; adb shell input motionevent CANCEL $2 $3; sleep 2; }
+steps() { adb shell "input motionevent DOWN $1 $3; input motionevent MOVE $(( ($1*3+$2)/4 )) $3; input motionevent MOVE $(( ($1+$2)/2 )) $3; input motionevent MOVE $2 $3; input motionevent UP $2 $3"; sleep 2; }
 at 469 2711 4; shot 03-light
-setup "hand=s:Both" "theme_mode=s:Dark"
-adb shell settings put global animator_duration_scale 6
-(timeout 20 adb shell screenrecord --time-limit 7 --size 640x1428 /data/local/tmp/open.mp4) & sleep 2; adb shell input tap 469 2711; wait $!
-adb pull /data/local/tmp/open.mp4 shots/open.mp4; ffmpeg -loglevel error -y -i shots/open.mp4 -vf "fps=4,scale=200:-1,tile=9x3" -frames:v 1 shots/04-open.png
-adb shell settings put global animator_duration_scale 1; sleep 3
-shot 05-player; half 1000 500 700 06-pull-next; half 300 800 700 07-pull-prev
-steps 300 900 700; shot 08-back; steps 300 900 700; shot 09-back; steps 1000 400 700; shot 10-next
-steps 60 900 1282; shot 11-seek
-at 740 1506 3; shot 12-up-next; adb shell input swipe 1000 2200 200 2200 400; sleep 3; shot 13-lyrics
-adb shell input swipe 300 2200 1100 2200 400; sleep 2
-at 1140 1506 3; shot 14-back-in-hub
-setup "hand=s:Right" "theme_mode=s:Dark"; at 811 2393 4; shot 15-right; steps 300 900 700; shot 16-right-next
-setup "hand=s:Left" "theme_mode=s:Light"; at 811 2393 4; shot 17-left
-adb shell input keyevent KEYCODE_BACK; sleep 2; shot 18-left-hub
+adb shell dumpsys window | grep -i "exclusion" | head -20
+at 640 1290 2; shot 04-tap-seek
+steps 640 1000 1290; shot 05-drag-seek
+steps 60 500 1290; shot 06-edge-drag-seek
+at 640 2210 3; at 640 2210 2; shot 07-played-paused
+at 900 1290 2; shot 08-tap-seek-prepared
+steps 60 500 1290; shot 09-edge-drag-prepared
+steps 1000 300 700; shot 10-next
+at 740 1506 3; at 540 1506 3; shot 11-lyrics
+setup "hand=s:Both" "theme_mode=s:Dark"; at 469 2711 4; at 640 1290 2; shot 12-dark
 python3 - <<'PY'
 import base64, glob, subprocess
 for f in sorted(glob.glob("shots/*.png")):

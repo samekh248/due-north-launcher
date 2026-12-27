@@ -465,7 +465,7 @@ private fun Scrubber(state: PlayerState, onSeek: (Long) -> Unit, modifier: Modif
                 .drawBehind {
                     val y = size.height / 2
                     val track = MusicLayout.ScrubTrack.toPx()
-                    drawLine(colors.text.copy(alpha = MusicLayout.FaintAlpha), Offset(0f, y), Offset(size.width, y), track)
+                    drawLine(colors.text.copy(alpha = MusicLayout.ScrubTrackAlpha), Offset(0f, y), Offset(size.width, y), track)
                     drawLine(colors.accent, Offset(0f, y), Offset(size.width * fraction, y), track)
                     // At either end the dot stops at the screen's edge instead of half leaving it.
                     val radius = MusicLayout.ScrubThumb.toPx() / 2
