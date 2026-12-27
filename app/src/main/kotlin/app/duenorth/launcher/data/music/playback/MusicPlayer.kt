@@ -175,7 +175,12 @@ class MusicPlayer(
     /** Always goes to the previous song: swiping, you've already pulled its cover into view. */
     fun previousSong() = withController { it.seekToPreviousMediaItem() }
 
-    fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
+    /**
+     * Names the queue position as well as the time. A plain seekTo(ms) is ignored until the
+     * song has loaded (the player doesn't know yet that it can seek in it), and after a
+     * restart nothing loads until you press play. See [restore].
+     */
+    fun seekTo(positionMs: Long) = withController { it.seekTo(it.currentMediaItemIndex, positionMs) }
 
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
 

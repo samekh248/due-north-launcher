@@ -68,17 +68,11 @@ sleep 3; at 1140 2700 1; adb shell settings put system screen_off_timeout 180000
 steps() { adb shell "input motionevent DOWN $1 $3; input motionevent MOVE $(( ($1*3+$2)/4 )) $3; input motionevent MOVE $(( ($1+$2)/2 )) $3; input motionevent MOVE $2 $3; input motionevent UP $2 $3"; sleep 2; }
 half() { adb shell "input motionevent DOWN $1 $3; input motionevent MOVE $(( ($1*3+$2)/4 )) $3; input motionevent MOVE $2 $3"; sleep 1; shot $4; adb shell input motionevent CANCEL $2 $3; sleep 2; }
 steps() { adb shell "input motionevent DOWN $1 $3; input motionevent MOVE $(( ($1*3+$2)/4 )) $3; input motionevent MOVE $(( ($1+$2)/2 )) $3; input motionevent MOVE $2 $3; input motionevent UP $2 $3"; sleep 2; }
-at 469 2711 4; shot 03-light
-adb shell dumpsys window | grep -i "exclusion" | head -20
+setup "hand=s:Both" "theme_mode=s:Dark"; at 469 2711 4; shot 03-restored
 at 640 1290 2; shot 04-tap-seek
-steps 640 1000 1290; shot 05-drag-seek
-steps 60 500 1290; shot 06-edge-drag-seek
-at 640 2210 3; at 640 2210 2; shot 07-played-paused
-at 900 1290 2; shot 08-tap-seek-prepared
-steps 60 500 1290; shot 09-edge-drag-prepared
-steps 1000 300 700; shot 10-next
-at 740 1506 3; at 540 1506 3; shot 11-lyrics
-setup "hand=s:Both" "theme_mode=s:Dark"; at 469 2711 4; at 640 1290 2; shot 12-dark
+adb shell "input motionevent DOWN 640 1290; input motionevent MOVE 750 1290; input motionevent MOVE 900 1290; input motionevent UP 900 1290"; sleep 2; shot 05-drag-seek
+at 640 2210 5; shot 06-playing; at 640 2210 2; shot 07-paused
+at 740 1506 3; shot 08-up-next
 python3 - <<'PY'
 import base64, glob, subprocess
 for f in sorted(glob.glob("shots/*.png")):
