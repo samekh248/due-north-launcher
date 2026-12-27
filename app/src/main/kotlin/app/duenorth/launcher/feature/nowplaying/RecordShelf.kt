@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -99,7 +100,8 @@ internal fun RecordShelf(
     }
     LaunchedEffect(slide) { slide.settle(this) }
 
-    BoxWithConstraints(modifier) {
+    // Clipped to its page: the peeking cover reaches past the edge, and up next is right there.
+    BoxWithConstraints(modifier.clipToBounds()) {
         val side = minOf(maxWidth * MusicLayout.ShelfCoverFraction, maxHeight)
         val stepPx = with(LocalDensity.current) { (side + MusicLayout.ShelfCoverGap).toPx() }
         val flickPx = with(LocalDensity.current) { MusicMotion.ShelfFlick.toPx() }

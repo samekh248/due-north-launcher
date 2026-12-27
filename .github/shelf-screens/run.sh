@@ -66,16 +66,21 @@ tap "northern lights" 3; shot 02-mini
 at() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sleep 3; at 1140 2700 1; adb shell settings put system screen_off_timeout 1800000
 setup "hand=s:Both" "theme_mode=s:Dark"; shot 03-hub; at 469 2711 4; shot 04-player
-(adb shell input swipe 900 1000 450 1000 2500) & sleep 1.7; shot 05-mid-swipe; wait $!; sleep 2; shot 06-swiped
-adb shell input swipe 300 1000 1000 1000 1200; sleep 2; shot 07-slow-back
-adb shell input swipe 1000 1000 300 1000 300; sleep 2; shot 08-quick-next
-adb shell input swipe 300 1000 1000 1000 300; sleep 2; shot 09-quick-back
-adb shell input swipe 300 1000 700 1000 80; sleep 2; shot 10-flick-back
-at 330 2505 2; shot 11-prev-button
-at 1250 1200 2; shot 12-tap-peek
-at 330 2505 2; at 740 557 3; shot 13-up-next
-setup "hand=s:Right" "theme_mode=s:Dark"; at 811 2393 4; shot 14-right
-adb shell input swipe 300 1000 1000 1000 300; sleep 2; shot 15-right-quick-next
+at 740 557 3; shot 05-up-next; at 100 557 3
+adb shell settings put system pointer_location 1; sleep 2
+quick() { adb shell input swipe $1 1000 $2 1000 $3; sleep 2; shot $4; }
+quick 300 1000 300 06-back-300
+quick 300 700 80 07-back-flick
+quick 1000 300 300 08-next-300
+quick 1000 600 80 09-next-flick
+quick 1000 600 80 10-next-flick
+quick 300 700 150 11-back-flick
+adb shell "input motionevent DOWN 300 1000; input motionevent MOVE 400 1000; input motionevent MOVE 600 1000; input motionevent MOVE 800 1000; input motionevent UP 800 1000"; sleep 2; shot 12-back-steps
+setup "hand=s:Right" "theme_mode=s:Dark"; at 811 2393 4; shot 13-right
+adb shell "input motionevent DOWN 300 1000; input motionevent MOVE 400 1000; input motionevent MOVE 600 1000; input motionevent MOVE 800 1000; input motionevent UP 800 1000"; sleep 2; shot 14-right-next-steps
+quick 300 1000 300 15-right-next-300
+quick 1000 300 300 16-right-back-300
+quick 300 700 80 17-right-next-flick
 python3 - <<'PY'
 import base64, glob, subprocess
 for f in sorted(glob.glob("shots/*.png")):
