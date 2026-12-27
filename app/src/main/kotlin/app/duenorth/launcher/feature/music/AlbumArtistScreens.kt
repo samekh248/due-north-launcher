@@ -5,7 +5,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,13 +31,13 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
 import app.duenorth.launcher.core.designsystem.MusicLayout
 import app.duenorth.launcher.core.designsystem.albumTitle
 import app.duenorth.launcher.core.designsystem.byline
-import app.duenorth.launcher.core.designsystem.components.SectionLabel
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.icons.MusicIcons
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.music.library.Album
 import app.duenorth.launcher.data.music.library.LibraryState
+import app.duenorth.launcher.data.music.library.albumDetailFor
 import app.duenorth.launcher.data.music.library.formatLongDuration
 import app.duenorth.launcher.data.music.library.formatTrackTime
 import app.duenorth.launcher.data.music.library.songCount
@@ -142,8 +143,15 @@ fun AlbumScreen(
 }
 
 /**
- * One artist: their albums as a strip, then every song A–Z.
+ * One artist: their albums, newest first. Tap one for its songs.
  * (The shell shows their name as the giant ghost word.)
+ *
+ *   harbor & pine
+ *   3 albums · 31 songs              ← accent: data
+ *   ( ▶ play all )  ⤮ shuffle        ← album by album
+ *   [ art ]        [ art ]
+ *   the long road  salt air
+ *   2024 · 12 songs  2021 · 9 songs
  */
 @Composable
 fun ArtistScreen(name: String, onOpenAlbum: (Album) -> Unit, onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
@@ -162,55 +170,43 @@ fun ArtistScreen(name: String, onOpenAlbum: (Album) -> Unit, onOpenNowPlaying: (
     val menus = rememberMusicMenus()
 
     Column(modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f), contentPadding = listPadding()) {
-            item(key = "header") {
-                Column(Modifier.padding(horizontal = DueNorthLayout.RowInset).entrance(entrance, 0)) {
-                    Text(artist.name.lowercase(), style = type.albumTitle, color = colors.text, modifier = Modifier.semantics { heading() })
-                    Text(artistStatus(artist.albums.size, artist.songs.size), style = type.status, color = colors.accentText)
-                }
-            }
-            item(key = "actions") {
-                Row(Modifier.padding(vertical = MusicLayout.ActionRowPadding).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap)) {
-                    ActionWord("play all", DueNorthIcons.Play, ringed = true, onClick = {
-                        musicPlayer.play(artist.songs)
-                        onOpenNowPlaying()
-                    })
-                    ActionWord("shuffle", MusicIcons.Shuffle, onClick = {
-                        musicPlayer.play(artist.songs, shuffle = true)
-                        onOpenNowPlaying()
-                    })
-                }
-            }
-            if (artist.albums.isNotEmpty()) {
-                item(key = "albums-label") { SectionLabel("albums", Modifier.entrance(entrance, 2)) }
-                item(key = "albums") {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(MusicLayout.StripGap),
-                        contentPadding = PaddingValues(horizontal = DueNorthLayout.RowInset, vertical = MusicLayout.StripPaddingY),
-                        modifier = Modifier.entrance(entrance, 3),
-                    ) {
-                        items(artist.albums, key = { it.id }) { album ->
-                            Box {
-                                AlbumTile(album, MusicLayout.ArtSmall, onClick = { onOpenAlbum(album) }, onLongClick = { menus.openFor = "album-${album.id}" })
-                                if (menus.openFor == "album-${album.id}") AlbumMenu(album, menus, onOpenArtist = null)
-                            }
-                        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.weight(1f),
+            contentPadding = listPadding(),
+            horizontalArrangement = Arrangement.spacedBy(MusicLayout.GridGapX),
+            verticalArrangement = Arrangement.spacedBy(MusicLayout.GridGapY),
+        ) {
+            // The header spans both columns ("maxLineSpan" = the whole row).
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    Column(Modifier.padding(horizontal = DueNorthLayout.RowInset).entrance(entrance, 0)) {
+                        Text(artist.name.lowercase(), style = type.albumTitle, color = colors.text, modifier = Modifier.semantics { heading() })
+                        Text(artistStatus(artist.albums.size, artist.songs.size), style = type.status, color = colors.accentText)
+                    }
+                    Row(Modifier.padding(top = MusicLayout.ActionRowPadding).entrance(entrance, 1), horizontalArrangement = Arrangement.spacedBy(MusicLayout.ActionRowGap)) {
+                        ActionWord("play all", DueNorthIcons.Play, ringed = true, onClick = {
+                            musicPlayer.play(artist.songs)
+                            onOpenNowPlaying()
+                        })
+                        ActionWord("shuffle", MusicIcons.Shuffle, onClick = {
+                            musicPlayer.play(artist.songs, shuffle = true)
+                            onOpenNowPlaying()
+                        })
                     }
                 }
             }
-            item(key = "songs-label") { SectionLabel("songs", Modifier.entrance(entrance, 4)) }
-            items(artist.songs.size, key = { artist.songs[it].id }) { i ->
-                val song = artist.songs[i]
+            itemsIndexed(artist.albums, key = { _, album -> "album-${album.id}" }) { i, album ->
                 Box {
-                    SongRow(
-                        song = song,
-                        isCurrent = player.current?.id == song.id,
-                        detail = song.album.lowercase(),
-                        onClick = { musicPlayer.play(artist.songs, i) },
-                        onLongClick = { menus.openFor = song.id },
-                        modifier = Modifier.entrance(entrance, 5 + i),
+                    AlbumTile(
+                        album = album,
+                        artSize = null,
+                        onClick = { onOpenAlbum(album) },
+                        modifier = Modifier.entrance(entrance, 2 + i),
+                        detail = albumDetailFor(artist, album),
+                        onLongClick = { menus.openFor = album.id },
                     )
-                    if (menus.openFor == song.id) SongMenu(song, menus, onOpenAlbum = onOpenAlbum, onOpenArtist = null)
+                    if (menus.openFor == album.id) AlbumMenu(album, menus, onOpenArtist = null)
                 }
             }
         }

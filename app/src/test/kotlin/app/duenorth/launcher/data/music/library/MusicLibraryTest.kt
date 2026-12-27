@@ -92,6 +92,37 @@ class MusicLibraryTest {
     }
 
     @Test
+    fun `an artist's songs follow their albums, in track order, and leave out other singers`() {
+        val library = MusicLibrary.from(
+            listOf(
+                song("b", "vela", "old", track = 1).copy(year = 2010),
+                song("a", "vela", "old", track = 2).copy(year = 2010),
+                song("d", "vela", "new", track = 1).copy(year = 2024),
+                song("c", "vela", "new", track = 2).copy(year = 2024),
+                song("guest", "vela", "summer mix", albumArtist = "various").copy(year = 2015),
+                song("other", "marlow", "summer mix", albumArtist = "various").copy(year = 2015),
+            ),
+        )
+        assertEquals(listOf("d", "c", "guest", "b", "a"), library.artist("vela")!!.songs.map { it.title })
+    }
+
+    @Test
+    fun `an album on its artist's page shows year and songs, a compilation shows whose it is`() {
+        val library = MusicLibrary.from(
+            listOf(
+                song("1", "vela", "nova").copy(year = 2024),
+                song("2", "vela", "demos"),
+                song("3", "vela", "summer mix", albumArtist = "Various"),
+            ),
+        )
+        val vela = library.artist("vela")!!
+        assertEquals(
+            mapOf("nova" to "2024 · 1 song", "demos" to "1 song", "summer mix" to "various"),
+            vela.albums.associate { it.title to albumDetailFor(vela, it) },
+        )
+    }
+
+    @Test
     fun `songs can be found by id and by position`() {
         val library = MusicLibrary.from(listOf(song("b", "x", "y"), song("a", "x", "y")))
         assertEquals(0, library.indexOf("content://media/a"))

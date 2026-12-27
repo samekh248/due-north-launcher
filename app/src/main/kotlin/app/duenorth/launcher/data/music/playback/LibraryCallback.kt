@@ -20,11 +20,14 @@ import androidx.media3.session.SessionResult
 import app.duenorth.launcher.AppContainer
 import app.duenorth.launcher.data.music.artwork.ArtworkLoader
 import app.duenorth.launcher.data.music.artwork.ArtworkProvider
+import app.duenorth.launcher.data.music.library.Album
 import app.duenorth.launcher.data.music.library.Artist
 import app.duenorth.launcher.data.music.library.LibraryState
 import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.PlayHistory
 import app.duenorth.launcher.data.music.library.Song
+import app.duenorth.launcher.data.music.library.albumCount
+import app.duenorth.launcher.data.music.library.albumDetailFor
 import app.duenorth.launcher.data.music.library.songCount
 import app.duenorth.launcher.data.music.plex.PlexPlaylist
 import com.google.common.collect.ImmutableList
@@ -43,7 +46,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   root
  *   ├─ recent      shuffle everything, then what you played lately
  *   ├─ albums      every album ─▶ its songs
- *   ├─ artists     every artist ─▶ their songs
+ *   ├─ artists     every artist ─▶ their albums ─▶ songs
  *   └─ playlists   most played, recently played, yours ─▶ their songs
  *
  * Auto shows the four as tabs along the top. Albums and artists show as a
@@ -137,8 +140,13 @@ internal class LibraryCallback(
                 add(shuffleAll(library))
                 songsIn(RECENT, library).forEach { add(playable(RECENT, it).inGroup(if (container.playHistory.plays.value.isEmpty()) "newest" else "played lately")) }
             }
-            parentId == ALBUMS -> library.albums.map { folder(ALBUM + it.id, it.title, MediaMetadata.MEDIA_TYPE_ALBUM, subtitle = it.artist, artworkKey = it.artworkKey) }
+            parentId == ALBUMS -> library.albums.map { albumFolder(it) }
             parentId == ARTISTS -> library.artists.map(::artistFolder)
+            // An artist opens to their albums. "shuffle" above them plays everything they have.
+            parentId.startsWith(ARTIST) -> library.artist(parentId.removePrefix(ARTIST))?.let { artist ->
+                (if (artist.songs.size > 1) listOf(shuffleRow(parentId, artist.songs.size)) else emptyList()) +
+                    artist.albums.map { albumFolder(it, albumDetailFor(artist, it)) }
+            }.orEmpty()
             parentId == PLAYLISTS -> playlists(library).map { playlistFolder(it).inGroup(it.group) }
                 .ifEmpty { listOf(note("no playlists yet", "make one on your phone: hold a song › add to playlist")) }
             else -> {
@@ -190,7 +198,7 @@ internal class LibraryCallback(
         val albums = library.albums.asSequence().filter { matches("${it.title} ${it.artist}") }.take(SEARCH_FOLDER_LIMIT).toList()
         val artists = library.artists.asSequence().filter { matches(it.name) }.take(SEARCH_FOLDER_LIMIT).toList()
         return playlists.map { playlistFolder(it).inGroup("playlists") } +
-            albums.map { folder(ALBUM + it.id, it.title, MediaMetadata.MEDIA_TYPE_ALBUM, subtitle = it.artist, artworkKey = it.artworkKey).inGroup("albums") } +
+            albums.map { albumFolder(it).inGroup("albums") } +
             artists.map { artistFolder(it).inGroup("artists") } +
             search(query, library).map { playable(SEARCH, it).inGroup("songs") }
     }
@@ -510,8 +518,19 @@ internal class LibraryCallback(
             .build()
     }
 
-    private fun artistFolder(artist: Artist) =
-        folder(ARTIST + artist.name, artist.name, MediaMetadata.MEDIA_TYPE_ARTIST, subtitle = songCount(artist.songs.size), artworkKey = artist.albums.firstOrNull()?.artworkKey)
+    /** An album's cover tile. [detail] is the line under its name: normally whose album it is. */
+    private fun albumFolder(album: Album, detail: String = album.artist) =
+        folder(ALBUM + album.id, album.title, MediaMetadata.MEDIA_TYPE_ALBUM, subtitle = detail, artworkKey = album.artworkKey)
+
+    /** An artist's tile, showing their newest album's cover. Opens to a grid of their albums. */
+    private fun artistFolder(artist: Artist) = folder(
+        ARTIST + artist.name,
+        artist.name,
+        MediaMetadata.MEDIA_TYPE_ARTIST,
+        subtitle = albumCount(artist.albums.size),
+        artworkKey = artist.albums.firstOrNull()?.artworkKey,
+        childStyle = GRID,
+    )
 
     /**
      * A line of text in a list (an empty state). Marked "browsable" only

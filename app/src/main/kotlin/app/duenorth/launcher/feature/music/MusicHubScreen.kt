@@ -87,6 +87,7 @@ import app.duenorth.launcher.data.music.library.LetterSection
 import app.duenorth.launcher.data.music.library.LibraryState
 import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.PlayHistory
+import app.duenorth.launcher.data.music.library.albumCount
 import app.duenorth.launcher.data.music.library.formatLongDuration
 import app.duenorth.launcher.data.music.library.songCount
 import kotlinx.coroutines.flow.drop
@@ -532,13 +533,14 @@ private fun AlbumsPage(albums: List<Album>, menus: MusicMenus, onOpenAlbum: (Alb
     }
 }
 
-/** Art with the album name and artist under it. [artSize] null = fill the grid cell. */
+/** Art with the album name and [detail] (normally the artist) under it. [artSize] null = fill the grid cell. */
 @Composable
 fun AlbumTile(
     album: Album,
     artSize: androidx.compose.ui.unit.Dp?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    detail: String = album.artist.lowercase(),
     onLongClick: (() -> Unit)? = null,
 ) {
     val colors = DueNorthTheme.colors
@@ -561,7 +563,7 @@ fun AlbumTile(
         )
         Spacer(Modifier.height(MusicLayout.TileTextGap))
         Text(album.title.lowercase(), style = DueNorthTheme.type.tileName, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(album.artist.lowercase(), style = DueNorthTheme.type.status, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, style = DueNorthTheme.type.status, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -636,5 +638,5 @@ fun listPadding() = PaddingValues(
 )
 
 fun artistStatus(albums: Int, songs: Int): String =
-    "${if (albums == 1) "1 album" else "$albums albums"} · ${songCount(songs)}"
+    "${albumCount(albums)} · ${songCount(songs)}"
 

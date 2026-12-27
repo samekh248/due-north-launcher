@@ -80,7 +80,9 @@ data class Album(
 @Immutable
 data class Artist(
     val name: String,
+    /** Every album with one of their songs on it, newest first. */
     val albums: List<Album>,
+    /** Their songs in the order of [albums], each album in track order (so "play all" plays album by album). */
     val songs: List<Song>,
 )
 
@@ -177,22 +179,25 @@ data class MusicLibrary(
                 }
                 .sortedByName { it.title }
 
-            // Artist (lowercased) → every album holding one of their songs, in A–Z album order.
-            val albumsByArtist = HashMap<String, MutableList<Album>>()
+            // Artist (lowercased) → every album holding one of their songs, in A–Z
+            // album order, each paired with just their songs from it (on a
+            // compilation, that's not the whole album).
+            val albumsByArtist = HashMap<String, MutableList<Pair<Album, List<Song>>>>()
             for (album in albums) {
-                album.songs.mapTo(HashSet()) { it.artist.lowercase() }.forEach { artist ->
-                    albumsByArtist.getOrPut(artist) { ArrayList() }.add(album)
+                album.songs.groupBy { it.artist.lowercase() }.forEach { (artist, theirSongs) ->
+                    albumsByArtist.getOrPut(artist) { ArrayList() }.add(album to theirSongs)
                 }
             }
 
             val artists = songs
                 .groupBy { it.artist.lowercase() }
                 .map { (key, tracks) ->
+                    // Newest first. sortedBy is stable, so same-year albums stay A–Z.
+                    val theirAlbums = albumsByArtist[key].orEmpty().sortedByDescending { (album, _) -> album.year }
                     Artist(
                         name = tracks.first().artist,
-                        // Newest first. sortedBy is stable, so same-year albums stay A–Z.
-                        albums = albumsByArtist[key].orEmpty().sortedByDescending { it.year },
-                        songs = tracks.sortedByName { it.title },
+                        albums = theirAlbums.map { (album, _) -> album },
+                        songs = theirAlbums.flatMap { (_, theirSongs) -> theirSongs },
                     )
                 }
                 .sortedByName { it.name }
@@ -254,3 +259,18 @@ fun formatTrackTime(ms: Long): String {
 
 /** "1 song" / "12 songs". */
 fun songCount(n: Int): String = if (n == 1) "1 song" else "$n songs"
+
+/** "1 album" / "3 albums". */
+fun albumCount(n: Int): String = if (n == 1) "1 album" else "$n albums"
+
+/**
+ * The line under an album when it's listed on [artist]'s own page, where
+ * repeating their name would say nothing new: "2024 · 12 songs". An album that
+ * belongs to someone else (a compilation they sing on) says whose it is instead.
+ */
+fun albumDetailFor(artist: Artist, album: Album): String =
+    if (album.artist.equals(artist.name, ignoreCase = true)) {
+        listOfNotNull(album.year.takeIf { it > 0 }?.toString(), songCount(album.songs.size)).joinToString(" · ")
+    } else {
+        album.artist.lowercase()
+    }
