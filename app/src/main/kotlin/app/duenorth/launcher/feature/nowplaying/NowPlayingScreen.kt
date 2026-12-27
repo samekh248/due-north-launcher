@@ -185,7 +185,7 @@ private fun FullPlayer(
             labels = pivots.map { it.label },
             style = DueNorthTheme.type.pivot,
             gap = MusicLayout.PivotGap,
-            rowHeight = MusicLayout.PivotRowHeight,
+            rowHeight = MusicLayout.PlayerPivotRowHeight,
             // Two-handed: the arrow is at the end of this line, so the words dissolve before it.
             modifier = (if (oneHanded) Modifier else Modifier.absolutePadding(right = ArrowSpace).fadingRightEdge(MusicLayout.PivotFade))
                 .entrance(entrance, 0),

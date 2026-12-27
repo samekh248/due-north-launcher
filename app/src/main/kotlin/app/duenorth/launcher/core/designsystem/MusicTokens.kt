@@ -146,7 +146,7 @@ object MusicLayout {
      *   │          cover           │       the whole square, edge to edge (coverSide())
      *   ━━━━━━━●━━━━━━━━━━━━━━━━━━━━     ← its bottom edge is the seek bar
      *   1:32                   -2:36     ↕ CoverToPivots (the times sit in this gap)
-     *   now playing  up next  lyrics (←) ← pivots, level with the arrow (PivotRowHeight)
+     *   now playing  up next  lyrics (←) ← pivots, level with the arrow (PlayerPivotRowHeight)
      *                                    ↕ PivotsToMeta
      *   title / artist · album / status  ← at least NowPlayingMetaHeight, so a two-line
      *                                      title doesn't push the buttons down
@@ -159,7 +159,7 @@ object MusicLayout {
     /** The cover never takes more of the screen's height than this (it matters on wide screens). */
     const val CoverMaxHeightShare = 0.5f
     val CoverToPivots = 50.dp
-    val PivotRowHeight = 50.dp // the arrow's circle, so the words line up with it
+    val PlayerPivotRowHeight = 50.dp // the arrow's circle, so the words line up with it
     /** The pivot words dissolve over this width before they reach the arrow. */
     val PivotFade = 48.dp
     val PivotsToMeta = 18.dp
