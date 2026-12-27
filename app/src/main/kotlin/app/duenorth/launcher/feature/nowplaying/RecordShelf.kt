@@ -1,8 +1,7 @@
 package app.duenorth.launcher.feature.nowplaying
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -16,9 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,8 @@ import app.duenorth.launcher.data.music.library.Song
 import app.duenorth.launcher.feature.music.AlbumArt
 import app.duenorth.launcher.feature.music.sharedArt
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -86,14 +90,14 @@ internal fun RecordShelf(
     val slide = remember(song.id) {
         val moved = shelfShift(last.songId, last.queuePosition, queuePosition, previous?.id, next?.id)
         val underFinger = Snapshot.withoutReadObservation { last.slide?.value ?: 0f }
-        Animatable(if (fullMotion) moved + underFinger else 0f)
+        ShelfSlide(if (fullMotion) moved + underFinger else 0f)
     }
     SideEffect {
         last.songId = song.id
         last.queuePosition = queuePosition
         last.slide = slide
     }
-    LaunchedEffect(slide) { slide.settle() }
+    LaunchedEffect(slide) { slide.settle(this) }
 
     BoxWithConstraints(modifier) {
         val side = minOf(maxWidth * MusicLayout.ShelfCoverFraction, maxHeight)
@@ -104,7 +108,7 @@ internal fun RecordShelf(
             val steps = delta / stepPx * direction
             // Pulling towards a side with no cover: the shelf gives a little, then springs back.
             val open = if (slide.value + steps < 0f) next != null else previous != null
-            scope.launch { slide.snapTo(slide.value + if (open) steps else steps * MusicMotion.SHELF_RESISTANCE) }
+            slide.dragBy(if (open) steps else steps * MusicMotion.SHELF_RESISTANCE)
         }
         Box(
             Modifier
@@ -122,7 +126,7 @@ internal fun RecordShelf(
                             if (toNext) onNext() else onPrevious()
                         }
                         // Springs back, unless a new song takes over with its own slide.
-                        slide.settle()
+                        slide.settle(scope)
                     },
                 ),
             contentAlignment = Alignment.CenterStart,
@@ -188,15 +192,36 @@ private fun ShelfCover(song: Song) {
     )
 }
 
-private suspend fun Animatable<Float, AnimationVector1D>.settle() {
-    animateTo(0f, tween(MusicMotion.ART_SWAP_MS, easing = DueNorthMotion.EaseOutExpo))
+/**
+ * How far the shelf has moved, in covers. A drag changes it at once, with no coroutine
+ * in between: a quick flick can start and end within one frame, and where it ended
+ * decides whether to skip, so that number must never lag behind the finger.
+ */
+private class ShelfSlide(start: Float) {
+    var value by mutableFloatStateOf(start)
+        private set
+    private var settling: Job? = null
+
+    /** The finger takes over: whatever was gliding stops where it is. */
+    fun dragBy(steps: Float) {
+        settling?.cancel()
+        value += steps
+    }
+
+    /** Glides back to rest. */
+    fun settle(scope: CoroutineScope) {
+        settling?.cancel()
+        settling = scope.launch {
+            animate(value, 0f, animationSpec = tween(MusicMotion.ART_SWAP_MS, easing = DueNorthMotion.EaseOutExpo)) { now, _ -> value = now }
+        }
+    }
 }
 
 /** What the shelf showed last time, to know which way a new song came from. A plain holder: changing it redraws nothing. */
 private class LastShown {
     var songId: String? = null
     var queuePosition = 0
-    var slide: Animatable<Float, AnimationVector1D>? = null
+    var slide: ShelfSlide? = null
 }
 
 /**
