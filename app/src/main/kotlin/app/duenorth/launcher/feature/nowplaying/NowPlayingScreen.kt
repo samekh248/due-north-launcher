@@ -248,7 +248,10 @@ private fun PlayerPage(
                 .padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset),
         ) {
             SongDetails(state, song, trailPx, onOpenAlbum, onOpenArtist)
-            Scrubber(state, onSeek = player::seekTo)
+            // Time always runs left to right, even when the layout is mirrored.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Scrubber(state, onSeek = player::seekTo)
+            }
             Spacer(Modifier.height(MusicLayout.NowPlayingControlsGap))
             Controls(
                 playing = state.playWhenReady,
@@ -302,29 +305,32 @@ private fun SongDetails(
                 )
                 Spacer(Modifier.height(MusicLayout.NowPlayingTitleGap))
                 // "artist · from album": tap the artist's name for the artist, the rest for the album.
-                Row {
-                    Text(
-                        text = s.artist.lowercase(),
-                        style = type.byline,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clickable(onClickLabel = "open artist", role = Role.Button) { onOpenArtist(s.artist) },
-                    )
-                    Text(
-                        text = " · ${s.album.lowercase()}",
-                        style = type.byline,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clickable(onClickLabel = "open album", role = Role.Button) {
-                                onOpenAlbum(MusicLibrary.albumId(s.albumArtist, s.album), s.album, s.albumArtist)
-                            },
-                    )
+                // It reads left to right in right-handed mode too (it still hugs the right edge).
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row {
+                        Text(
+                            text = s.artist.lowercase(),
+                            style = type.byline,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clickable(onClickLabel = "open artist", role = Role.Button) { onOpenArtist(s.artist) },
+                        )
+                        Text(
+                            text = " · ${s.album.lowercase()}",
+                            style = type.byline,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clickable(onClickLabel = "open album", role = Role.Button) {
+                                    onOpenAlbum(MusicLibrary.albumId(s.albumArtist, s.album), s.album, s.albumArtist)
+                                },
+                        )
+                    }
                 }
             }
         }
