@@ -61,25 +61,24 @@ tap() { dump cur; T=$(python3 "$HERE/find.py" shots/cur.xml "$1"); echo "$1 at $
 setup "hand=s:Both"; shot 00-hub; dump hub
 tap songs 3; shot 01-songs
 tap "northern lights" 3; shot 02-mini
-tap "open now playing" 0; tap "playing" 3; shot 03-player; dump player
-W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); X=${W%x*}; Y=${W#*x}
-# mid-swipe, then let go
-(adb shell input swipe $((X*7/10)) $((Y*4/10)) $((X*3/10)) $((Y*4/10)) 2500) & sleep 1.6; shot 04-mid-swipe; wait $!; sleep 2; shot 05-swiped
-tap next 2; shot 06-long-title
-adb shell input swipe $((X*3/10)) $((Y*4/10)) $((X*8/10)) $((Y*4/10)) 300; sleep 2; shot 07-swiped-back
-tap "up next" 3; shot 08-up-next
-adb shell input swipe $((X*8/10)) $((Y*8/10)) $((X*2/10)) $((Y*8/10)) 300; sleep 4; shot 09-lyrics
-adb shell input keyevent KEYCODE_BACK; sleep 3; shot 10-back-to-hub
-play() { tap "playing" 3; }
-setup "hand=s:Right"; tap "paused" 4; shot 11-right; dump right
-setup "hand=s:Left" "theme_mode=s:Light"; tap "paused" 4; shot 12-left
-adb shell cmd uimode night no; setup "hand=s:Both"; tap "paused" 4; shot 13-both-2
+at() { adb shell input tap $1 $2; sleep ${3:-2}; }
+sleep 3; at 1140 2700 1; adb shell settings put system screen_off_timeout 1800000
+setup "hand=s:Both" "theme_mode=s:Dark"; shot 03-hub; at 469 2711 4; shot 04-player
+(adb shell input swipe 900 1000 450 1000 2500) & sleep 1.7; shot 05-mid-swipe; wait $!; sleep 2; shot 06-swiped
+at 946 2505 2; shot 07-next
+at 946 2505 2; shot 08-last
+at 1250 1200 2; shot 09-tap-past-last
+adb shell input swipe 300 1000 1000 1000 300; sleep 2; shot 10-swiped-back
+at 740 557 3; shot 11-up-next
+adb shell input swipe 1000 2000 200 2000 300; sleep 4; shot 12-lyrics
+setup "hand=s:Right" "theme_mode=s:Dark"; at 811 2393 4; shot 13-right
+adb shell input swipe 300 1000 1000 1000 300; sleep 2; shot 14-right-swiped
 python3 - <<'PY'
 import base64, glob, subprocess
 for f in sorted(glob.glob("shots/*.png")):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f, "-vf", "scale=420:-1", "-q:v", "5", f + ".small.jpg"])
     print("BEGIN", f); print(base64.b64encode(open(f + ".small.jpg", "rb").read()).decode()); print("END", f)
 PY
-for x in shots/*.xml; do echo "== $x"; grep -o 'text="[^"]*"\|content-desc="[^"]*"\|bounds="[^"]*"' "$x" | paste - - - | head -60; done
+for x in shots/*.xml; do echo "== $x"; grep -o 'text="[^"]*"\|content-desc="[^"]*"\|bounds="[^"]*"' "$x" | paste - - - | head -60; done 2>/dev/null | head -5
 timeout 30 adb logcat -d | grep -i -E "duenorth|AndroidRuntime" | tail -60
 
