@@ -70,6 +70,7 @@ import app.duenorth.launcher.feature.music.MusicPivot
 import app.duenorth.launcher.feature.music.PlaylistScreen
 import app.duenorth.launcher.feature.music.rememberNowPlayingArt
 import app.duenorth.launcher.feature.nowplaying.NowPlayingScreen
+import app.duenorth.launcher.feature.nowplaying.showsOwnPlayer
 import app.duenorth.launcher.feature.settings.SettingsCategory
 import app.duenorth.launcher.feature.settings.SettingsCategoryScreen
 import app.duenorth.launcher.feature.settings.SettingsScreen
@@ -170,13 +171,18 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     val playerState = container.musicPlayer.state.collectAsStateWithLifecycle()
     val artist by remember { derivedStateOf { playerState.value.current?.artist } }
     val song by remember { derivedStateOf { playerState.value.current?.title } }
+    val nowPlayingState = container.nowPlaying.nowPlaying.collectAsStateWithLifecycle()
+    // Now playing shows our own player (its cover fills the top), not another app's or nothing.
+    val coverShown by remember {
+        derivedStateOf { showsOwnPlayer(playerState.value, nowPlayingState.value, container.nowPlaying::isOwn) }
+    }
 
     val chrome = shellChromeFor(
         route = backStack.last(),
         dayWord = rememberDayWord(),
         showGhostWord = settings.showGhostWord,
         marqueeText = settings.activeMarqueeText,
-        music = MusicChrome(pivot = musicPivot, artist = artist, song = song, panorama = musicPanorama),
+        music = MusicChrome(pivot = musicPivot, artist = artist, song = song, panorama = musicPanorama, coverShown = coverShown),
         musicOnly = settings.musicOnly,
         quickAccessOn = settings.arrowShortcutsOn,
         sportyHome = Modes.usesSportyType(settings.activeModeId),
@@ -190,7 +196,6 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
     //   on now playing  always, paused too, so the page takes its colours from the music
     //   elsewhere       while music plays, if settings › look › album art is on
     // The same trick: only "what's playing right now, if the setting is on".
-    val nowPlayingState = container.nowPlaying.nowPlaying.collectAsStateWithLifecycle()
     val onNowPlaying = backStack.last() == NowPlayingRoute
     val playingSong by remember(settings.albumArtBackground, onNowPlaying) {
         derivedStateOf { nowPlayingState.value?.takeIf { onNowPlaying || (settings.albumArtBackground && it.isPlaying) } }
@@ -389,7 +394,7 @@ fun DueNorthApp(settings: LauncherSettings, homePresses: Int, nowPlayingRequests
                                         onOpenNowPlaying = navigator::openNowPlaying,
                                     )
                                 }
-                                // entry, not screen: it starts level with the arrow (its pivots share that line).
+                                // entry, not screen: its cover starts at the very top of the screen.
                                 entry<NowPlayingRoute> {
                                     NowPlayingScreen(
                                         onOpenAlbum = { id, title, artist -> navigator.open(AlbumRoute(id, title, artist)) },

@@ -54,7 +54,7 @@ data class PlayerState(
     val durationMs: Long = 0,
     val upNext: List<QueueEntry> = emptyList(),
     /**
-     * The songs either side of this one, for now playing's record shelf. In play
+     * The songs either side of this one, for now playing's cover (swipe it to skip). In play
      * order, and with repeat on they wrap round (after the last comes the first).
      * null = nothing on that side.
      */
@@ -172,7 +172,7 @@ class MusicPlayer(
     /** Restarts the song if you're more than 3 s in, otherwise goes to the previous one. */
     fun previous() = withController { it.seekToPrevious() }
 
-    /** Always goes to the previous song: on the record shelf you've already pulled its cover into view. */
+    /** Always goes to the previous song: swiping, you've already pulled its cover into view. */
     fun previousSong() = withController { it.seekToPreviousMediaItem() }
 
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }

@@ -164,13 +164,13 @@ flowchart LR
 
 The Home button and Back then return to the hub instead (see `Navigator.setRoot`).
 
-**Now playing** has three pivots on the arrow's line. Swipe between them or tap a
-word. The first page is the record shelf: the playing cover whole, with the next
-one peeking in. Swipe the shelf to skip.
+**Now playing** opens on the whole cover, edge to edge from the top of the screen.
+Its bottom edge is the seek bar, and swiping the cover skips. Under it are three
+pivots, level with the back arrow. Swipe between them or tap a word.
 
 ```mermaid
 flowchart LR
-    p1["now playing<br/>record shelf + controls"] <--> p2["up next<br/>the queue"] <--> p3[lyrics]
+    p1["now playing<br/>title + controls"] <--> p2["up next<br/>the queue"] <--> p3[lyrics]
 ```
 
 ## Libraries (verified 2026-12-05)
