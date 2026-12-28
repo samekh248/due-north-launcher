@@ -26,8 +26,8 @@ class DecodeTest {
 
     @Test
     fun `symbols flicker, but hold still within a beat`() {
-        assertEquals(Decode.glyphAt(0f, 2, 3), Decode.glyphAt(0f, 2, 3))
-        val seen = (0 until 10).map { Decode.glyphAt(it * DueNorthMotion.DECODE_FLICKER_MS.toFloat(), 2, 3) }
+        assertEquals(Decode.glyphAt(0f, "music", 3), Decode.glyphAt(0f, "music", 3))
+        val seen = (0 until 10).map { Decode.glyphAt(it * DueNorthMotion.DECODE_FLICKER_MS.toFloat(), "music", 3) }
         assertNotEquals(1, seen.distinct().size)
         assertTrue(seen.all { it in Decode.GLYPHS })
     }

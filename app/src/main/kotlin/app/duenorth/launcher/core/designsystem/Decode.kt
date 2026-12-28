@@ -50,19 +50,21 @@ object Decode {
         return rowStart + DueNorthMotion.DECODE_HOLD_MS + DueNorthMotion.DECODE_SETTLE_MS * order
     }
 
-    /** The symbol standing in for letter [index] on row [row] right now. Changes every DECODE_FLICKER_MS. */
-    fun glyphAt(elapsedMs: Float, row: Int, index: Int): Char {
+    /** The symbol standing in for letter [index] of [text] right now. Changes every DECODE_FLICKER_MS. */
+    fun glyphAt(elapsedMs: Float, text: String, index: Int): Char {
+        // Seeded by the words themselves, so a name and its status line show different symbols.
+        val seed = text.hashCode()
         // Each letter flickers on its own beat, so a row shimmers instead of blinking.
-        val beat = elapsedMs / DueNorthMotion.DECODE_FLICKER_MS + random(row, index, 1)
-        return GLYPHS[(random(row, index, 2 + beat.toInt()) * GLYPHS.length).toInt().coerceAtMost(GLYPHS.lastIndex)]
+        val beat = elapsedMs / DueNorthMotion.DECODE_FLICKER_MS + random(seed, index, 1)
+        return GLYPHS[(random(seed, index, 2 + beat.toInt()) * GLYPHS.length).toInt().coerceAtMost(GLYPHS.lastIndex)]
     }
 
     /**
      * A repeatable "random" number from 0 up to 1: the same inputs always give the same
      * answer. That way nothing has to be remembered per letter between frames.
      */
-    private fun random(row: Int, index: Int, salt: Int): Float {
-        var h = row * 73_856_093 xor index * 19_349_663 xor salt * 83_492_791
+    private fun random(seed: Int, index: Int, salt: Int): Float {
+        var h = seed * 73_856_093 xor index * 19_349_663 xor salt * 83_492_791
         h = (h xor (h ushr 15)) * -2_048_144_789
         h = (h xor (h ushr 13)) * -1_028_477_387
         h = h xor (h ushr 16)

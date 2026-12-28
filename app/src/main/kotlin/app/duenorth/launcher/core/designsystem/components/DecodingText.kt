@@ -93,8 +93,8 @@ private fun ContentDrawScope.drawDecoding(
     color: Color,
 ) {
     val now = clock.elapsedMs
-    val length = layout.layoutInput.text.length
-    val waiting = letters.filter { now < Decode.settlesAtMs(row, it.index, length) }
+    val text = layout.layoutInput.text.text
+    val waiting = letters.filter { now < Decode.settlesAtMs(row, it.index, text.length) }
 
     // The real text, minus the letters still waiting.
     drawIntoCanvas { canvas ->
@@ -110,7 +110,7 @@ private fun ContentDrawScope.drawDecoding(
     paint.color = color.copy(alpha = color.alpha * DueNorthMotion.DECODE_GLYPH_ALPHA).toArgb()
     waiting.forEach { letter ->
         val x = (letter.left + letter.right) / 2
-        val symbol = Decode.glyphAt(now, row, letter.index).toString()
+        val symbol = Decode.glyphAt(now, text, letter.index).toString()
         // Mirrored, as in the film: that's what makes it look alien rather than Japanese.
         scale(scaleX = -1f, scaleY = 1f, pivot = Offset(x, 0f)) {
             drawIntoCanvas { it.nativeCanvas.drawText(symbol, x, layout.firstBaseline, paint) }
