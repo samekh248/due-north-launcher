@@ -41,6 +41,20 @@ object DueNorthMotion {
     val RiseDistance = 28.dp
 
     /**
+     * Matrix text (Decode.kt): home's words show as alien symbols for HOLD_MS, then
+     * their letters lock in over SETTLE_MS. Each row runs a beat (ROW_STAGGER_MS) after
+     * the one above. The hold is long enough to see once a closing app is out of the way.
+     */
+    const val DECODE_HOLD_MS = 160
+    const val DECODE_SETTLE_MS = 300
+    const val DECODE_ROW_STAGGER_MS = 20
+    /** How often a symbol changes to another. */
+    const val DECODE_FLICKER_MS = 45
+    /** Symbols are a bit smaller and fainter than the letters, so each letter "lands" as it turns real. */
+    const val DECODE_GLYPH_SCALE = 0.8f
+    const val DECODE_GLYPH_ALPHA = 0.7f
+
+    /**
      * Screens slide up from below as they open, and sink down as they close,
      * so they come and go from where your thumb is. The distance is a
      * fraction of the screen's height (1/14 ≈ 60dp on a phone).

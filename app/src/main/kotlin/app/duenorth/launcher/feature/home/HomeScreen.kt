@@ -38,12 +38,14 @@ import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.RowDecode
 import app.duenorth.launcher.core.designsystem.SwipeDirection
 import app.duenorth.launcher.core.designsystem.components.ContextMenu
 import app.duenorth.launcher.core.designsystem.components.ContextMenuItem
 import app.duenorth.launcher.core.designsystem.components.ListRow
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
+import app.duenorth.launcher.core.designsystem.rememberDecodeClock
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.core.designsystem.swipeToNavigate
 import app.duenorth.launcher.core.util.LaunchBounds
@@ -139,6 +141,9 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
 
     val entrance = rememberEntrance()
+    // settings › look › matrix text: the rows' words arrive as alien symbols. Null while it's off.
+    val decodeClock = rememberDecodeClock(enabled = settings.matrixText)
+    fun decodeRow(index: Int) = decodeClock?.let { RowDecode(it, index) }
     // settings › look › icons. The theme cross-fades it when you pick a new one.
     val homeIcon = DueNorthTheme.colors.homeIcon
     LazyColumn(
@@ -177,12 +182,14 @@ fun HomeScreen(
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 menuFor = pin.name
                             },
+                            decode = decodeRow(index),
                         )
                     } else ListRow(
                         name = pin.label,
                         icon = pin.icon,
                         iconTint = homeIcon,
                         status = visibleStatus(pin, statuses[pin], settings),
+                        decode = decodeRow(index),
                         onClick = {
                             when {
                                 // A tap on another row while messengers are open just folds them away.
@@ -300,6 +307,7 @@ fun HomeScreen(
                     },
                     onClickLabel = "open ${app.label.lowercase()}",
                     icon = DueNorthIcons.PinnedApp,
+                    decode = decodeRow(rows.size + i),
                     iconTint = homeIcon,
                     // The same app menu as in all apps: unpin, quick access, app info.
                     onLongClick = {
@@ -319,6 +327,7 @@ fun HomeScreen(
                 ListRow(
                     name = "settings",
                     icon = DueNorthIcons.Settings,
+                    decode = decodeRow(rows.size + pinned.size),
                     iconTint = homeIcon,
                     onClick = { if (messagesOpen) messagesOpen = false else onOpenSettings() },
                     modifier = Modifier

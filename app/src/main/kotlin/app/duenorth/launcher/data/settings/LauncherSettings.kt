@@ -36,6 +36,8 @@ data class LauncherSettings(
     val marqueeText: String = "",
     /** Soft accent light behind the glass (settings › look). */
     val showGlow: Boolean = true,
+    /** Home's words arrive in an alien script, then turn into letters (settings › look, see Decode.kt). */
+    val matrixText: Boolean = false,
     // home
     val showStatusLines: Boolean = true,
     /**

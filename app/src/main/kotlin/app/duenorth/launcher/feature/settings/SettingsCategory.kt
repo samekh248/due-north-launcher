@@ -399,7 +399,7 @@ fun settingItems(
         // Rows, pins and quick access belong to a mode: the one at the top ("editing workout").
         SettingsCategory.Home -> homeScreenItems(s, modes, access, actions, messaging, pinned, shortcuts, hidden)
         SettingsCategory.Modes -> modeItems(s, modes, update)
-        // Look, in four sections: THEME, COLOUR, BACKGROUND, TITLE.
+        // Look, in five sections: THEME, COLOUR, BACKGROUND, TITLE, WORDS ON HOME.
         SettingsCategory.Look -> lookItems(s, actions, backgroundStatus)
         // Permissions: what Android lets due north do, and what due north promises never to do.
         SettingsCategory.Permissions -> homeAppItems(access, actions) + listOf(
