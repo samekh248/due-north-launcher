@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -40,7 +41,13 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
  * come again, so every section is always in sight and one tap away.
  *
  *   on home        home  artists  albums  playlists
- *   on playlists   playlists  home  artists  albums …     ← the repeat
+ *   on playlists   playlists  home  artists  albums       ← the repeat
+ *
+ * Each word shows only once, though. The row holds two copies of every word, and
+ * [pivotWordAlpha] shows just the ones from the current word up to its own repeat:
+ *
+ *   on up next     now playing  UP NEXT  LYRICS  NOW PLAYING  up next  lyrics
+ *                  hidden       └────────── shown ─────────┘  hidden
  */
 @Composable
 fun PivotHeaders(
@@ -84,36 +91,53 @@ fun PivotHeaders(
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            labels.forEachIndexed { index, label ->
-                val selected = pager.currentPage == index
+            repeat(labels.size * 2) { place ->
+                val index = place % labels.size
+                val label = labels[index]
+                val current = pager.currentPage
+                val shown = place in current until current + labels.size
                 Text(
                     text = label,
                     style = style,
-                    color = if (selected) colors.text else colors.textSecondary,
+                    color = if (place == current) colors.text else colors.textSecondary,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .onGloballyPositioned {
-                            val left = it.positionInParent().x
-                            val rowWidth = it.parentLayoutCoordinates?.size?.width ?: 0
-                            // Mirrored: measure from the row's right edge to the word's right edge.
-                            starts[index] = if (rtl) rowWidth - (left + it.size.width) else left
+                        // Follows your finger: as a word slides off the start, its repeat fades in at the end.
+                        .graphicsLayer {
+                            alpha = pivotWordAlpha(place, pager.currentPage + pager.currentPageOffsetFraction, labels.size)
                         }
-                        .clickable(onClickLabel = "show $label", role = Role.Tab) { onPick(index) },
-                )
-            }
-            // The repeat: the same words again, after the last. Never the current one
-            // (that's always the first copy), so they're all in the dimmer colour.
-            labels.forEachIndexed { index, label ->
-                Text(
-                    text = label,
-                    style = style,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.clickable(onClickLabel = "show $label", role = Role.Tab) { onPick(index) },
+                        .then(
+                            if (place < labels.size) {
+                                Modifier.onGloballyPositioned {
+                                    val left = it.positionInParent().x
+                                    val rowWidth = it.parentLayoutCoordinates?.size?.width ?: 0
+                                    // Mirrored: measure from the row's right edge to the word's right edge.
+                                    starts[index] = if (rtl) rowWidth - (left + it.size.width) else left
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(
+                            if (shown) {
+                                Modifier.clickable(onClickLabel = "show $label", role = Role.Tab) { onPick(index) }
+                            } else {
+                                // Hidden copies: not tappable, and TalkBack doesn't read them out.
+                                Modifier.clearAndSetSemantics { }
+                            },
+                        ),
                 )
             }
         }
     }
 }
+
+/**
+ * How visible the word at [place] in the doubled row is, with the pager at [position]
+ * (1.5 = halfway from the second page to the third) and [count] different words.
+ * 1 from the current word up to just before its repeat, 0 outside that, and in between
+ * while swiping. A word and its repeat always add up to one, so at rest you see exactly one of them.
+ */
+internal fun pivotWordAlpha(place: Int, position: Float, count: Int): Float =
+    minOf(place - position + 1f, position + count - place).coerceIn(0f, 1f)
