@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -25,13 +24,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.RowDecode
 import app.duenorth.launcher.core.designsystem.TimerLayout
 import app.duenorth.launcher.core.designsystem.TimerMotion
+import app.duenorth.launcher.core.designsystem.components.DecodingText
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.revealLight
 import app.duenorth.launcher.data.timer.ClockPhase
@@ -57,6 +57,8 @@ fun TimerWidget(
     iconTint: Color,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** The words arrive as alien symbols (settings › look › matrix text). Null = plain text. */
+    decode: RowDecode? = null,
 ) {
     val timer = appContainer().workoutTimer
     val prefs by timer.prefs.collectAsStateWithLifecycle()
@@ -102,9 +104,9 @@ fun TimerWidget(
             modifier = Modifier.fillMaxHeight().aspectRatio(1f),
         )
         Column(verticalArrangement = Arrangement.spacedBy(TimerLayout.WidgetGap)) {
-            Text(digits, style = type.timerNumber, color = colors.text, maxLines = 1)
+            DecodingText(digits, style = type.timerNumber, color = colors.text, decode = decode)
             // The status line is data, so it's in the accent.
-            Text(line, style = type.status, color = colors.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            DecodingText(line, style = type.status, color = colors.accentText, decode = decode)
             if (showBar && snapshot != null) {
                 Box(
                     Modifier

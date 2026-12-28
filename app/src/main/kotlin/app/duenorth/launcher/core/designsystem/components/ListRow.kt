@@ -24,10 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthMotion
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
+import app.duenorth.launcher.core.designsystem.RowDecode
 import app.duenorth.launcher.core.designsystem.revealLight
 
 /**
@@ -68,6 +68,8 @@ fun ListRow(
     /** Press and hold (all apps: pin to home). TalkBack offers it as a second action, named [onLongClickLabel]. */
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    /** Home only: the words arrive as alien symbols (settings › look › matrix text). Null = plain text. */
+    decode: RowDecode? = null,
 ) {
     val colors = DueNorthTheme.colors
     val type = DueNorthTheme.type
@@ -102,12 +104,11 @@ fun ListRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(DueNorthLayout.NameGlyphGap),
             ) {
-                Text(
+                DecodingText(
                     text = name,
                     style = if (compact) type.itemNameSmall else type.itemName,
                     color = colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    decode = decode,
                     // weight(fill = false): the name only takes the width it needs, but gives way
                     // (and ellipsizes) before it can push the glyph after it off the row.
                     modifier = if (nameTrailing != null) Modifier.weight(1f, fill = false) else Modifier,
@@ -131,7 +132,7 @@ fun ListRow(
                 if (text == null) {
                     Spacer(Modifier)
                 } else {
-                    Text(text, style = type.status, color = colors.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    DecodingText(text, style = type.status, color = colors.accentText, decode = decode)
                 }
             }
         }

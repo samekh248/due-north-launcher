@@ -138,6 +138,7 @@ class SettingsRepository(
         this[Keys.showGhostWord] = s.showGhostWord
         this[Keys.marqueeText] = s.marqueeText
         this[Keys.showGlow] = s.showGlow
+        this[Keys.matrixText] = s.matrixText
         this[Keys.messagingApps] = SavedList.encode(s.messagingApps)
         this[Keys.hiddenApps] = SavedList.encode(s.hiddenApps)
         // Rows, pins and quick access now live inside each mode. The old keys
@@ -186,6 +187,7 @@ class SettingsRepository(
             showGhostWord = this[Keys.showGhostWord] ?: defaults.showGhostWord,
             marqueeText = this[Keys.marqueeText] ?: defaults.marqueeText,
             showGlow = this[Keys.showGlow] ?: defaults.showGlow,
+            matrixText = this[Keys.matrixText] ?: defaults.matrixText,
             messagingApps = SavedList.decode(this[Keys.messagingApps]),
             hiddenApps = SavedList.decode(this[Keys.hiddenApps]),
             modes = migrated.modes,
@@ -221,6 +223,7 @@ class SettingsRepository(
         val showGhostWord = booleanPreferencesKey("show_ghost_word")
         val marqueeText = stringPreferencesKey("marquee_text")
         val showGlow = booleanPreferencesKey("show_glow")
+        val matrixText = booleanPreferencesKey("matrix_text")
         val messagingApps = stringPreferencesKey("messaging_apps")
         val hiddenApps = stringPreferencesKey("hidden_apps")
         val hiddenHomeRows = stringPreferencesKey("hidden_home_rows")

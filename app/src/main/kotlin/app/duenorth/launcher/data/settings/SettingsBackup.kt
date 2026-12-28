@@ -79,6 +79,7 @@ object SettingsCodec {
             setProperty("show_ghost_word", s.showGhostWord.toString())
             setProperty("marquee_text", s.marqueeText)
             setProperty("show_glow", s.showGlow.toString())
+            setProperty("matrix_text", s.matrixText.toString())
             setProperty("messaging_apps", SavedList.encode(s.messagingApps))
             setProperty("hidden_apps", SavedList.encode(s.hiddenApps))
             setProperty("modes", ModesJson.encode(s.modes))
@@ -134,6 +135,7 @@ object SettingsCodec {
             showGhostWord = bool("show_ghost_word", d.showGhostWord),
             marqueeText = props.getProperty("marquee_text") ?: d.marqueeText,
             showGlow = bool("show_glow", d.showGlow),
+            matrixText = bool("matrix_text", d.matrixText),
             messagingApps = SavedList.decode(props.getProperty("messaging_apps")),
             hiddenApps = SavedList.decode(props.getProperty("hidden_apps")),
             modes = modes.modes,

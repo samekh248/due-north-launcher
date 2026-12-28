@@ -174,6 +174,23 @@ flowchart LR
     p1["now playing<br/>title + controls"] <--> p2["up next<br/>the queue"] <--> p3[lyrics]
 ```
 
+## Matrix text
+
+*settings › look › matrix text* (off by default): home's words arrive in an alien
+script, then turn into letters. It plays each time home shows up, in under a second.
+
+```mermaid
+flowchart LR
+    show([home becomes visible]) --> hold["ﾒｦｱﾇﾐ<br/>all symbols, flickering"]
+    hold --> settle["mｦsﾇﾐ<br/>letters lock in"]
+    settle --> done["music"]
+    done -- "home hidden: rewind" --> show
+```
+
+The real text is always laid out underneath and only the drawing changes, so nothing
+shifts, taps work at once and TalkBack reads the real names. Timing is in `Decode.kt`,
+drawing in `DecodingText.kt`. Reduce motion switches it off.
+
 ## Libraries (verified 2026-12-05)
 
 All versions live in `gradle/libs.versions.toml`.

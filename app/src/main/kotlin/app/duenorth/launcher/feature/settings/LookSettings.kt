@@ -8,7 +8,7 @@ import app.duenorth.launcher.data.settings.LauncherSettings
 import app.duenorth.launcher.data.settings.ThemeMode
 
 /*
- * settings › look, in four sections. Each section is a small-caps label with
+ * settings › look, in five sections. Each section is a small-caps label with
  * clear space above it; the rows under it are the settings in that group.
  *
  *   THEME
@@ -25,6 +25,9 @@ import app.duenorth.launcher.data.settings.ThemeMode
  *   ─────
  *   TITLE
  *   ghost word, scrolling text
+ *   ─────
+ *   WORDS ON HOME
+ *   matrix text
  */
 internal fun lookItems(s: LauncherSettings, actions: SettingsActions, backgroundStatus: String?): List<SettingItem> {
     val update = actions::update
@@ -107,6 +110,16 @@ internal fun lookItems(s: LauncherSettings, actions: SettingsActions, background
             maxLength = MARQUEE_MAX_LENGTH,
             onChange = { text -> update { it.copy(marqueeText = text) } },
             extraSearch = "marquee ticker message custom words",
+        ),
+        SettingItem.Label("words_label", "words on home"),
+        SettingItem.Toggle(
+            key = "matrix_text",
+            title = "matrix text",
+            sub = if (s.reduceMotion) "resting while reduce motion is on (settings › accessibility)"
+            else "home's words arrive in an alien script, then turn into letters",
+            on = s.matrixText,
+            extraSearch = "decode scramble animation code",
+            onFlip = { update { it.copy(matrixText = !it.matrixText) } },
         ),
     )
 }
