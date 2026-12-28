@@ -166,7 +166,8 @@ The Home button and Back then return to the hub instead (see `Navigator.setRoot`
 
 **Now playing** opens on the whole cover, edge to edge from the top of the screen.
 Its bottom edge is the seek bar, and swiping the cover skips. Under it are three
-pivots, level with the back arrow. Swipe between them or tap a word.
+pivots, level with the back arrow. The words stay put and only the highlight moves.
+Swipe between them or tap a word.
 
 ```mermaid
 flowchart LR

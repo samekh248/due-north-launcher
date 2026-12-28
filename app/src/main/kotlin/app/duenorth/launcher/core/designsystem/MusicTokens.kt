@@ -162,8 +162,6 @@ object MusicLayout {
     const val CoverMaxHeightShare = 0.5f
     val CoverToPivots = 50.dp
     val PlayerPivotRowHeight = 50.dp // the arrow's circle, so the words line up with it
-    /** The pivot words dissolve over this width before they reach the arrow. */
-    val PivotFade = 48.dp
     val PivotsToMeta = 18.dp
     /**
      * The clock and battery sit on top of the cover. The theme's background colour fades
@@ -240,7 +238,7 @@ object MusicMotion {
  * (the light theme's heavier weights, right-hand alignment) automatically.
  */
 
-/** Pivot headers: the 30sp section style (now playing). */
+/** Now playing's pivots: the 30sp section style, at most (they shrink to fit beside the arrow). */
 val DueNorthTypography.pivot: TextStyle get() = section
 
 /** The hub's pivot headers: 44sp Light, big enough to run off the edge (panorama). */

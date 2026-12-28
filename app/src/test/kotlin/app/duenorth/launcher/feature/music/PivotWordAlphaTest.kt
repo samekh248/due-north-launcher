@@ -6,7 +6,7 @@ import org.junit.Test
 /** The pivot row holds every word twice, but you only ever see each one once. */
 class PivotWordAlphaTest {
 
-    private val words = listOf("now playing", "up next", "lyrics")
+    private val words = listOf("home", "artists", "albums")
 
     private fun shownAt(page: Int) = (0 until words.size * 2)
         .filter { pivotWordAlpha(it, page.toFloat(), words.size) == 1f }
@@ -14,9 +14,9 @@ class PivotWordAlphaTest {
 
     @Test
     fun `each page shows every word once, starting with its own`() {
-        assertEquals(listOf("now playing", "up next", "lyrics"), shownAt(0))
-        assertEquals(listOf("up next", "lyrics", "now playing"), shownAt(1))
-        assertEquals(listOf("lyrics", "now playing", "up next"), shownAt(2))
+        assertEquals(listOf("home", "artists", "albums"), shownAt(0))
+        assertEquals(listOf("artists", "albums", "home"), shownAt(1))
+        assertEquals(listOf("albums", "home", "artists"), shownAt(2))
     }
 
     @Test
