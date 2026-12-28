@@ -176,7 +176,7 @@ flowchart LR
 
 ## Matrix text
 
-*settings › look › matrix text* (off by default): home's words arrive in an alien
+*settings › look › matrix text* (on by default): home's words arrive in an alien
 script, then turn into letters. It plays each time home shows up, in about two thirds of a second.
 
 ```mermaid

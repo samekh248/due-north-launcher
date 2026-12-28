@@ -51,11 +51,11 @@ class SettingsItemsTest {
     }
 
     @Test
-    fun `matrix text starts off, flips on, and says why when reduce motion rests it`() {
+    fun `matrix text starts on, flips off, and says why when reduce motion rests it`() {
         fun row() = items(SettingsCategory.Look).filterIsInstance<SettingItem.Toggle>().first { it.key == "matrix_text" }
-        assertTrue(!row().on)
-        row().onFlip()
         assertTrue(row().on)
+        row().onFlip()
+        assertTrue(!row().on)
         actions.settings = actions.settings.copy(reduceMotion = true)
         assertTrue("reduce motion" in row().sub)
         assertTrue(searchSettings("scramble", all()).any { it.item.key == "matrix_text" })
