@@ -28,8 +28,8 @@ import app.duenorth.launcher.core.designsystem.DueNorthLayout
 import app.duenorth.launcher.core.designsystem.DueNorthTheme
 
 /**
- * Pivot words over a pager: the music hub's sections (44sp), and now
- * playing's "now playing · up next · lyrics" (30sp).
+ * Pivot words over a pager: the music hub's sections (44sp).
+ * (Now playing's three words stay still instead: see PlayerPivots.)
  *
  * The row slides so the current word sits at the start edge, and it follows
  * the pager continuously while your finger drags. (Only graphicsLayer reads
@@ -46,8 +46,8 @@ import app.duenorth.launcher.core.designsystem.DueNorthTheme
  * Each word shows only once, though. The row holds two copies of every word, and
  * [pivotWordAlpha] shows just the ones from the current word up to its own repeat:
  *
- *   on up next     now playing  UP NEXT  LYRICS  NOW PLAYING  up next  lyrics
- *                  hidden       └────────── shown ─────────┘  hidden
+ *   on artists     home    ARTISTS  ALBUMS  PLAYLISTS  HOME   artists  albums  playlists
+ *                  hidden  └─────────── shown ───────────┘  hidden
  */
 @Composable
 fun PivotHeaders(

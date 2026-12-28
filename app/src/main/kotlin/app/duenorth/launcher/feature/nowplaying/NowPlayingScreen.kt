@@ -46,13 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -65,7 +60,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.duenorth.launcher.appContainer
@@ -84,7 +78,6 @@ import app.duenorth.launcher.core.designsystem.coverSide
 import app.duenorth.launcher.core.designsystem.entrance
 import app.duenorth.launcher.core.designsystem.icons.DueNorthIcons
 import app.duenorth.launcher.core.designsystem.nowPlayingSong
-import app.duenorth.launcher.core.designsystem.pivot
 import app.duenorth.launcher.core.designsystem.rememberEntrance
 import app.duenorth.launcher.data.music.library.MusicLibrary
 import app.duenorth.launcher.data.music.library.Song
@@ -92,7 +85,6 @@ import app.duenorth.launcher.data.music.library.formatTrackTime
 import app.duenorth.launcher.data.music.playback.PlayerState
 import app.duenorth.launcher.data.music.playback.RepeatMode
 import app.duenorth.launcher.data.status.NowPlaying
-import app.duenorth.launcher.feature.music.PivotHeaders
 import app.duenorth.launcher.feature.music.PlayPauseButton
 import app.duenorth.launcher.feature.music.QueueList
 import app.duenorth.launcher.feature.music.SwitchWord
@@ -115,7 +107,7 @@ import kotlinx.coroutines.launch
  *   │                          │
  *   ━━━━━━●━━━━━━━━━━━━━━━━━━━━━     its bottom edge is the seek bar
  *   1:32                   -2:33
- *   now playing  up next  ly… (←)  ← pivots: swipe below, or tap a word
+ *   now playing up next lyrics (←) ← pivots: swipe below, or tap a word
  *   northern lights                ← page 1: the player
  *   harbor & pine · from the road
  *   playing · 2 of 12              ← accent: data
@@ -169,6 +161,7 @@ private fun FullPlayer(
     val fullMotion = DueNorthTheme.motion.fullMotion
     val scope = rememberCoroutineScope()
     val pivots = PlayerPivot.entries
+    val pivotLabels = remember { pivots.map { it.label } }
     // rememberPagerState is saved, so a trip to the album and back keeps the page.
     val pager = rememberPagerState { pivots.size }
     val pagePadding = Modifier.padding(horizontal = DueNorthLayout.ContentPadding + DueNorthLayout.RowInset)
@@ -180,14 +173,12 @@ private fun FullPlayer(
 
     Column(modifier.fillMaxSize()) {
         CoverAndSeekBar(state, song, Modifier.fillMaxWidth())
-        PivotHeaders(
+        PlayerPivots(
             pager = pager,
-            labels = pivots.map { it.label },
-            style = DueNorthTheme.type.pivot,
-            gap = MusicLayout.PivotGap,
-            rowHeight = MusicLayout.PlayerPivotRowHeight,
-            // Two-handed: the arrow is at the end of this line, so the words dissolve before it.
-            modifier = (if (oneHanded) Modifier else Modifier.absolutePadding(right = ArrowSpace).fadingRightEdge(MusicLayout.PivotFade))
+            labels = pivotLabels,
+            // Two-handed: the arrow is at the end of this line, so the words stop before it.
+            modifier = (if (oneHanded) Modifier.padding(end = DueNorthLayout.ContentPadding) else Modifier.absolutePadding(right = ArrowSpace))
+                .padding(start = DueNorthLayout.ContentPadding)
                 .entrance(entrance, 0),
         ) { page ->
             scope.launch { if (fullMotion) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
@@ -210,17 +201,6 @@ private fun FullPlayer(
 
 /** Room for the arrow at the end of the pivots' line. */
 private val ArrowSpace = DueNorthLayout.ArrowEnd + DueNorthLayout.ArrowCircle + MusicLayout.ArtTextGap
-
-/** Dissolves the last [width] before the right edge (the arrow stays on the right even when text runs the other way). */
-private fun Modifier.fadingRightEdge(width: Dp): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            drawRect(
-                brush = Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - width.toPx(), endX = size.width),
-                blendMode = BlendMode.DstIn,
-            )
-        }
 
 /**
  * The cover, with the seek bar on its bottom edge and the times just under it:
