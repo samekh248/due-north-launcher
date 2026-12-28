@@ -45,11 +45,11 @@ object DueNorthMotion {
      * their letters lock in over SETTLE_MS. Each row runs a beat (ROW_STAGGER_MS) after
      * the one above. The hold is long enough to see once a closing app is out of the way.
      */
-    const val DECODE_HOLD_MS = 240
-    const val DECODE_SETTLE_MS = 420
-    const val DECODE_ROW_STAGGER_MS = 30
+    const val DECODE_HOLD_MS = 160
+    const val DECODE_SETTLE_MS = 300
+    const val DECODE_ROW_STAGGER_MS = 20
     /** How often a symbol changes to another. */
-    const val DECODE_FLICKER_MS = 60
+    const val DECODE_FLICKER_MS = 45
     /** Symbols are a bit smaller and fainter than the letters, so each letter "lands" as it turns real. */
     const val DECODE_GLYPH_SCALE = 0.8f
     const val DECODE_GLYPH_ALPHA = 0.7f

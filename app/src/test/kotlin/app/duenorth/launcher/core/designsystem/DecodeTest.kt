@@ -34,6 +34,6 @@ class DecodeTest {
 
     @Test
     fun `it stays quick`() {
-        assertTrue(Decode.TOTAL_MS <= 1_000)
+        assertTrue(Decode.TOTAL_MS <= 700)
     }
 }

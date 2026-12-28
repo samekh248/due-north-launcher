@@ -24,8 +24,8 @@ import kotlinx.coroutines.awaitCancellation
  * turn into the real letters, roughly left to right.
  *
  *   0 ms     ﾒ ｦ ｱ ﾇ ﾐ      every letter is a flickering symbol   (DECODE_HOLD_MS)
- *   300 ms   m ｦ s ﾇ ﾐ      letters lock in, one by one           (DECODE_SETTLE_MS)
- *   660 ms   m u s i c      done. Each row starts a beat after the one above it
+ *   250 ms   m ｦ s ﾇ ﾐ      letters lock in, one by one           (DECODE_SETTLE_MS)
+ *   460 ms   m u s i c      done. Each row starts a beat after the one above it
  *
  * This file is the timing (plain maths, unit-tested in DecodeTest). The drawing
  * is in components/DecodingText.kt.
