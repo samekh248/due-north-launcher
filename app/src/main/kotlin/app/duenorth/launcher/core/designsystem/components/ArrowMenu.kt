@@ -243,6 +243,11 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
         phase = Phase.Holding
         picked = null
         animate {
+            // Pressed again while the last app was still opening: its bubble is
+            // mid-swell, so tuck it straight back into the arrow.
+            launching?.let { bubbles.getOrNull(it)?.snapTo(0f) }
+            launching = null
+            putAway() // anything else still on its way out carries on leaving
             ring.snapTo(0f)
             ring.animateTo(1f, tween(ringMillis.toInt(), easing = LinearEasing))
         }
@@ -252,7 +257,10 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
     internal fun cancelPress() {
         if (phase != Phase.Holding) return
         phase = Phase.Closed
-        animate { ring.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
+        animate {
+            putAway()
+            ring.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS))
+        }
     }
 
     /** Held long enough: frost home and let the bubbles out. */
@@ -362,9 +370,14 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
         picked = null
         animate(onDone = ::finish) {
             launch { ring.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
-            launch { frost.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
-            bubbles.forEach { launch { it.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) } }
+            putAway()
         }
+    }
+
+    /** Clear the frost and shrink every bubble back into the arrow, from wherever they are now. */
+    private fun CoroutineScope.putAway() {
+        launch { frost.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
+        bubbles.forEach { launch { it.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) } }
     }
 
     private fun openItem(index: Int, menu: ArrowMenu, haptics: HapticFeedback) {
@@ -375,7 +388,12 @@ class ArrowMenuState internal constructor(private val scope: CoroutineScope) {
         // swell play while its window grows out of the bubble.
         menu.onOpen(index, bubbleBounds(index))
         animate(onDone = ::finish) {
-            launch { swell.animateTo(1f, tween(ArrowMenuTokens.LAUNCH_MS, easing = DueNorthMotion.EaseOutExpo)) }
+            launch {
+                swell.animateTo(1f, tween(ArrowMenuTokens.LAUNCH_MS, easing = DueNorthMotion.EaseOutExpo))
+                // The swell has faded it out, so tuck it back into the arrow unseen.
+                // Otherwise it would still be full size, in place, at the next press.
+                bubbles.getOrNull(index)?.snapTo(0f)
+            }
             launch { frost.animateTo(0f, tween(ArrowMenuTokens.LAUNCH_MS)) }
             bubbles.forEachIndexed { i, bubble ->
                 if (i != index) launch { bubble.animateTo(0f, tween(ArrowMenuTokens.CLOSE_MS)) }
